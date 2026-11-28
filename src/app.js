@@ -113,6 +113,7 @@
   }
 
   function paint(t) {
+    if (S.tap) return paintTaps(t);
     let focus = S.cues.findIndex(c => t < c.end + 0.25);
     if (focus === -1) focus = S.cues.length - 1;
     S.cues.forEach((c, i) => {
@@ -122,6 +123,7 @@
       d.classList.toggle('past', t > c.end + 0.25);
       d.classList.toggle('next', t < c.start);
       d.classList.toggle('soon', t < c.start && t > c.start - 1);
+      d.classList.remove('target', 'tapped');
     });
     const el = lineEls[focus];
     if (el) $('lines').style.transform = `translateY(${-el.offsetTop + $('stage').clientHeight * S.settings.readAt}px)`;
@@ -148,7 +150,8 @@
   }
   function seekTo(t) {
     t = Math.max(0, Math.min(duration(), t));
-    if (S.video) video.currentTime = t; else S.timer.t = t;
+    if (S.video) video.currentTime = t;
+    else { S.timer.t = t; if (S.timer.running) S.timer.perf0 = performance.now(); }
     paint(t);
   }
   function playClock(rate = 1) {
@@ -170,10 +173,10 @@
   }
 
   (function loop() {
-    if (S.mode === 'rehearse' || S.mode === 'record' || S.mode === 'playback' || (S.video && !video.paused)) {
+    if (S.mode === 'rehearse' || S.mode === 'record' || S.mode === 'playback' || S.mode === 'timing' || (S.video && !video.paused)) {
       const t = currentTime();
       paint(t);
-      if (!S.video && t >= duration() && S.mode !== 'idle') stop();
+      if (!S.video && t >= duration() && S.mode !== 'idle' && S.mode !== 'timing') stop();
     }
     if (rec.ready) {
       const pk = rec.level();
@@ -188,6 +191,7 @@
   function setButtons() {
     const busy = S.mode !== 'idle', has = S.cues.length > 0;
     $('btnRehearse').disabled = busy || !has;
+    $('btnTap').disabled = busy || !has;
     $('btnRecord').disabled = busy || !has || !rec.ready;
     $('btnStop').disabled = !busy;
   }
@@ -233,6 +237,7 @@
     pauseClock();
     S.mode = 'idle'; setButtons();
     if (was === 'playback') { stopPlayback(); status('Ready.'); return; }
+    if (was === 'timing') { finishTaps(); return; }
     if (was !== 'record') { status('Rehearsal done.'); return; }
     const raw = await rec.stop();
     const until = currentTime();
@@ -240,6 +245,70 @@
     status(until < duration() - 1 ? 'Take saved. It stopped early, so it covers only part of the script.' : 'Take saved. Play it back, then download it.');
   }
   video.addEventListener('ended', () => stop());
+
+  // ---------- tap to time ----------
+  // The clock plays (at the rehearsal speed) and each tap sets the start of the next line.
+  // Times are clock times, so a slower speed makes tapping easier without skewing them.
+  function startTaps() {
+    if (S.mode !== 'idle' || !S.cues.length) return;
+    if (document.activeElement) document.activeElement.blur();   // a focused button would also take the Space
+    const k0 = $('fromLine').checked && S.selected >= 0 ? S.selected : 0;
+    S.tap = { k: k0, k0, times: {} };
+    document.body.classList.add('timing');
+    S.mode = 'countdown'; setButtons();
+    seekTo(startAt());
+    countdown().then(() => {
+      if (!S.tap) return;
+      S.mode = 'timing'; setButtons();
+      tapStatus();
+      playClock(+S.settings.rate);
+    });
+  }
+  function tapStatus() {
+    const T = S.tap;
+    status(`Line ${T.k + 1} of ${S.cues.length}: press Space or click the script as it starts. Backspace undoes, Esc finishes.`, true);
+  }
+  function tap() {
+    const T = S.tap, t = currentTime();
+    T.times[T.k] = t;
+    lineEls[T.k].querySelector('.tag').textContent = P.fmtTime(t);
+    T.k++;
+    if (T.k >= S.cues.length) return stop();
+    tapStatus(); paint(t);
+  }
+  function untap() {
+    const T = S.tap;
+    if (T.k <= T.k0) return;
+    T.k--;
+    const t = T.times[T.k]; delete T.times[T.k];
+    tapStatus();
+    seekTo(Math.max(0, t - 2));   // rewind a little so the line can be tapped again
+  }
+  function paintTaps(t) {
+    const T = S.tap;
+    lineEls.forEach((d, i) => {
+      d.querySelector('.t').style.setProperty('--p', i < T.k ? '100%' : '0%');
+      d.classList.toggle('past', i < T.k);
+      d.classList.toggle('next', i > T.k);
+      d.classList.toggle('target', i === T.k);
+      d.classList.toggle('tapped', T.times[i] !== undefined);
+      d.classList.remove('soon');
+    });
+    const el = lineEls[Math.min(T.k, lineEls.length - 1)];
+    if (el) $('lines').style.transform = `translateY(${-el.offsetTop + $('stage').clientHeight * S.settings.readAt}px)`;
+    const c = S.cues[T.k];
+    $('scene').textContent = c ? c.scene || '' : '';
+    updateClock(t);
+  }
+  function finishTaps() {
+    const T = S.tap; S.tap = null;
+    document.body.classList.remove('timing');
+    const n = Object.keys(T.times).length;
+    if (!n) { renderScript(); status('Nothing was tapped, so the script is unchanged.'); return; }
+    useScript(P.toCueline(S.title, P.applyTaps(S.cues, T.times), { keepUntimed: true }));
+    seekTo(T.times[T.k0]);
+    status(`Timed ${n} line${n > 1 ? 's' : ''}. Rehearse to check them, and download the timed script to keep them.`);
+  }
 
   // ---------- takes ----------
   function addTake(t) {
@@ -328,18 +397,41 @@
   }
   $('dlgEdit').addEventListener('close', () => { if ($('dlgEdit').returnValue === 'apply') useScript($('editText').value); });
 
+  // Two prompts: "project" for a coding agent inside the repo (the default), "chat" for a chat AI.
+  const AGENT_FIELDS = ['video', 'length', 'file', 'audience', 'tone', 'notes'];   // ids aVideo, aLength, ...
+  const CHAT_FIELDS = ['about', 'sources', 'length', 'audience', 'tone'];          // ids pAbout, pSources, ...
+  const fieldId = (prefix, k) => prefix + k[0].toUpperCase() + k.slice(1);
+  let agentMode = store.get('agentMode', 'project') === 'chat' ? 'chat' : 'project';
+
   function refreshPrompt() {
-    $('pVideoNotesWrap').hidden = !$('pHaveVideo').checked;
-    $('pOut').value = C.buildPrompt({ about: $('pAbout').value, sources: $('pSources').value, length: +$('pLength').value || 120,
-      audience: $('pAudience').value, tone: $('pTone').value, haveVideo: $('pHaveVideo').checked, videoNotes: $('pVideoNotes').value });
-    store.set('prompt', { about: $('pAbout').value, sources: $('pSources').value, length: $('pLength').value, audience: $('pAudience').value, tone: $('pTone').value });
+    if (agentMode === 'project') {
+      const v = Object.fromEntries(AGENT_FIELDS.map(k => [k, $(fieldId('a', k)).value]));
+      $('pOut').value = C.buildAgentPrompt({ ...v, length: +v.length || 0,
+        loadedName: S.video ? S.video.name : '', loadedLength: S.video && isFinite(video.duration) ? video.duration : 0 });
+      store.set('agent', v);
+    } else {
+      $('pVideoNotesWrap').hidden = !$('pHaveVideo').checked;
+      $('pOut').value = C.buildPrompt({ about: $('pAbout').value, sources: $('pSources').value, length: +$('pLength').value || 120,
+        audience: $('pAudience').value, tone: $('pTone').value, haveVideo: $('pHaveVideo').checked, videoNotes: $('pVideoNotes').value });
+      store.set('prompt', Object.fromEntries(CHAT_FIELDS.map(k => [k, $(fieldId('p', k)).value])));
+    }
+  }
+  function setAgentMode(mode) {
+    agentMode = mode; store.set('agentMode', mode);
+    document.querySelectorAll('#dlgAgent [role=tab]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.mode === mode)));
+    $('paneProject').hidden = mode !== 'project'; $('paneChat').hidden = mode !== 'chat';
+    refreshPrompt();
   }
   function openAgent() {
-    const p = store.get('prompt', {});
-    for (const k of ['about', 'sources', 'length', 'audience', 'tone']) if (p[k] !== undefined) $('p' + k[0].toUpperCase() + k.slice(1)).value = p[k];
-    refreshPrompt(); $('dlgAgent').showModal();
+    const a = store.get('agent', {}), p = store.get('prompt', {});
+    for (const k of AGENT_FIELDS) if (a[k] !== undefined) $(fieldId('a', k)).value = a[k];
+    for (const k of CHAT_FIELDS) if (p[k] !== undefined) $(fieldId('p', k)).value = p[k];
+    if (S.video) $('pHaveVideo').checked = true;
+    setAgentMode(agentMode); $('dlgAgent').showModal();
   }
-  ['pAbout', 'pSources', 'pLength', 'pAudience', 'pTone', 'pHaveVideo', 'pVideoNotes'].forEach(id => $(id).addEventListener('input', refreshPrompt));
+  document.querySelectorAll('#dlgAgent [role=tab]').forEach(t => t.addEventListener('click', () => setAgentMode(t.dataset.mode)));
+  [...AGENT_FIELDS.map(k => fieldId('a', k)), 'pAbout', 'pSources', 'pLength', 'pAudience', 'pTone', 'pHaveVideo', 'pVideoNotes']
+    .forEach(id => $(id).addEventListener('input', refreshPrompt));
   $('pCopy').onclick = async () => {
     try { await navigator.clipboard.writeText($('pOut').value); $('pCopy').textContent = 'Copied'; }
     catch { $('pOut').select(); document.execCommand('copy'); $('pCopy').textContent = 'Copied'; }
@@ -397,6 +489,8 @@
   $('btnRehearse').onclick = rehearse;
   $('btnRecord').onclick = record;
   $('btnStop').onclick = stop;
+  $('btnTap').onclick = startTaps;
+  $('stage').addEventListener('pointerdown', e => { if (S.mode === 'timing' && e.button === 0) { e.preventDefault(); tap(); } });
   $('seek').addEventListener('input', e => { seeking = true; seekTo(+e.target.value * duration()); });
   $('seek').addEventListener('change', () => { seeking = false; });
 
@@ -408,7 +502,10 @@
 
   addEventListener('keydown', e => {
     if (document.body.classList.contains('welcoming') || e.target.closest('input, textarea, select, dialog')) return;
-    if (e.key === 'Escape') stop();
+    if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
+    else if (S.mode === 'timing' && e.key === 'Backspace') untap();
+    else if (e.key === 'Escape') stop();
+    else if (e.key === 't' || e.key === 'T') startTaps();
     else if (e.key === 'p' || e.key === 'P') rehearse();
     else if (e.key === 'r' || e.key === 'R') record();
     else if (S.mode === 'idle' && e.key === 'ArrowRight') seekTo(currentTime() + 5);
@@ -416,7 +513,43 @@
     else return;
     e.preventDefault();
   });
-  addEventListener('resize', () => S.cues.length && paint(currentTime()));
+  // The prompter's scroll depends on how its lines wrap, so repaint whenever the stage changes size.
+  new ResizeObserver(() => S.cues.length && paint(currentTime())).observe($('stage'));
+
+  // ---------- side panel width: drag the divider, arrows on it, double-click to reset ----------
+  const layout = document.querySelector('.layout'), rz = $('resizer');
+  const sideMax = () => Math.max(300, innerWidth - 440);   // same limits as --side in styles.css
+  function setSide(px, save) {
+    if (!px) { layout.style.removeProperty('--sideW'); px = 380; }
+    else { px = Math.round(Math.max(300, Math.min(sideMax(), px))); layout.style.setProperty('--sideW', px + 'px'); }
+    rz.setAttribute('aria-valuenow', px); rz.setAttribute('aria-valuemax', sideMax());
+    if (save) store.set('side', px === 380 ? 0 : px);
+  }
+  setSide(store.get('side', 0), false);
+  rz.addEventListener('pointerdown', e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    rz.setPointerCapture(e.pointerId);
+    rz.classList.add('drag'); document.body.classList.add('resizing');
+    const left = layout.getBoundingClientRect().left;
+    const move = ev => setSide(ev.clientX - left, false);
+    const up = () => {
+      rz.classList.remove('drag'); document.body.classList.remove('resizing');
+      rz.removeEventListener('pointermove', move); rz.removeEventListener('pointerup', up); rz.removeEventListener('pointercancel', up);
+      setSide(rz.getAttribute('aria-valuenow') | 0, true);
+    };
+    rz.addEventListener('pointermove', move); rz.addEventListener('pointerup', up); rz.addEventListener('pointercancel', up);
+  });
+  rz.addEventListener('dblclick', () => setSide(0, true));
+  rz.addEventListener('keydown', e => {
+    const now = rz.getAttribute('aria-valuenow') | 0, step = e.shiftKey ? 80 : 24;
+    if (e.key === 'ArrowLeft') setSide(now - step, true);
+    else if (e.key === 'ArrowRight') setSide(now + step, true);
+    else if (e.key === 'Home' || e.key === 'Enter') setSide(0, true);
+    else return;
+    e.preventDefault(); e.stopPropagation();   // keep the arrows from also seeking the video
+  });
+  addEventListener('resize', () => setSide(store.get('side', 0), false));
 
   document.body.classList.add('no-video');
   applySettings();

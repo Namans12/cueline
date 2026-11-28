@@ -13,7 +13,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
 
 .top{display:flex;align-items:center;gap:16px;height:60px;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(250,247,242,.92);flex:0 0 auto}
-.brand{display:flex;align-items:center;gap:10px;font:italic 900 22px var(--display);font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144;letter-spacing:-.02em}
+.brand{display:flex;align-items:center;gap:10px;font:italic 900 22px var(--display);font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144;letter-spacing:-.02em;color:var(--accent)}
 .logo{width:28px;height:28px;border-radius:8px;background:var(--ink);display:grid;align-content:center;gap:3px;padding:0 6px}
 .logo i{display:block;height:3px;border-radius:2px;background:rgba(250,247,242,.45)}.logo i:nth-child(2){background:var(--bright);width:80%}
 .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
@@ -31,7 +31,15 @@ h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(-
 .row.end{justify-content:flex-end;margin-top:14px}.row.center{justify-content:center}
 .check{display:flex;align-items:center;gap:8px;cursor:pointer}
 
-.layout{flex:1;display:grid;grid-template-columns:minmax(320px,380px) 1fr;min-height:0}
+.layout{--side:max(300px,min(var(--sideW,380px),calc(100vw - 440px)));position:relative;flex:1;display:grid;grid-template-columns:var(--side) minmax(0,1fr);min-height:0}
+.resizer{position:absolute;top:0;bottom:0;left:var(--side);width:14px;margin-left:-7px;cursor:col-resize;z-index:5;touch-action:none}
+.resizer::before{content:"";position:absolute;left:6px;top:0;bottom:0;width:2px;background:transparent;transition:background .15s}
+.resizer::after{content:"";position:absolute;left:4px;top:50%;width:6px;height:40px;margin-top:-20px;border-radius:3px;background:var(--line2);transition:background .15s}
+.resizer:hover::before,.resizer.drag::before,.resizer:focus-visible::before{background:var(--bright)}
+.resizer:hover::after,.resizer.drag::after,.resizer:focus-visible::after{background:var(--bright)}
+.resizer:focus-visible{outline:none}
+.resizing{cursor:col-resize;user-select:none;-webkit-user-select:none}
+.resizing video,.resizing .stage{pointer-events:none}
 .side{border-right:1px solid var(--line);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
 .panel[hidden]{display:none}
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -113,6 +121,7 @@ h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(-
   body{overflow:auto;height:auto}
   .layout{display:flex;flex-direction:column}
   .side{overflow:visible;border-right:0;border-bottom:1px solid var(--line)}
+  .resizer{display:none}
   .stage{flex:0 0 80vh;order:-1}
   .title{display:none}
   .grid2{grid-template-columns:1fr}
@@ -127,7 +136,25 @@ h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(-
 .foot .keys{display:flex;align-items:center;gap:22px;white-space:nowrap}
 .foot .k,.foot .pair{display:inline-flex;align-items:center}
 .foot .k{gap:7px}.foot .pair{gap:3px}
-.foot kbd{font:500 11px "JetBrains Mono",monospace;min-width:20px;text-align:center;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--ink2);background:var(--surface)}
+.foot kbd,.tapbox kbd{font:500 11px "JetBrains Mono",monospace;min-width:20px;text-align:center;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--ink2);background:var(--surface)}
 @media (max-width:860px){.foot{display:flex;justify-content:space-between;flex-wrap:wrap;height:auto;padding:12px 18px}.foot .keys{display:none}}
 
 [hidden]{display:none !important}
+
+/* agent dialog: who writes the script */
+.seg{display:inline-flex;align-self:flex-start;gap:2px;padding:3px;border-radius:999px;background:var(--sunk);border:1px solid var(--line)}
+.seg button{height:32px;padding:0 16px;border:0;border-radius:999px;background:transparent;font-weight:600;font-size:13.5px;color:var(--ink2);cursor:pointer}
+.seg button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(27,31,42,.14)}
+.seg button:focus-visible{outline:3px solid var(--bright);outline-offset:1px}
+[role=tabpanel]{display:flex;flex-direction:column;gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:860px){.grid3{grid-template-columns:1fr}}
+
+/* tap to time */
+.tapbox{display:flex;align-items:center;gap:12px;padding:10px 0 2px;border-top:1px solid var(--line)}
+.tapbox .btn{flex:0 0 auto}
+.tapbox kbd{font-size:10.5px}
+.timing .stage{cursor:pointer}
+.l.target .t{background:none;color:var(--ink)}
+.l.target .cue{opacity:1;animation:pulse .5s ease-in-out infinite alternate}
+.l.tapped .tag{opacity:1;color:var(--accent)}

@@ -24,7 +24,14 @@ The page opens on a welcome screen; press **Enter** to go in. It shows once per 
 
 ## Writing a script with an agent
 
-**Write with an agent** builds a prompt from a few answers (what the video is, length, audience, tone, facts to use, and the on-screen moments if the video exists). Paste it into any AI chat or coding agent; it answers with a script in Cueline's format, which you paste back with **Paste / edit**. A coding agent that can read your project writes the most accurate scripts.
+**Write with an agent** gives you a prompt to copy. Cueline never calls an AI itself, and the hosted page never sees your project: the agent runs on your machine, and you bring its file back.
+
+- **Agent in your project** (the default): for Claude Code, Codex or any agent working in your project's folder. Every field is optional. The prompt has the agent read the README and docs for facts, find the demo video and work out what is on screen and when (from the code or plan that made the video, or from frames it pulls with ffmpeg), then save a timed script such as `voiceover.cueline.md`. Drop that file and the video on Cueline.
+- **Chat AI**: for a chat that cannot see your project. You describe the video, paste the facts and list the on-screen moments; it answers with a script you paste back with **Paste / edit**.
+
+## Timing a script by tapping
+
+Have a script with no times, or with times that are off? Click **Tap to time** (or press **T**). The video plays (at the rehearsal speed, if you set a slower one) and you press **Space**, or click the script, as each line should start. **Backspace** undoes the last tap and rewinds a little. Press **Esc** to finish. Tapped lines get their start times; each one's end comes from its word count and never runs into the next line. Lines you did not reach keep what they had. Download the timed script to keep the result. To redo one part, click a line, tick **Start from the selected line**, and tap from there.
 
 ## Script format
 
@@ -69,7 +76,9 @@ Each take also has a **backup recording** (the browser's own compressed file, un
 
 Settings: text size, reading-line height, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, and mirrored text for teleprompter glass.
 
-Keys: **P** rehearse, **R** record, **Esc** stop, **Left/Right** move 5 seconds.
+Keys: **P** rehearse, **R** record, **T** tap to time, **Esc** stop, **Left/Right** move 5 seconds.
+
+Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). Double-click it to reset. The width is remembered.
 
 ## Browser support
 

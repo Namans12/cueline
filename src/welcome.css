@@ -11,6 +11,8 @@
 .w-mark i.hot { background: #FAF7F2; }
 .scrubbing .w-mark i { transition: background-color .2s; }
 .w-mark i:nth-child(2).hot { background: #FFB399; }
+.w-brand { font: italic 900 25px/1 var(--display); font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; letter-spacing: -.02em; color: var(--accent); padding-right: .08em; }
+.w-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink3); flex: 0 0 auto; }
 .w-kicker { font: 600 12px Inter, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--ink2); }
 .w-top .pf-fab { margin-left: auto; }
 
@@ -83,12 +85,14 @@
 @media (max-width: 760px) {
   .w-top { height: 64px; padding: 0 18px; }
   .w-kicker { font-size: 10.5px; letter-spacing: .12em; }
+  .w-brand { font-size: 22px; }
   .w-band { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 6px; padding: 0 22px 0 40px; }
   .w-band[data-i="0"] { padding-top: 48px; }
   .w-time { justify-self: start; font-size: 12px; }
   .w-go { justify-self: start; margin-top: 12px; gap: 7px; }
   .goo-btn { font-size: 14px; }
 }
+@media (max-width: 560px) { .w-dot, .w-kicker { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .w-band, .w-band.settle, .w-band.scrub { transition: none; }
   .w-band.soon .w-cue { animation: none; }

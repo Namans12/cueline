@@ -13,7 +13,9 @@ The experience I want: lines light up like Spotify's synced lyrics, I always kno
 - Loads scripts from `.md`, `.txt`, `.docx`, `.srt`, `.vtt`, `.json`, several at once, reorderable; paste/edit in a dialog. Untimed lines are timed from word count (default 150 wpm); timed lines use the given times.
 - Optional video (or a built-in clock). Karaoke-style fill per line, upcoming-line pulse, section labels, notes, pronunciation (`{say: ...}`), pacing warnings for lines faster than 3.2 words/s.
 - Rehearse (optionally at 0.75x/0.9x), record from the start or from a selected line, takes list with playback over the video, a per-take sync nudge (plus or minus 500 ms), and downloads: aligned WAV, untrimmed backup (webm/m4a), sync.json.
-- "Write with an agent" builds a prompt that makes any LLM output a script in Cueline's format.
+- "Write with an agent" has two prompts: one for a coding agent inside the project (reads the repo, finds the video's timeline from its source or from ffmpeg frames, saves `voiceover.cueline.md`), the default; and one for a chat AI that only knows what is pasted in.
+- Tap to time: the clock plays and Space (or a click on the script) sets each line's start; Backspace undoes. Tapped lines get a start only, so the parser ends them from the word count (`Cueline.parse.applyTaps`).
+- The side panel is resizable (drag, arrow keys, double-click to reset; stored in localStorage).
 - Exports: timed script (.md) and captions (.srt).
 - `tools/merge.sh` muxes video + WAV with ffmpeg (cleans and levels the voice). `tools/serve.js` is a zero-dependency static server with HTTP Range support.
 - Tests: `node tests/parse.test.js` (parser), `node tests/align.test.js` (sync math, WAV).
@@ -30,7 +32,7 @@ No build step, no framework, no npm dependencies. The page opens on a welcome sc
 | `src/styles.css` | Paper and ink palette, CSS variables `--font` and `--readAt` drive the prompter. |
 | `src/parse.js` | `Cueline.parse`: `parseCueline(text, {wpm})` returns `{title, settings, cues, warnings}`; converters for SRT/VTT, JSON, DOCX (lazy JSZip); `toSRT`, `toCueline`, `fmtTime`, `parseTime`. A cue is `{start, end, text, say, scene, note, timed, rate, tight}`. |
 | `src/recorder.js` | `Cueline.Recorder` (mic, AudioWorklet PCM capture, compressed backup via MediaRecorder, level meter) and `Cueline.audio.align(take, zeroPerf, nudge)` / `wav(pcm, rate)`. |
-| `src/prompt.js` | `Cueline.buildPrompt({...})`: the agent prompt text. Keep it in step with FORMAT.md. |
+| `src/prompt.js` | `Cueline.buildAgentPrompt({...})` (coding agent in the project) and `Cueline.buildPrompt({...})` (chat AI): the prompt texts. Keep them in step with FORMAT.md. |
 | `src/example.js` | The built-in example script. |
 | `src/welcome.js`, `src/welcome.css` | The welcome screen: three bands (one per logo bar) that fill like prompter lines, scrub with the pointer, and slide away on Enter. Shown once per browser tab (`sessionStorage`), skipped with `#app`. Also holds the profile card styles. |
 | `src/profile.js` | The profile button and card (ported from ClipClap's ProfileButton/ProfileCard). Profile data is at the top of the file. |
@@ -57,7 +59,7 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 1. **Host it.** Deploy to GitHub Pages (or Vercel) so it runs at an https URL with no setup. Add a GitHub Actions workflow that runs the two test files on push.
 2. **Merge in the browser.** A "Download video with voice" button that muxes the WAV into the user's MP4 without ffmpeg on the machine: either ffmpeg.wasm (`@ffmpeg/ffmpeg`, single-thread core so no COOP/COEP headers are needed) or WebCodecs plus an MP4 muxer (copy the video track, encode AAC). Apply the same voice chain as `tools/merge.sh` where feasible (high-pass, compression, loudness normalisation).
 3. **Stitch punch-in takes.** Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
-4. **Tap to time.** A mode where I play the video and press a key at the start of each line to set its time, then export the timed script. Also drag a line's start/end on a small timeline.
+4. **Timeline editing.** Tap to time is done. Still to do: drag a line's start and end on a small timeline under the video.
 5. **Better pacing feedback.** While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
 6. **Projects.** Save script + settings + takes per project in IndexedDB (takes as Blobs), with a project list. Clear storage on request.
 7. **Script quality.** In the agent prompt, add optional sections for on-screen captions and B-roll notes; support `{pause: 1.5}` to add silence after a line; per-section `wpm`.

@@ -173,17 +173,27 @@
     return cues.map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n');
   }
 
-  /** Cues -> Cueline Markdown with every time written out (handy after auto-timing) */
-  function toCueline(title, cues) {
+  /** Cues -> Cueline Markdown with every time written out (handy after auto-timing).
+   *  keepUntimed: cues that were not timed stay untimed, and a cue with no end gets only a start. */
+  function toCueline(title, cues, { keepUntimed = false } = {}) {
     let scene = null;
     const out = title ? [`---\ntitle: ${title}\n---\n`] : [];
     for (const c of cues) {
       if (c.scene !== scene) { scene = c.scene; if (scene) out.push(`\n# ${scene}`); }
       if (c.note) out.push(`> ${c.note}`);
-      out.push(`[${fmtTime(c.start)} - ${fmtTime(c.end)}] ${c.text}${c.say ? ` {say: ${c.say}}` : ''}`);
+      const time = keepUntimed && !c.timed ? '' : c.end === undefined ? `[${fmtTime(c.start)}] ` : `[${fmtTime(c.start)} - ${fmtTime(c.end)}] `;
+      out.push(`${time}${c.text}${c.say ? ` {say: ${c.say}}` : ''}`);
     }
     return out.join('\n') + '\n';
   }
 
-  C.parse = { parseTime, fmtTime, words, parseCueline, fileToCueline, subtitlesToCueline, jsonToCueline, toSRT, toCueline };
+  /** Tap to time: taps maps a cue index to the clock time its line was tapped.
+   *  A tapped cue gets only a start. Its end is left to the word count, which the parser
+   *  already keeps clear of the next timed line, so a long pause before the next tap does
+   *  not stretch the line into a slow fill. */
+  function applyTaps(cues, taps) {
+    return cues.map((c, i) => (taps[i] === undefined ? c : { ...c, start: taps[i], end: undefined, timed: true }));
+  }
+
+  C.parse = { parseTime, fmtTime, words, parseCueline, fileToCueline, subtitlesToCueline, jsonToCueline, toSRT, toCueline, applyTaps };
 })();
