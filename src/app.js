@@ -93,6 +93,7 @@
   function renderFiles() {
     const ol = $('files'); ol.innerHTML = '';
     $('filesPanel').hidden = !S.cues.length;
+    ol.hidden = !S.files.length;   // pasted and example scripts have no files to list
     S.files.forEach((f, i) => {
       const li = document.createElement('li');
       li.innerHTML = `<span></span><button type="button" title="Move up" aria-label="Move up">↑</button><button type="button" title="Move down" aria-label="Move down">↓</button><button type="button" title="Remove" aria-label="Remove">×</button>`;
@@ -443,6 +444,8 @@
     document.documentElement.style.setProperty('--font', s.font + 'px');
     document.documentElement.style.setProperty('--readAt', s.readAt);
     $('prompter').classList.toggle('mirror', !!s.mirror);
+    $('vFont').textContent = `${s.font} px`;
+    $('vReadAt').textContent = `${Math.round(s.readAt * 100)}% from the top`;
     store.set('settings', s);
     if (S.cues.length) paint(currentTime());
   }

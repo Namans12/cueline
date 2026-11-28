@@ -91,9 +91,11 @@ h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(-
 .sec{font:600 12px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:18px 0 10px}
 .note{font:500 calc(var(--font) * .42) Inter;color:var(--ink3);font-style:italic;margin:0 0 8px}
 .l{position:relative;font:700 var(--font)/1.28 Inter;letter-spacing:-.01em;color:var(--ink3);margin:0 0 calc(var(--font) * .6);max-width:min(1100px,100%);cursor:pointer;transition:color .2s,opacity .2s}
-.l .t{background:linear-gradient(90deg,var(--ink) 0 var(--p,0%),var(--ink3) var(--p,0%) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.l.past .t{background:none;color:#C9CDD4}
-.l.next .t{background:none;color:var(--ink2)}
+.l .t{background:linear-gradient(90deg,var(--ink) 0 var(--p,0%),var(--unread) var(--p,0%) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.l .t{--unread:#8C919B}
+.l.past .t{background:none;color:#D0D3D8}
+.l.next .t{background:none;color:#B0B4BC}
+.l.next.soon .t{color:var(--unread)}   /* the line about to start darkens so you can read ahead */
 .l.sel::after{content:"";position:absolute;left:-34px;top:.3em;width:6px;height:.9em;border-radius:3px;background:var(--ink)}
 .l .cue{position:absolute;left:-30px;top:.45em;width:12px;height:12px;border-radius:50%;background:var(--bright);opacity:0}
 .l.soon .cue{opacity:1;animation:pulse .5s ease-in-out infinite alternate}
@@ -162,3 +164,10 @@ h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(-
 .l.target .t{background:none;color:var(--ink)}
 .l.target .cue{opacity:1;animation:pulse .5s ease-in-out infinite alternate}
 .l.tapped .tag{opacity:1;color:var(--accent)}
+
+/* controls in the palette instead of the browser's blue */
+input[type=range],input[type=checkbox]{accent-color:var(--ink);cursor:pointer}
+input[type=range]:disabled{cursor:default}
+.files[hidden]+.tapbox{border-top:0;padding-top:0}
+.dlg .lab{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.dlg output{font:500 12.5px "JetBrains Mono",monospace;color:var(--ink3)}

@@ -88,11 +88,11 @@
     </section>
 
     <section class="panel" id="filesPanel" hidden>
-      <h3>Script files</h3>
+      <h3>Script</h3>
       <ol class="files" id="files"></ol>
       <div class="tapbox">
         <button class="btn" id="btnTap" type="button" title="T">Tap to time</button>
-        <span class="small muted">Plays the video. Press <kbd>Space</kbd> or click the script as each line starts.</span>
+        <span class="small muted">Press <kbd>Space</kbd> as each line starts while the video plays, and the times are set for you.</span>
       </div>
       <div class="row small"><button class="link" id="dlTimed">Download timed script</button><button class="link" id="dlSrt">Download captions (.srt)</button></div>
     </section>
@@ -145,7 +145,7 @@
 <dialog id="dlgEdit" class="dlg wide">
   <form method="dialog">
     <h2>Script</h2>
-    <p class="muted">Paste or edit the script in Cueline Markdown. Times are optional. <a href="FORMAT.md" target="_blank" rel="noopener">Format reference</a></p>
+    <p class="muted">Paste or edit the script in Cueline Markdown. Times are optional. <a href="https://github.com/Namans12/cueline/blob/main/FORMAT.md" target="_blank" rel="noopener">Format reference</a></p>
     <textarea id="editText" spellcheck="true" placeholder="# Opening&#10;[0:00.8 - 0:03.4] Every codebase is built on decisions.&#10;A line with no time is timed from its word count."></textarea>
     <div class="row end"><button class="btn" value="cancel">Cancel</button><button class="btn primary" id="applyEdit" value="apply">Use this script</button></div>
   </form>
@@ -189,8 +189,8 @@
 <dialog id="dlgSettings" class="dlg">
   <form method="dialog">
     <h2>Settings</h2>
-    <label>Text size <input type="range" id="sFont" min="22" max="72" step="1"></label>
-    <label>Reading line height on screen <input type="range" id="sReadAt" min="0.2" max="0.6" step="0.01"></label>
+    <label><span class="lab">Text size <output id="vFont"></output></span><input type="range" id="sFont" min="22" max="72" step="1"></label>
+    <label><span class="lab">Reading line position <output id="vReadAt"></output></span><input type="range" id="sReadAt" min="0.2" max="0.6" step="0.01"></label>
     <label>Speaking rate for untimed lines (words per minute) <input type="number" id="sWpm" min="80" max="240" step="5"></label>
     <label>Countdown (seconds) <input type="number" id="sCount" min="0" max="10" step="1"></label>
     <label>Rehearsal speed <select id="sRate"><option value="0.75">0.75x</option><option value="0.9">0.9x</option><option value="1">1x</option></select></label>
