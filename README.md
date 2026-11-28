@@ -7,7 +7,7 @@ Everything runs in your browser. Nothing is uploaded.
 ## Quick start
 
 ```bash
-git clone <this repo> && cd cueline
+git clone https://github.com/Namans12/cueline.git && cd cueline
 node tools/serve.js
 ```
 
