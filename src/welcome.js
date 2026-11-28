@@ -82,7 +82,7 @@
     try { sessionStorage.setItem('cueline.entered', '1'); } catch { /* storage blocked */ }
     app.forEach(el => { if (el) el.inert = false; });
     W.classList.add('leaving');
-    setTimeout(() => { W.remove(); document.body.classList.remove('welcoming'); }, reduce ? 0 : 1000);
+    setTimeout(() => { W.remove(); document.body.classList.remove('welcoming'); dispatchEvent(new Event('cueline:entered')); }, reduce ? 0 : 1000);
   }
 
   document.getElementById('wEnter').addEventListener('click', enter);

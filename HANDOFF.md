@@ -41,6 +41,8 @@ No build step, no framework, no npm dependencies. The page opens on a welcome sc
 | `src/comp.js` | `Cueline.comp`: the final track. `defaultChoice` (newest take covering each line), `bounds` (each line's stretch runs to the middle of the gaps), `stitch` (copies samples, 20 ms equal-power crossfades where the take changes), `describe`. |
 | `src/timeline.js` | `Cueline.timeline.mount(box, api)`: the block timeline under the video (drag edges or middle, click to select or seek) and `dragTimes` (keeps a line inside its neighbours, at least 0.3 s long). |
 | `src/pace.js` | `Cueline.pace`: speech found by level (20 ms blocks, 12 dB over the recording's quiet tenth, short pauses bridged), `analyse` (per line: late start, overrun), `summary`, and `live` (the On pace / Start the line / Running long hint). |
+| `src/tour.js` | The first-run tour (four steps, once per browser; Settings > Take the tour replays it). |
+| `sw.js`, `manifest.webmanifest` | Offline support (network first for the app's files, cache first for fonts and pinned CDN libraries) and install. Add new `src/` files to `SHELL` in `sw.js`. `tools/icons.js` draws the PNG icons. |
 | `src/app.js` | State, rendering, the clock (video or timer), rehearse/record/stop, takes, dialogs, drag and drop, keys, settings in localStorage. Exposes `window.CuelineApp` for tests. |
 
 ### How sync works (read before touching recording)
@@ -68,8 +70,8 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 5. **Better pacing feedback.** Done without speech recognition (Chrome's sends audio to Google, which breaks the privacy rule): a live hint and a per-take report from voice activity. While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
 6. **Projects.** Done: script, files, video and takes per project in IndexedDB, a project list (open, rename, delete, delete everything). Settings stay global in localStorage.
 7. **Script quality.** Done: `{pause: 1.5}` after a line and `# Section {wpm: 130}`, in the parser, the prompter, both agent prompts and FORMAT.md. (On-screen caption and B-roll notes in the prompt are still open.)
-8. **Accessibility and polish.** Keyboard access for everything, visible focus, screen-reader labels on controls, reduced-motion respected, a light/dark theme, a first-run tour.
-9. **Packaging (later).** PWA manifest and offline cache; maybe a Tauri wrapper.
+8. **Accessibility and polish.** Done: dark theme (tokens in `styles.css`, Settings > Theme), first-run tour. Still open: a full keyboard and screen-reader pass. Keyboard access for everything, visible focus, screen-reader labels on controls, reduced-motion respected, a light/dark theme, a first-run tour.
+9. **Packaging.** Done: PWA manifest, icons and offline cache (checked in headless Chrome with the server stopped). A Tauri wrapper is still open. PWA manifest and offline cache; maybe a Tauri wrapper.
 
 Each item is done when: it works in Chrome on macOS, the existing tests still pass, new logic has a test in `tests/` (plain Node, no framework), README.md and FORMAT.md describe it, and the sync accuracy check below still passes.
 
@@ -90,6 +92,6 @@ End-to-end sync check (in Chrome's console, with a video loaded): replace `navig
 ## My preferences
 
 - Plain, direct copy. No filler, no hype, no em dashes; use normal hyphens.
-- Keep the paper-and-ink look (background #FAF7F2, ink #1B1F2A, accent #B4472A / #E36B47), Inter for UI, Fraunces (italic, SOFT 100, WONK 1) for the wordmark and headings, JetBrains Mono for times and code.
+- Keep the paper-and-ink look (background #FAF7F2, ink #1B1F2A, accent #B4472A / #E36B47; colours are tokens on :root, with a dark set), Inter for UI, Fraunces (italic, SOFT 100, WONK 1) for the wordmark and headings, JetBrains Mono for times and code.
 - Small, readable code over clever abstractions. Comments explain why, not what.
 - Show me a short plan before large changes, then work in small commits.

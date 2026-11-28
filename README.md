@@ -91,7 +91,11 @@ Each take also has a **backup recording** (the browser's own compressed file, un
 
 ## Settings and keys
 
-Settings: text size, reading-line height, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, and mirrored text for teleprompter glass.
+Settings: text size, reading-line position, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, mirrored text for teleprompter glass, and the theme (light, dark, or match the system). **Take the tour** in Settings replays the four-step tour shown on first use.
+
+## Install and offline use
+
+Cueline is a web app you can install: in Chrome or Edge, use **Install** in the address bar (or the menu) to get it in its own window, with an icon. After one visit it also works offline: the app's files are kept by a service worker, and your projects are already in the browser. Online, it always loads the latest version first. The icons are drawn by `node tools/icons.js`.
 
 Keys: **P** rehearse, **R** record, **T** tap to time, **Esc** stop, **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit.
 

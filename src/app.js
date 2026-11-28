@@ -19,7 +19,7 @@
     takes: [], takeN: 0,
     history: [],          // earlier script texts, for undo after timeline and tap edits
     picks: {},            // line text -> take n chosen by hand for the final track (0 = none)
-    settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false }, store.get('settings', {})),
+    settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false, theme: 'system' }, store.get('settings', {})),
   };
   let project = null;            // { id, name, named } of the open project; null if the browser cannot save
   let saveTimer = 0, opening = false, tl = null, paceLive = null, paceShown = '';
@@ -565,6 +565,8 @@
     document.documentElement.style.setProperty('--font', s.font + 'px');
     document.documentElement.style.setProperty('--readAt', s.readAt);
     $('prompter').classList.toggle('mirror', !!s.mirror);
+    if (s.theme === 'light' || s.theme === 'dark') document.documentElement.dataset.theme = s.theme;
+    else delete document.documentElement.dataset.theme;
     $('vFont').textContent = `${s.font} px`;
     $('vReadAt').textContent = `${Math.round(s.readAt * 100)}% from the top`;
     store.set('settings', s);
@@ -573,7 +575,7 @@
   function openSettings() {
     const s = S.settings;
     $('sFont').value = s.font; $('sReadAt').value = s.readAt; $('sWpm').value = s.wpm; $('sCount').value = s.count;
-    $('sRate').value = String(s.rate); $('sMic').value = s.mic; $('sNoise').checked = s.noise; $('sMirror').checked = s.mirror;
+    $('sRate').value = String(s.rate); $('sMic').value = s.mic; $('sNoise').checked = s.noise; $('sMirror').checked = s.mirror; $('sTheme').value = s.theme;
     $('dlgSettings').showModal();
   }
   const bindSetting = (id, key, read = el => el.value, after) => $(id).addEventListener('input', () => { S.settings[key] = read($(id)); applySettings(); after && after(); });
@@ -583,6 +585,8 @@
   bindSetting('sCount', 'count', el => +el.value);
   bindSetting('sRate', 'rate', el => +el.value);
   bindSetting('sMirror', 'mirror', el => el.checked);
+  bindSetting('sTheme', 'theme', el => el.value);
+  $('sTour').onclick = () => { $('dlgSettings').close(); C.tour && C.tour.start(); };
   bindSetting('sNoise', 'noise', el => el.checked, () => rec.ready && openMic());
   bindSetting('sMic', 'mic', el => el.value, () => rec.ready && openMic());
 
@@ -836,5 +840,9 @@
       status('This browser cannot save projects. Download your takes to keep them.', true);
     }
   })();
+  // Offline support and "Install app" in the browser (needs http(s); opening the file from disk skips it).
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(e => console.warn('No offline support:', e)));
+  }
   window.CuelineApp = { S, useScript, addFiles, paint, seekTo, openProject, newProject, addTake, get project() { return project; } };   // for debugging and tests
 })();
