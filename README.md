@@ -56,7 +56,10 @@ wpm: 150
 [0:03.6] A patch can pass review and still quietly break one.
 A line with no time is timed from its word count.
 > A note to yourself, never read aloud.
-Check #64 caught it. {say: Check sixty-four caught it.}
+Check #64 caught it. {say: Check sixty-four caught it.} {pause: 1}
+
+# Results {wpm: 140}
+Lines in this section are paced at 140 words a minute.
 ```
 
 The full reference is [FORMAT.md](FORMAT.md). Examples are in [examples/](examples/). From a loaded script you can also download a **timed script** (every time written out) and **captions (.srt)** for YouTube or your editor.

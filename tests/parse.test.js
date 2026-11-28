@@ -84,4 +84,35 @@ t('written times keep hundredths only when needed', () => {
   assert.ok(md.includes('[0:04.55 - 0:08.55] A\n[0:09.0 - 0:09.5] B'));
 });
 
+t('pause adds silence after a line', () => {
+  const r = P.parseCueline('---\nwpm: 120\n---\nOne two three four. {pause: 1.5}\nFive six.');
+  const [a, b] = r.cues;
+  assert.strictEqual(a.pause, 1.5);
+  assert.ok(Math.abs(b.start - (a.end + 0.35 + 1.5)) < 1e-9);
+});
+
+t('say and pause in either order', () => {
+  const r = P.parseCueline('Check #64. {pause: 1} {say: Check sixty-four.}\nNext. {say: Next one.} {pause: 0.5}');
+  assert.deepStrictEqual([r.cues[0].text, r.cues[0].say, r.cues[0].pause], ['Check #64.', 'Check sixty-four.', 1]);
+  assert.deepStrictEqual([r.cues[1].text, r.cues[1].say, r.cues[1].pause], ['Next.', 'Next one.', 0.5]);
+});
+
+t('a section can set its own speaking rate', () => {
+  const r = P.parseCueline('---\nwpm: 120\n---\n# Slow {wpm: 60}\nOne two three four.\n# Normal\nOne two three four.');
+  const [a, b] = r.cues;
+  assert.strictEqual(a.scene, 'Slow'); assert.strictEqual(a.sceneWpm, 60);
+  assert.ok(Math.abs((a.end - a.start) - (4 + 0.25)) < 1e-9);    // 4 words at 60 wpm
+  assert.ok(Math.abs((b.end - b.start) - (2 + 0.25)) < 1e-9);    // back to 120 wpm
+  // and the app's speaking-rate setting does not override a section's own rate
+  const o = P.parseCueline('# Slow {wpm: 60}\nOne two three four.', { wpm: 200 });
+  assert.ok(Math.abs((o.cues[0].end - o.cues[0].start) - 4.25) < 1e-9);
+});
+
+t('pause and section rate survive a round trip', () => {
+  const src = '# Slow {wpm: 60}\nOne two. {say: one two} {pause: 1.5}\nThree.';
+  const again = P.parseCueline(P.toCueline('', P.parseCueline(src).cues, { keepUntimed: true }));
+  assert.strictEqual(again.cues[0].pause, 1.5); assert.strictEqual(again.cues[0].say, 'one two');
+  assert.strictEqual(again.cues[0].sceneWpm, 60); assert.strictEqual(again.cues[1].scene, 'Slow');
+});
+
 console.log(`\n${n} tests passed`);

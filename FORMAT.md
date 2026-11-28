@@ -15,7 +15,10 @@ wpm: 150
 # The graph
 > Graph builds node by node. Pause on the ADR.
 Patch Precedent maps the decisions in Relate's own repo into a Relate graph.
-And check #64 caught it. {say: And check sixty-four caught it.}
+And check #64 caught it. {say: And check sixty-four caught it.} {pause: 1}
+
+# Results {wpm: 140}
+Every patch was replayed against the graph.
 ```
 
 ## Rules
@@ -28,6 +31,8 @@ And check #64 caught it. {say: And check sixty-four caught it.}
 | `[m:ss] text` | A cue with a start time. Its end is worked out from the word count, and never runs into the next timed cue. |
 | `text` | An untimed cue. It starts after the previous cue and lasts as long as its words take at `wpm`. |
 | `> text` | A stage note. Shown dimmed above the next cue, never timed, never spoken. |
+| `{pause: 1.5}` at the end of a cue | Seconds of silence after the line, before the next untimed line starts. The prompter shows it under the line. |
+| `# Heading {wpm: 130}` | A speaking rate for this section's untimed lines (a heading without one goes back to the script's rate). It wins over the app's speaking-rate setting. |
 | `{say: words}` at the end of a cue | What to actually say, when it differs from what is shown (numbers, acronyms, names). The teleprompter shows the `say` text. Captions use the main text. |
 | `- `, `* `, `1. ` at the start | List markers are removed, so a bulleted script works as is. |
 | `<!-- comment -->` | Ignored. |

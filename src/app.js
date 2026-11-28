@@ -84,7 +84,8 @@
       if (c.note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = c.note; box.appendChild(n); }
       const d = document.createElement('div');
       d.className = 'l' + (c.tight ? ' tight' : '');
-      d.innerHTML = '<span class="cue"></span><span class="t"></span><span class="tag"></span>';
+      d.innerHTML = '<span class="cue"></span><span class="t"></span><span class="tag"></span>' + (c.pause ? '<span class="pz"></span>' : '');
+      if (c.pause) d.querySelector('.pz').textContent = `pause ${c.pause} s`;
       d.querySelector('.t').textContent = c.say || c.text;
       d.querySelector('.tag').textContent = `${P.fmtTime(c.start)} to ${P.fmtTime(c.end)}${c.timed ? '' : ' (auto)'}`;
       d.title = c.say ? `Shown in captions as: ${c.text}` : '';

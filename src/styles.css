@@ -225,3 +225,5 @@ input[type=range]:disabled{cursor:default}
 .pace.long i{background:var(--accent)}.pace.long{color:var(--accent);border-color:var(--bright)}
 .pace-sum{color:var(--ink2)}
 .pace-sum:empty{display:none}
+.l .pz{display:block;margin-top:6px;font:500 13px "JetBrains Mono",monospace;color:var(--ink3);letter-spacing:.04em}
+.l .pz::before{content:"";display:inline-block;width:18px;height:2px;margin:0 8px 3px 0;background:var(--line2);vertical-align:middle}

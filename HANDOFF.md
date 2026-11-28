@@ -67,7 +67,7 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 4. **Timeline editing.** Done: tap to time, and the timeline under the video. Edits write exact times (hundredths when needed) into the script; Cmd/Ctrl+Z undoes.
 5. **Better pacing feedback.** Done without speech recognition (Chrome's sends audio to Google, which breaks the privacy rule): a live hint and a per-take report from voice activity. While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
 6. **Projects.** Done: script, files, video and takes per project in IndexedDB, a project list (open, rename, delete, delete everything). Settings stay global in localStorage.
-7. **Script quality.** In the agent prompt, add optional sections for on-screen captions and B-roll notes; support `{pause: 1.5}` to add silence after a line; per-section `wpm`.
+7. **Script quality.** Done: `{pause: 1.5}` after a line and `# Section {wpm: 130}`, in the parser, the prompter, both agent prompts and FORMAT.md. (On-screen caption and B-roll notes in the prompt are still open.)
 8. **Accessibility and polish.** Keyboard access for everything, visible focus, screen-reader labels on controls, reduced-motion respected, a light/dark theme, a first-run tour.
 9. **Packaging (later).** PWA manifest and offline cache; maybe a Tauri wrapper.
 

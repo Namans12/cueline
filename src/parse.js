@@ -7,7 +7,15 @@
   const SEP = String.raw`\s*(?:->|→|-|–|—|to)\s*`;
   const BRACKETED = new RegExp(String.raw`^\[\s*(${TIME})(?:${SEP}(${TIME}))?\s*\]\s*[:|]?\s*`);
   const BARE = new RegExp(String.raw`^((?:\d+:)?\d+:\d{2}(?:\.\d+)?)(?:${SEP}((?:\d+:)?\d+:\d{2}(?:\.\d+)?))?\s*[:|-]?\s+`);
-  const SAY = /\s*\{\s*say\s*:\s*([^}]*)\}\s*$/i;
+  const TAG = /\s*\{\s*(say|pause|wpm)\s*:\s*([^}]*)\}\s*$/i;   // {say: ...}, {pause: 1.5}, {wpm: 130} at the end of a line
+
+  /** Peel {key: value} tags off the end of a line, in any order. */
+  function tags(line) {
+    const out = {};
+    let m;
+    while ((m = line.match(TAG))) { out[m[1].toLowerCase()] = m[2].trim(); line = line.slice(0, m.index); }
+    return { line: line.trim(), ...out };
+  }
 
   /** "1:02.5" | "0:01:02.5" | "62.5" | "62.5s" -> seconds */
   function parseTime(s) {
@@ -46,25 +54,26 @@
     }
 
     const raw = [];
-    let scene = '', note = '';
+    let scene = '', sceneWpm, note = '';
     for (let line of body.split('\n')) {
       line = line.trim();
       if (!line) continue;
       const h = line.match(/^#{1,6}\s+(.*)$/);
-      if (h) { scene = h[1].trim(); continue; }
+      if (h) { const tg = tags(h[1]); scene = tg.line; sceneWpm = +tg.wpm > 0 ? +tg.wpm : undefined; continue; }
       if (line.startsWith('>')) { note = (note ? note + ' ' : '') + line.replace(/^>\s?/, ''); continue; }
       line = line.replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '');
       let start, end;
       const m = line.match(BRACKETED) || line.match(BARE);
       if (m) { start = parseTime(m[1]); if (m[2]) end = parseTime(m[2]); line = line.slice(m[0].length); }
-      let say;
-      const sm = line.match(SAY);
-      if (sm) { say = sm[1].trim(); line = line.slice(0, sm.index).trim(); }
+      const tg = tags(line);
+      line = tg.line;
+      const say = tg.say || undefined, pause = +tg.pause > 0 ? +tg.pause : undefined;
       line = line.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
       if (!line) continue;
       const pieces = start === undefined && !say && settings.split && words(line) > 16 ? splitSentences(line) : [line];
       pieces.forEach((p, i) => {
-        raw.push({ text: p, say, scene, note: i === 0 ? note : '', start: i === 0 ? start : undefined, end: i === pieces.length - 1 ? end : undefined });
+        const last = i === pieces.length - 1;
+        raw.push({ text: p, say, scene, sceneWpm, note: i === 0 ? note : '', start: i === 0 ? start : undefined, end: last ? end : undefined, pause: last ? pause : undefined });
       });
       note = '';
     }
@@ -73,18 +82,18 @@
 
   /** Fill in missing starts and ends; flag cues that are too fast to say. */
   function assignTimes(raw, { wpm, gap, lead }) {
-    const wps = wpm / 60, warnings = [];
-    const dur = c => words(c.say || c.text) / wps + 0.25;
-    let prevEnd = null;
+    const warnings = [];
+    const dur = c => words(c.say || c.text) / ((c.sceneWpm || wpm) / 60) + 0.25;
+    let prevEnd = null, prevPause = 0;
     const cues = raw.map((c, i) => {
-      const start = c.start !== undefined ? c.start : (prevEnd === null ? lead : prevEnd + gap);
+      const start = c.start !== undefined ? c.start : (prevEnd === null ? lead : prevEnd + gap + prevPause);
       let end = c.end;
       if (end === undefined) {
         end = start + dur(c);
         const next = raw.slice(i + 1).find(n => n.start !== undefined);
         if (next && end > next.start - 0.15) end = Math.max(start + 0.6, next.start - 0.15);
       }
-      prevEnd = end;
+      prevEnd = end; prevPause = c.pause || 0;
       return { ...c, start, end, timed: c.start !== undefined };
     });
     cues.forEach((c, i) => {
@@ -181,10 +190,10 @@
     let scene = null;
     const out = title ? [`---\ntitle: ${title}\n---\n`] : [];
     for (const c of cues) {
-      if (c.scene !== scene) { scene = c.scene; if (scene) out.push(`\n# ${scene}`); }
+      if (c.scene !== scene) { scene = c.scene; if (scene) out.push(`\n# ${scene}${c.sceneWpm ? ` {wpm: ${c.sceneWpm}}` : ''}`); }
       if (c.note) out.push(`> ${c.note}`);
       const time = keepUntimed && !c.timed ? '' : c.end === undefined ? `[${ft(c.start)}] ` : `[${ft(c.start)} - ${ft(c.end)}] `;
-      out.push(`${time}${c.text}${c.say ? ` {say: ${c.say}}` : ''}`);
+      out.push(`${time}${c.text}${c.say ? ` {say: ${c.say}}` : ''}${c.pause ? ` {pause: ${c.pause}}` : ''}`);
     }
     return out.join('\n') + '\n';
   }

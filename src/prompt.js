@@ -24,6 +24,8 @@ wpm: 150
 - "# Section" headings group lines; they are not read aloud.
 - Lines starting with ">" are notes to me; they are not read aloud.
 - Add {say: ...} at the end of a line when the spoken words differ from the written ones (numbers, versions, file names, acronyms).
+- Add {pause: 1.5} at the end of a line to leave that many seconds of silence after it (untimed lines only need this; timed lines already set their gaps).
+- A heading can set its own speaking rate for untimed lines: "# Results {wpm: 140}".
 - Plain spoken English: short words, active voice, no filler, no hype, no claims beyond the material.
 - No emoji, no stage directions inside spoken lines, no em dashes.
 - End on one clear line the viewer should remember.`;
