@@ -22,7 +22,7 @@ Measured sync accuracy (Chrome, fake microphone emitting a beep on an exact vide
 
 ## Architecture
 
-No build step, no framework, no npm dependencies. Plain scripts (not ES modules) so `index.html` can also be opened from disk. Everything hangs off `window.Cueline`.
+No build step, no framework, no npm dependencies. The page opens on a welcome screen; the app sits behind it, `inert` until Enter. Plain scripts (not ES modules) so `index.html` can also be opened from disk. Everything hangs off `window.Cueline`.
 
 | File | Role |
 |---|---|
@@ -32,6 +32,8 @@ No build step, no framework, no npm dependencies. Plain scripts (not ES modules)
 | `src/recorder.js` | `Cueline.Recorder` (mic, AudioWorklet PCM capture, compressed backup via MediaRecorder, level meter) and `Cueline.audio.align(take, zeroPerf, nudge)` / `wav(pcm, rate)`. |
 | `src/prompt.js` | `Cueline.buildPrompt({...})`: the agent prompt text. Keep it in step with FORMAT.md. |
 | `src/example.js` | The built-in example script. |
+| `src/welcome.js`, `src/welcome.css` | The welcome screen: three bands (one per logo bar) that fill like prompter lines, scrub with the pointer, and slide away on Enter. Shown once per browser tab (`sessionStorage`), skipped with `#app`. Also holds the profile card styles. |
+| `src/profile.js` | The profile button and card (ported from ClipClap's ProfileButton/ProfileCard). Profile data is at the top of the file. |
 | `src/app.js` | State, rendering, the clock (video or timer), rehearse/record/stop, takes, dialogs, drag and drop, keys, settings in localStorage. Exposes `window.CuelineApp` for tests. |
 
 ### How sync works (read before touching recording)
@@ -77,6 +79,6 @@ End-to-end sync check (in Chrome's console, with a video loaded): replace `navig
 ## My preferences
 
 - Plain, direct copy. No filler, no hype, no em dashes; use normal hyphens.
-- Keep the paper-and-ink look (background #FAF7F2, ink #1B1F2A, accent #B4472A / #E36B47), Inter for UI, Playfair Display for headings, JetBrains Mono for times and code.
+- Keep the paper-and-ink look (background #FAF7F2, ink #1B1F2A, accent #B4472A / #E36B47), Inter for UI, Fraunces (italic, SOFT 100, WONK 1) for the wordmark and headings, JetBrains Mono for times and code.
 - Small, readable code over clever abstractions. Comments explain why, not what.
 - Show me a short plan before large changes, then work in small commits.

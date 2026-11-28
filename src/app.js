@@ -407,7 +407,7 @@
   addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; addFiles([...e.dataTransfer.files]); });
 
   addEventListener('keydown', e => {
-    if (e.target.closest('input, textarea, select, dialog')) return;
+    if (document.body.classList.contains('welcoming') || e.target.closest('input, textarea, select, dialog')) return;
     if (e.key === 'Escape') stop();
     else if (e.key === 'p' || e.key === 'P') rehearse();
     else if (e.key === 'r' || e.key === 'R') record();

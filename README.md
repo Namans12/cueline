@@ -13,6 +13,8 @@ node tools/serve.js
 
 Open http://127.0.0.1:5173 in Chrome or Edge. (Any static server works. The microphone needs `localhost` or `https`.)
 
+The page opens on a welcome screen; press **Enter** to go in. It shows once per browser tab. Add `#app` to the URL to skip it.
+
 1. **Load a script.** Drop files on the page, or use **Open files**: Markdown, plain text, Word (`.docx`), subtitles (`.srt`, `.vtt`) or JSON. Several files are joined in the order you pick them, and you can reorder them. Or **Paste / edit** a script.
 2. **Add your video** (optional). Drop an `.mp4` or `.webm`. Without one, the script runs on its own clock.
 3. **Allow microphone.** Speak and watch the level bar: aim for the middle.

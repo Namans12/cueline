@@ -1,0 +1,146 @@
+/* ===== Welcome: three bands, one per bar of the logo ===== */
+@property --wp { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
+.entered .welcome { display: none; }
+.welcome { position: fixed; inset: 0; z-index: 50; display: grid; grid-template-rows: repeat(3, 1fr); overflow: hidden; }
+
+.w-top { position: absolute; left: 0; right: 0; top: 0; height: 76px; display: flex; align-items: center; gap: 14px; padding: 0 28px; z-index: 3; transition: opacity .4s; }
+.w-mark { width: 34px; height: 34px; border-radius: 9px; background: var(--ink); display: grid; align-content: center; gap: 4px; padding: 0 7px; flex: 0 0 auto; }
+.w-mark i { display: block; height: 4px; border-radius: 2px; background: rgba(250,247,242,.45); transform-origin: left; transform: scaleX(var(--m, 0)); transition: transform .3s ease, background-color .2s; }
+.w-mark i:nth-child(2) { background: var(--bright); width: 80%; }
+.w-mark i.hot { background: #FAF7F2; }
+.w-mark i:nth-child(2).hot { background: #FFB399; }
+.w-kicker { font: 600 12px Inter, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--ink2); }
+.w-top .pf-fab { margin-left: auto; }
+
+.w-band {
+  position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; column-gap: 22px;
+  padding: 0 56px 0 28px; background: var(--bg); border-top: 1px solid var(--line); min-height: 0;
+  transition: transform .8s cubic-bezier(.75, 0, .2, 1);
+}
+.w-band[data-i="0"] { border-top: 0; padding-top: 56px; }
+.w-band.scrub { transition: transform .8s cubic-bezier(.75, 0, .2, 1), --wp .12s linear; }
+.w-band.settle { transition: transform .8s cubic-bezier(.75, 0, .2, 1), --wp .7s cubic-bezier(.2, .7, .2, 1); }
+
+.w-time { font: 500 14px "JetBrains Mono", monospace; color: var(--ink3); justify-self: end; transition: color .3s; }
+.w-band.on .w-time { color: var(--accent); }
+
+.w-line { position: relative; justify-self: start; max-width: 100%; cursor: text; touch-action: pan-y; }
+.w-t {
+  display: block; font: 700 clamp(30px, min(5.6vw, 8.5vh), 92px)/1.06 Inter, system-ui, sans-serif; letter-spacing: -.028em;
+  background: linear-gradient(90deg, var(--ink) 0 var(--wp), var(--line2) var(--wp) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .04em;
+}
+.w-name .w-t {
+  font-family: var(--display); font-style: italic; font-weight: 900; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144;
+  font-size: clamp(76px, min(16vw, 23vh), 250px); line-height: .98; letter-spacing: -.035em; padding: 0 .14em .06em 0;
+  background-image: linear-gradient(90deg, var(--accent) 0 var(--wp), var(--line2) var(--wp) 100%);
+}
+.w-name { margin: 0; font-size: inherit; }
+
+/* the logo's bar, under each line */
+.w-bar { display: block; height: 5px; border-radius: 3px; margin-top: .5em; font-size: 14px; background: linear-gradient(90deg, var(--ink) 0 var(--wp), var(--sunk) var(--wp) 100%); }
+.w-band[data-i="1"] .w-bar { height: 7px; width: 80%; background-image: linear-gradient(90deg, var(--bright) 0 var(--wp), var(--sunk) var(--wp) 100%); }
+
+/* reading head and the upcoming-line dot, as in the prompter */
+.w-line::after { content: ""; position: absolute; top: 6%; bottom: calc(5px + .9em); left: var(--wp); width: 3px; margin-left: -1px; border-radius: 2px; background: var(--bright); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.w-band.reading .w-line::after { opacity: 1; }
+.w-cue { position: absolute; left: -24px; top: .5em; width: 12px; height: 12px; border-radius: 50%; background: var(--bright); opacity: 0; font-size: clamp(30px, min(5.6vw, 8.5vh), 92px); }
+.w-band.soon .w-cue { opacity: 1; animation: pulse .5s ease-in-out infinite alternate; }
+
+.w-go { align-self: center; opacity: 0; transform: translateY(8px); transition: opacity .6s .2s, transform .6s .2s; }
+.welcome.shown .w-go { opacity: 1; transform: none; }
+
+.w-foot { position: absolute; left: 28px; right: 28px; bottom: 16px; display: flex; justify-content: space-between; gap: 16px; font-size: 12.5px; color: var(--ink3); z-index: 3; transition: opacity .4s; }
+.w-foot a { color: var(--ink2); font-weight: 600; text-decoration: none; }
+.w-foot a:hover { color: var(--accent); }
+.w-foot kbd { font: 500 11.5px "JetBrains Mono", monospace; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--ink2); background: var(--surface); }
+
+/* leaving: the bands slide off in alternate directions and reveal the app */
+.welcome.leaving { pointer-events: none; }
+.welcome.leaving .w-top, .welcome.leaving .w-foot { opacity: 0; }
+.welcome.leaving .w-band[data-i="0"] { transform: translateX(-102%); }
+.welcome.leaving .w-band[data-i="1"] { transform: translateX(102%); transition-delay: .07s; }
+.welcome.leaving .w-band[data-i="2"] { transform: translateX(-102%); transition-delay: .14s; }
+
+/* From Uiverse.io by cssbuttons-io - https://uiverse.io/cssbuttons-io/nice-walrus-6
+   MIT License, Copyright (c) cssbuttons-io (cssbuttons.io)
+   Renamed from .c-button--gooey and recoloured to Cueline's ink. */
+.goo-btn {
+  color: var(--ink); font: 700 16px Inter, system-ui, sans-serif; text-decoration: none; padding: .9em 1.6em; cursor: pointer;
+  display: inline-block; vertical-align: middle; position: relative; z-index: 1; background: transparent;
+  text-transform: uppercase; letter-spacing: 2px; border: 4px solid var(--ink); border-radius: 0; transition: all 700ms ease;
+}
+.goo-btn .goo-blobs { height: 100%; filter: url(#cl-goo); overflow: hidden; position: absolute; top: 0; left: 0; bottom: -3px; right: -1px; z-index: -1; }
+.goo-btn .goo-blobs div { background-color: var(--ink); width: 34%; height: 100%; border-radius: 100%; position: absolute; transform: scale(1.4) translateY(125%) translateZ(0); transition: all 700ms ease; }
+.goo-btn .goo-blobs div:nth-child(1) { left: -5%; }
+.goo-btn .goo-blobs div:nth-child(2) { left: 30%; transition-delay: 60ms; }
+.goo-btn .goo-blobs div:nth-child(3) { left: 66%; transition-delay: 25ms; }
+.goo-btn:hover, .goo-btn:focus-visible { color: #FAF7F2; }
+.goo-btn:hover .goo-blobs div, .goo-btn:focus-visible .goo-blobs div { transform: scale(1.4) translateY(0) translateZ(0); }
+.goo-btn:focus-visible { outline: 3px solid var(--bright); outline-offset: 4px; }
+
+@media (max-width: 760px) {
+  .w-top { height: 64px; padding: 0 18px; }
+  .w-kicker { font-size: 10.5px; letter-spacing: .12em; }
+  .w-band { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 6px; padding: 0 22px 0 40px; }
+  .w-band[data-i="0"] { padding-top: 48px; }
+  .w-band[data-i="2"] { padding-bottom: 40px; }
+  .w-time { justify-self: start; font-size: 12px; }
+  .w-go { justify-self: start; margin-top: 10px; }
+  .goo-btn { font-size: 14px; }
+  .w-foot { left: 18px; right: 18px; bottom: 12px; }
+  .w-foot .w-keys { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .w-band, .w-band.settle, .w-band.scrub { transition: none; }
+  .w-band.soon .w-cue { animation: none; }
+  .goo-btn, .goo-btn .goo-blobs div { transition: none; }
+}
+
+/* ===== Profile button and card (ported from ClipClap's ProfileButton / ProfileCard) ===== */
+.pf-fab {
+  --pf-bg: #fff; --pf-main: var(--ink);
+  width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--pf-main); background: var(--pf-bg); color: var(--pf-main);
+  box-shadow: 4px 4px var(--pf-main); display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; flex: 0 0 auto;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.pf-fab svg { width: 24px; height: 24px; }
+.pf-fab:active { box-shadow: 0 0 var(--pf-main); transform: translate(3px, 3px); }
+.pf-fab:focus-visible { outline: 3px solid var(--bright); outline-offset: 3px; }
+.pf-fab.small { width: 38px; height: 38px; box-shadow: 3px 3px var(--pf-main); }
+.pf-fab.small svg { width: 20px; height: 20px; }
+
+.pf-dlg { margin: auto; padding: 18px; border: 0; background: transparent; overflow: visible; max-width: 100vw; }
+.pf-dlg::backdrop { background: rgba(27, 31, 42, .35); -webkit-backdrop-filter: blur(8px) saturate(120%); backdrop-filter: blur(8px) saturate(120%); }
+.pf-dlg[open] { animation: pf-pop 240ms cubic-bezier(.34, 1.46, .64, 1); }
+.pf-dlg[open]::backdrop { animation: pf-fade 220ms ease; }
+.pf-wrap { position: relative; }
+.pf-close {
+  position: absolute; top: -14px; right: -14px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--ink);
+  background: #fff; color: var(--ink); cursor: pointer; font-size: 22px; line-height: 1; padding: 0; display: flex; align-items: center; justify-content: center;
+  box-shadow: 2px 2px var(--ink); transition: transform .15s ease, box-shadow .15s ease;
+}
+.pf-close:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px var(--ink); }
+.pf-close:active { transform: translate(2px, 2px); box-shadow: 0 0 var(--ink); }
+.pf-card {
+  width: min(340px, 84vw); min-height: min(470px, 124vw); padding: 10px 0 18px; background: #fff; border: 2px solid var(--ink); box-shadow: 4px 4px var(--ink);
+  border-radius: 5px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.pf-photo {
+  width: min(290px, 72vw); aspect-ratio: 1; margin: 10px 0 18px; border-radius: 60px; background: var(--sunk); box-shadow: 0 10px 24px rgba(0, 0, 0, .12);
+  transition: transform 260ms ease, box-shadow 260ms ease; transform-origin: center top; overflow: hidden;
+}
+.pf-photo img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 10%; border-radius: inherit; }
+.pf-photo:hover { transform: scale(1.04); box-shadow: 0 18px 38px rgba(0, 0, 0, .18); }
+.pf-title { text-align: center; color: #323232; font: 400 30px/1.15 Inter, system-ui, sans-serif; }
+.pf-title span { font-size: 20px; color: #666; }
+.pf-socials { display: flex; height: 0; opacity: 0; margin-top: 26px; gap: 24px; transition: opacity 350ms ease, height 350ms ease; }
+.pf-card:hover .pf-socials, .pf-card:focus-within .pf-socials { opacity: 1; height: 35px; }
+@media (hover: none) { .pf-socials { opacity: 1; height: 35px; } }
+.pf-socials a { width: 38px; height: 38px; display: block; }
+.pf-socials svg { width: 100%; height: 100%; fill: var(--ink); }
+.pf-socials a:hover { transform: translateY(-5px); transition: transform .15s ease; }
+.pf-socials a:focus-visible { outline: 3px solid var(--bright); outline-offset: 3px; border-radius: 6px; }
+@keyframes pf-pop { from { opacity: 0; transform: translateY(8px) scale(.95); } to { opacity: 1; transform: none; } }
+@keyframes pf-fade { from { opacity: 0; } to { opacity: 1; } }

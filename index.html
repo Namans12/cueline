@@ -7,10 +7,49 @@
 <meta name="description" content="A teleprompter that lights each line as you should say it, and records your voice in sync with your video.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B1F2A'/%3E%3Crect x='7' y='9' width='18' height='3' rx='1.5' fill='%23FAF7F2' opacity='.45'/%3E%3Crect x='7' y='15' width='14' height='3' rx='1.5' fill='%23E36B47'/%3E%3Crect x='7' y='21' width='16' height='3' rx='1.5' fill='%23FAF7F2' opacity='.45'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,600..900,0..100,0..1;1,9..144,600..900,0..100,0..1&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="src/styles.css">
+<link rel="stylesheet" href="src/welcome.css">
+<link rel="preload" href="assets/naman-avatar.webp" as="image">
+<script>try{if(sessionStorage.getItem('cueline.entered')||location.hash==='#app')document.documentElement.classList.add('entered')}catch(e){}</script>
 </head>
 <body>
+<div class="welcome" id="welcome" role="dialog" aria-modal="true" aria-labelledby="wName">
+  <div class="w-top">
+    <span class="w-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+    <span class="w-kicker">A teleprompter for voice-overs</span>
+    <span data-profile-slot=""></span>
+  </div>
+  <div class="w-band" data-i="0">
+    <span class="w-time" aria-hidden="true">0:00.7</span>
+    <span class="w-line"><span class="w-cue" aria-hidden="true"></span><span class="w-t">Every line lights up in time.</span><span class="w-bar" aria-hidden="true"></span></span>
+  </div>
+  <div class="w-band" data-i="1">
+    <span class="w-time" aria-hidden="true">0:02.0</span>
+    <h1 class="w-line w-name" id="wName"><span class="w-cue" aria-hidden="true"></span><span class="w-t">Cueline</span><span class="w-bar" aria-hidden="true"></span></h1>
+  </div>
+  <div class="w-band" data-i="2">
+    <span class="w-time" aria-hidden="true">0:03.0</span>
+    <span class="w-line"><span class="w-cue" aria-hidden="true"></span><span class="w-t">Your voice lands in sync.</span><span class="w-bar" aria-hidden="true"></span></span>
+    <div class="w-go">
+      <!-- From Uiverse.io by cssbuttons-io - https://uiverse.io/cssbuttons-io/nice-walrus-6
+           MIT License, Copyright (c) cssbuttons-io (cssbuttons.io) -->
+      <button class="goo-btn" id="wEnter" type="button">Enter<div class="goo-blobs" aria-hidden="true"><div></div><div></div><div></div></div></button>
+      <svg xmlns="http://www.w3.org/2000/svg" version="1.1" style="display:block;height:0;width:0" aria-hidden="true">
+        <defs><filter id="cl-goo">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur"></feGaussianBlur>
+          <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo"></feColorMatrix>
+          <feBlend in="SourceGraphic" in2="goo"></feBlend>
+        </filter></defs>
+      </svg>
+    </div>
+  </div>
+  <div class="w-foot">
+    <span>Runs in your browser. Nothing is uploaded.</span>
+    <span class="w-keys">Press <kbd>Enter</kbd> to start</span>
+    <a href="https://github.com/Namans12/cueline" target="_blank" rel="noopener">Source on GitHub</a>
+  </div>
+</div>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Cueline</div>
   <div class="title" id="scriptTitle">No script loaded</div>
@@ -21,6 +60,7 @@
     <button class="btn icon" id="btnSettings" title="Settings" aria-label="Settings">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
     </button>
+    <span data-profile-slot="small"></span>
   </nav>
   <input type="file" id="fileInput" multiple hidden accept=".md,.markdown,.txt,.docx,.doc,.srt,.vtt,.json,video/*,audio/*">
 </header>
@@ -139,5 +179,7 @@
 <script src="src/prompt.js"></script>
 <script src="src/example.js"></script>
 <script src="src/app.js"></script>
+<script src="src/profile.js"></script>
+<script src="src/welcome.js"></script>
 </body>
 </html>
