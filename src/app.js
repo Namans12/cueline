@@ -19,6 +19,8 @@
     takes: [], takeN: 0,
     settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false }, store.get('settings', {})),
   };
+  let project = null;            // { id, name, named } of the open project; null if the browser cannot save
+  let saveTimer = 0, opening = false;
   const rec = new C.Recorder();
   const video = $('video');
 
@@ -30,6 +32,7 @@
     S.title = r.title; S.cues = r.cues; S.warnings = r.warnings; S.selected = -1;
     store.set('source', text);
     renderScript();
+    saveProject();
   }
 
   function combineFiles() {
@@ -49,8 +52,9 @@
     if (errors.length) status(errors.join(' '), true);
   }
 
-  function setVideo(file) {
+  function setVideo(file, { restore = false } = {}) {
     if (S.video) URL.revokeObjectURL(S.video.url);
+    if (!restore && project) C.db.patchProject(project.id, { video: file, videoName: file.name }).catch(saveFailed);
     S.video = { url: URL.createObjectURL(file), name: file.name };
     video.src = S.video.url;
     $('videoName').textContent = file.name; $('rmVideo').hidden = false;
@@ -68,7 +72,7 @@
   function renderScript() {
     const has = S.cues.length > 0;
     $('empty').hidden = has; $('prompter').hidden = !has;
-    $('scriptTitle').textContent = S.title || (S.files[0] && S.files[0].name) || (has ? 'Untitled script' : 'No script loaded');
+    $('scriptTitle').textContent = project ? projectName() : S.title || (S.files[0] && S.files[0].name) || (has ? 'Untitled script' : 'No script loaded');
     const box = $('lines'); box.innerHTML = ''; lineEls = [];
     let scene = null;
     S.cues.forEach((c, i) => {
@@ -312,15 +316,21 @@
   }
 
   // ---------- takes ----------
-  function addTake(t) {
-    const n = ++S.takeN;
-    const tk = { n, ...t, nudge: 0, wavUrl: null };
+  /** Show a take. A new one is saved to the project; a restored one (saved: true) already is. */
+  function addTake(t, { saved = false } = {}) {
+    const n = saved ? t.n : ++S.takeN;
+    S.takeN = Math.max(S.takeN, n);
+    const tk = { nudge: 0, ...t, n, id: t.id || C.db.id(), wavUrl: null };
+    if (!saved && project) {
+      const { wavUrl, offset, ...rec } = tk;
+      C.db.putTake({ ...rec, project: project.id, created: Date.now() }).catch(saveFailed);
+    }
     S.takes.unshift(tk);
     $('takesPanel').hidden = false;
     const el = document.createElement('div'); el.className = 'take';
     el.innerHTML = `<div class="head"><b>Take ${n}</b><span class="clock"></span></div>
       <div class="row"><button class="btn" data-play type="button">Play with ${S.video ? 'video' : 'script'}</button></div>
-      <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span>0 ms</span></label>
+      <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span></span></label>
       <div class="dl"><a data-wav>Voice WAV (starts at 0:00)</a><a data-raw>Backup recording</a><a data-json>sync.json</a><button class="link" data-del type="button">Delete</button></div>`;
     el.querySelector('.clock').textContent = `${P.fmtTime(t.from, 0)} to ${P.fmtTime(t.until, 0)}`;
     const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
@@ -342,10 +352,17 @@
     raw.title = 'The browser\'s own compressed recording, untrimmed. Use the WAV unless something went wrong.';
     refresh();
     const slider = el.querySelector('input[type=range]'), label = el.querySelector('.nudge span');
-    slider.oninput = () => { tk.nudge = +slider.value; label.textContent = `${tk.nudge > 0 ? '+' : ''}${Math.round(tk.nudge * 1000)} ms ${tk.nudge > 0 ? 'later' : tk.nudge < 0 ? 'earlier' : ''}`; };
-    slider.onchange = () => { refresh(); if (S.mode === 'playback') playTake(tk, el); };
+    const showNudge = () => { label.textContent = `${tk.nudge > 0 ? '+' : ''}${Math.round(tk.nudge * 1000)} ms ${tk.nudge > 0 ? 'later' : tk.nudge < 0 ? 'earlier' : ''}`; };
+    slider.value = tk.nudge; showNudge();
+    slider.oninput = () => { tk.nudge = +slider.value; showNudge(); };
+    slider.onchange = () => { refresh(); C.db.patchTake(tk.id, { nudge: tk.nudge }).catch(saveFailed); if (S.mode === 'playback') playTake(tk, el); };
     el.querySelector('[data-play]').onclick = () => (S.mode === 'playback' ? stop() : playTake(tk, el));
-    el.querySelector('[data-del]').onclick = () => { if (S.mode === 'playback') stop(); el.remove(); S.takes = S.takes.filter(x => x !== tk); $('takesPanel').hidden = !S.takes.length; };
+    el.querySelector('[data-del]').onclick = () => {
+      if (!confirm(`Delete take ${n}? It cannot be brought back.`)) return;
+      if (S.mode === 'playback') stop();
+      el.remove(); S.takes = S.takes.filter(x => x !== tk); $('takesPanel').hidden = !S.takes.length;
+      C.db.deleteTake(tk.id).catch(saveFailed);
+    };
     $('takes').prepend(el);
   }
 
@@ -485,10 +502,16 @@
   $('btnMic').onclick = openMic;
   $('rmVideo').onclick = () => {
     if (S.mode !== 'idle') return;
+    clearVideo();
+    if (project) C.db.patchProject(project.id, { video: null, videoName: '' }).catch(saveFailed);
+    renderScript();
+  };
+  function clearVideo() {
+    if (!S.video) return;
     URL.revokeObjectURL(S.video.url); S.video = null; video.removeAttribute('src'); video.load();
     $('videoName').textContent = 'No video'; $('rmVideo').hidden = true;
-    document.body.classList.add('no-video'); S.timer.t = 0; renderScript();
-  };
+    document.body.classList.add('no-video'); S.timer.t = 0;
+  }
   $('btnRehearse').onclick = rehearse;
   $('btnRecord').onclick = record;
   $('btnStop').onclick = stop;
@@ -562,9 +585,115 @@
   });
   addEventListener('resize', () => setSide(store.get('side', 0), false));
 
+  // ---------- projects: script, files, video and takes, saved in this browser ----------
+  function projectName() {
+    return (project.named && project.name) || S.title || (S.files[0] && S.files[0].name.replace(/\.[^.]+$/, '')) || 'Untitled project';
+  }
+  function saveFailed(e) {
+    console.warn(e);
+    status('Could not save to this browser\'s storage. Download your takes to keep them.', true);
+  }
+  function saveProject() {
+    if (!project || opening) return;
+    clearTimeout(saveTimer);
+    const pid = project.id;
+    saveTimer = setTimeout(() => C.db.patchProject(pid, { source: S.source, files: S.files, name: projectName(), named: !!project.named, lines: S.cues.length }).catch(saveFailed), 300);
+  }
+
+  async function openProject(pid) {
+    if (S.mode !== 'idle') await stop();
+    const p = await C.db.getProject(pid);
+    if (!p) return false;
+    project = { id: p.id, name: p.name || '', named: !!p.named };
+    store.set('project', p.id);
+    $('takes').innerHTML = ''; S.takes = []; S.takeN = 0; $('takesPanel').hidden = true;
+    clearVideo();
+    if (p.video) setVideo(p.video instanceof File ? p.video : new File([p.video], p.videoName || 'video.mp4', { type: p.video.type }), { restore: true });
+    S.files = p.files || [];
+    opening = true;
+    try { useScript(p.source || '', { keepFiles: true }); } finally { opening = false; }
+    for (const t of await C.db.takesFor(p.id)) addTake(t, { saved: true });
+    return true;
+  }
+  async function newProject(source = '') {
+    const p = { id: C.db.id(), name: '', named: false, source, files: [], created: Date.now() };
+    await C.db.putProject(p);
+    return openProject(p.id);
+  }
+
+  async function renderProjects() {
+    const list = $('projList'); list.innerHTML = '';
+    const all = await C.db.listProjects();
+    for (const p of all) {
+      const takes = await C.db.countTakes(p.id);
+      const li = document.createElement('li');
+      li.className = 'proj' + (project && p.id === project.id ? ' cur' : '');
+      li.innerHTML = `<div class="pinfo"><b></b><span class="small muted"></span></div>
+        <div class="pact"><button class="btn" type="button" data-open>Open</button><button class="link" type="button" data-ren>Rename</button><button class="link" type="button" data-del>Delete</button></div>`;
+      li.querySelector('b').textContent = p.name || 'Untitled project';
+      const ago = (() => { const m = Math.round((Date.now() - p.updated) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(p.updated).toLocaleDateString(); })();
+      li.querySelector('span').textContent = [`${p.lines || 0} line${p.lines === 1 ? '' : 's'}`, `${takes} take${takes === 1 ? '' : 's'}`, p.hasVideo ? p.videoName : 'no video', ago].join(' · ');
+      const open = li.querySelector('[data-open]');
+      if (project && p.id === project.id) { open.textContent = 'Open now'; open.disabled = true; }
+      open.onclick = async () => { $('dlgProjects').close(); await openProject(p.id); };
+      li.querySelector('[data-ren]').onclick = () => {
+        const b = li.querySelector('b'), inp = document.createElement('input');
+        inp.value = p.name || ''; inp.className = 'ren'; inp.setAttribute('aria-label', 'Project name');
+        b.replaceWith(inp); inp.focus(); inp.select();
+        let saved = false;
+        const commit = async () => {
+          if (saved) return; saved = true;
+          const name = inp.value.trim();
+          await C.db.patchProject(p.id, { name, named: !!name });
+          if (project && p.id === project.id) { project.name = name; project.named = !!name; renderScript(); }
+          renderProjects();
+        };
+        inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); renderProjects(); } };
+        inp.onblur = commit;
+      };
+      li.querySelector('[data-del]').onclick = async () => {
+        if (!confirm(`Delete "${p.name || 'Untitled project'}" with its script, video and ${takes} take${takes === 1 ? '' : 's'}? This cannot be undone.`)) return;
+        await C.db.deleteProject(p.id);
+        if (project && p.id === project.id) {
+          const rest = (await C.db.listProjects())[0];
+          if (rest) await openProject(rest.id); else await newProject();
+        }
+        renderProjects();
+      };
+      list.appendChild(li);
+    }
+    const mb = (await C.db.usage()) / 1e6;
+    $('projUsage').textContent = `${all.length} project${all.length === 1 ? '' : 's'}, about ${mb < 1 ? '<1' : Math.round(mb)} MB, saved only in this browser.`;
+  }
+  async function openProjects() {
+    if (!project) { status('This browser cannot save projects, so there is only the current one.', true); return; }
+    await renderProjects();
+    $('dlgProjects').showModal();
+  }
+  $('scriptTitle').onclick = $('btnProjects').onclick = openProjects;
+  $('projNew').onclick = async () => { $('dlgProjects').close(); await newProject(); status('New project. Load a script to begin.'); };
+  $('projClear').onclick = async () => {
+    if (!confirm('Delete every saved project, video and take in this browser? This cannot be undone.')) return;
+    await C.db.clearAll();
+    $('dlgProjects').close();
+    await newProject();
+  };
+
   document.body.classList.add('no-video');
   applySettings();
-  const saved = store.get('source', '');
-  if (saved) useScript(saved); else renderScript();
-  window.CuelineApp = { S, useScript, addFiles, paint, seekTo };   // for debugging and tests
+  (async function boot() {
+    try {
+      const last = store.get('project', '');
+      if (last && await openProject(last)) return;
+      const recent = (await C.db.listProjects())[0];
+      if (recent && await openProject(recent.id)) return;
+      await newProject(store.get('source', ''));   // first run, or moving over a script saved by an older version
+    } catch (e) {
+      console.warn(e); project = null;
+      const saved = store.get('source', '');
+      if (saved) useScript(saved); else renderScript();
+      status('This browser cannot save projects. Download your takes to keep them.', true);
+    }
+  })();
+  window.CuelineApp = { S, useScript, addFiles, paint, seekTo, openProject, newProject, addTake, get project() { return project; } };   // for debugging and tests
 })();

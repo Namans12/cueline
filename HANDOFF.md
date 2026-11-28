@@ -36,6 +36,7 @@ No build step, no framework, no npm dependencies. The page opens on a welcome sc
 | `src/example.js` | The built-in example script. |
 | `src/welcome.js`, `src/welcome.css` | The welcome screen: three bands (one per logo bar) that fill like prompter lines, scrub with the pointer, and slide away on Enter. Shown once per browser tab (`sessionStorage`), skipped with `#app`. Also holds the profile card styles. |
 | `src/profile.js` | The profile button and card (ported from ClipClap's ProfileButton/ProfileCard). Profile data is at the top of the file. |
+| `src/store.js` | `Cueline.db`: projects (script, files, video Blob) and takes (raw PCM, timing, nudge, backup Blob) in IndexedDB. |
 | `src/app.js` | State, rendering, the clock (video or timer), rehearse/record/stop, takes, dialogs, drag and drop, keys, settings in localStorage. Exposes `window.CuelineApp` for tests. |
 
 ### How sync works (read before touching recording)
@@ -61,7 +62,7 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 3. **Stitch punch-in takes.** Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
 4. **Timeline editing.** Tap to time is done. Still to do: drag a line's start and end on a small timeline under the video.
 5. **Better pacing feedback.** While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
-6. **Projects.** Save script + settings + takes per project in IndexedDB (takes as Blobs), with a project list. Clear storage on request.
+6. **Projects.** Done: script, files, video and takes per project in IndexedDB, a project list (open, rename, delete, delete everything). Settings stay global in localStorage.
 7. **Script quality.** In the agent prompt, add optional sections for on-screen captions and B-roll notes; support `{pause: 1.5}` to add silence after a line; per-section `wpm`.
 8. **Accessibility and polish.** Keyboard access for everything, visible focus, screen-reader labels on controls, reduced-motion respected, a light/dark theme, a first-run tour.
 9. **Packaging (later).** PWA manifest and offline cache; maybe a Tauri wrapper.

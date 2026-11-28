@@ -51,11 +51,14 @@
 </div>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Cueline</div>
-  <div class="title" id="scriptTitle">No script loaded</div>
+  <button class="title" id="scriptTitle" type="button" title="Projects">No script loaded</button>
   <nav class="actions">
     <button class="btn" id="btnOpen" title="Load script files (md, txt, docx, srt, vtt, json) and a video">Open files</button>
     <button class="btn" id="btnEdit" title="Paste or edit the script">Paste / edit</button>
     <button class="btn" id="btnAgent" title="Get a prompt that makes an AI write a script in Cueline's format">Write with an agent</button>
+    <button class="btn icon" id="btnProjects" title="Projects" aria-label="Projects">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>
+    </button>
     <button class="btn icon" id="btnSettings" title="Settings" aria-label="Settings">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
     </button>
@@ -186,6 +189,16 @@
   </form>
 </dialog>
 
+<dialog id="dlgProjects" class="dlg">
+  <form method="dialog">
+    <h2>Projects</h2>
+    <p class="muted">Each project keeps its script, video and takes in this browser, so a reload loses nothing. They are not uploaded anywhere, and clearing your browser's site data deletes them.</p>
+    <ul class="projs" id="projList"></ul>
+    <div class="row between"><span class="small muted" id="projUsage"></span><button class="link" type="button" id="projClear">Delete everything</button></div>
+    <div class="row end"><button class="btn" value="close">Close</button><button class="btn primary" type="button" id="projNew">New project</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlgSettings" class="dlg">
   <form method="dialog">
     <h2>Settings</h2>
@@ -203,6 +216,7 @@
 
 <script src="src/parse.js"></script>
 <script src="src/recorder.js"></script>
+<script src="src/store.js"></script>
 <script src="src/prompt.js"></script>
 <script src="src/example.js"></script>
 <script src="src/app.js"></script>

@@ -16,7 +16,9 @@ h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(-
 .brand{display:flex;align-items:center;gap:10px;font:italic 900 22px var(--display);font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144;letter-spacing:-.02em;color:var(--accent)}
 .logo{width:28px;height:28px;border-radius:8px;background:var(--ink);display:grid;align-content:center;gap:3px;padding:0 6px}
 .logo i{display:block;height:3px;border-radius:2px;background:rgba(250,247,242,.45)}.logo i:nth-child(2){background:var(--bright);width:80%}
-.title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.title{flex:0 1 auto;min-width:0;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2);background:none;border:0;border-radius:8px;padding:4px 8px;cursor:pointer;font-weight:500;text-align:left}
+.title:hover{background:var(--sunk);color:var(--ink)}
+.title:focus-visible{outline:3px solid var(--bright)}
 .actions{display:flex;gap:8px}
 
 .btn{height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
@@ -171,3 +173,14 @@ input[type=range]:disabled{cursor:default}
 .files[hidden]+.tapbox{border-top:0;padding-top:0}
 .dlg .lab{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .dlg output{font:500 12.5px "JetBrains Mono",monospace;color:var(--ink3)}
+
+/* projects */
+.projs{list-style:none;display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow:auto}
+.proj{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.proj.cur{border-color:var(--ink)}
+.pinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.pinfo b,.pinfo span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo .ren{font:inherit;font-weight:600;border:1px solid var(--line2);border-radius:8px;padding:3px 8px}
+.pact{display:flex;align-items:center;gap:12px;flex:0 0 auto}
+.pact .btn{height:32px}
+.row.between{justify-content:space-between}

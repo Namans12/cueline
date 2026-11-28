@@ -22,6 +22,10 @@ The page opens on a welcome screen; press **Enter** to go in. It shows once per 
 5. **Record.** After a countdown, read along. Stop any time, or let it run to the end. Click a line first and tick **Start from the selected line** to re-record just one part.
 6. **Check and download.** **Play with video** plays the take over the video. If it feels early or late, nudge the **Sync** slider. Then download **Voice WAV (starts at 0:00)**.
 
+## Projects
+
+Your work is saved as you go, in this browser only: the script and its files, the video, and every take with its sync setting. A reload or a closed tab loses nothing. Click the script's name at the top (or the folder button) to see your projects, start a new one, rename, open or delete them. Clearing your browser's site data for Cueline deletes them, so download the WAVs you want to keep.
+
 ## Writing a script with an agent
 
 **Write with an agent** gives you a prompt to copy. Cueline never calls an AI itself, and the hosted page never sees your project: the agent runs on your machine, and you bring its file back.
