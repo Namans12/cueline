@@ -71,6 +71,15 @@
       return pk;
     }
 
+    /** RMS level of the last few milliseconds, for telling speech from room tone. */
+    rms() {
+      if (!this.analyser) return 0;
+      const b = this._lb || (this._lb = new Float32Array(this.analyser.fftSize));
+      this.analyser.getFloatTimeDomainData(b);
+      let s = 0; for (const x of b) s += x * x;
+      return Math.sqrt(s / b.length);
+    }
+
     /** Map an AudioContext frame number to performance.now() milliseconds. */
     _frameToPerf(frame) {
       const ts = this.ac.getOutputTimestamp();

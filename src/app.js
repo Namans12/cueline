@@ -22,7 +22,7 @@
     settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false }, store.get('settings', {})),
   };
   let project = null;            // { id, name, named } of the open project; null if the browser cannot save
-  let saveTimer = 0, opening = false, tl = null;
+  let saveTimer = 0, opening = false, tl = null, paceLive = null, paceShown = '';
   const rec = new C.Recorder();
   const video = $('video');
 
@@ -193,6 +193,8 @@
       if (!S.video && t >= duration() && S.mode !== 'idle' && S.mode !== 'timing') stop();
       if (S.mode === 'record' && take && take.only >= 0 && t > S.cues[take.only].end + 1) stop();   // "Stop after that line"
     }
+    if (paceLive && (S.mode === 'rehearse' || S.mode === 'record') && rec.ready) showPace(paceLive(currentTime(), rec.rms()));
+    else if (paceLive && S.mode === 'idle') { paceLive = null; $('pace').hidden = true; }
     if (rec.ready) {
       const pk = rec.level();
       $('meter').style.width = Math.min(100, pk * 140) + '%';
@@ -200,6 +202,17 @@
     }
     requestAnimationFrame(loop);
   })();
+
+  // ---------- pacing: a live hint while you read, from when you are speaking ----------
+  const PACE = { ok: 'On pace', late: 'Start the line', long: 'Running long' };
+  function startPace() { paceLive = rec.ready ? C.pace.live(S.cues) : null; paceShown = null; }
+  function showPace(state) {
+    if (state === paceShown) return;
+    paceShown = state;
+    const el = $('pace');
+    el.hidden = !state;
+    if (state) { el.className = 'pace ' + state; el.querySelector('b').textContent = PACE[state]; }
+  }
 
   // ---------- rehearse, record, stop ----------
   function status(text, live) { $('status').textContent = text; $('status').classList.toggle('live', !!live); }
@@ -226,6 +239,7 @@
     S.mode = 'countdown'; setButtons();
     seekTo(startAt()); await countdown();
     S.mode = 'rehearse'; setButtons();
+    startPace();
     const rate = +S.settings.rate;
     status(rate === 1 ? 'Rehearsing. Nothing is recorded.' : `Rehearsing at ${rate}x. Nothing is recorded.`);
     playClock(rate);
@@ -239,6 +253,7 @@
     seekTo(from); await countdown();
     S.mode = 'record'; setButtons();
     status('Recording', true);
+    startPace();
     await rec.start();                         // microphone samples are flowing before the video starts
     let zero;
     if (S.video) { const zeroP = zeroOnScreen(); await playClock(1); zero = await zeroP; }
@@ -343,6 +358,7 @@
       <div class="row"><button class="btn" data-play type="button">Play with ${S.video ? 'video' : 'script'}</button></div>
       <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span></span></label>
       <button class="btn mp4" data-mp4 type="button" hidden>Download video with voice</button>
+      <p class="pace-sum small"></p>
       <div class="dl"><a data-wav>Voice WAV (starts at 0:00)</a><a data-raw>Backup recording</a><a data-json>sync.json</a><button class="link" data-del type="button">Delete</button></div>`;
     el.querySelector('.clock').textContent = `${P.fmtTime(t.from, 0)} to ${P.fmtTime(t.until, 0)}`;
     const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
@@ -350,6 +366,7 @@
       if (tk.wavUrl) URL.revokeObjectURL(tk.wavUrl);
       const a = C.audio.align(tk, tk.zero, tk.nudge);
       tk.offset = a.offset;
+      el.querySelector('.pace-sum').textContent = C.pace.summary(C.pace.analyse(a.pcm, tk.sampleRate, S.cues, t.from, t.until));
       tk.wavUrl = URL.createObjectURL(C.audio.wav(a.pcm, tk.sampleRate));
       const w = el.querySelector('[data-wav]'); w.href = tk.wavUrl; w.download = `${slug}-take${n}.wav`;
       const j = el.querySelector('[data-json]');

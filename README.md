@@ -19,7 +19,7 @@ The page opens on a welcome screen; press **Enter** to go in. It shows once per 
 2. **Add your video** (optional). Drop an `.mp4` or `.webm`. Without one, the script runs on its own clock.
 3. **Allow microphone.** Speak and watch the level bar: aim for the middle.
 4. **Rehearse.** The video plays silently and each line fills in at speaking pace. A pulsing dot means the next line is about to start.
-5. **Record.** After a countdown, read along. Stop any time, or let it run to the end. Click a line first and tick **Start from the selected line** to re-record just one part.
+5. **Record.** After a countdown, read along. Stop any time, or let it run to the end. Click a line first and tick **Start from the selected line** to re-record just one part. While you rehearse or record with the microphone on, a small hint above the script says **On pace**, **Start the line** or **Running long**, and each take lists the lines you started late or ran over. It works from when you are speaking, measured on your machine: no speech recognition, nothing sent anywhere.
 6. **Check and download.** **Play with video** plays the take over the video. If it feels early or late, nudge the **Sync** slider. Then download **Voice WAV (starts at 0:00)**.
 
 ## Projects
@@ -106,6 +106,7 @@ node tests/align.test.js
 node tests/merge.test.js
 node tests/comp.test.js
 node tests/timeline.test.js
+node tests/pace.test.js
 ```
 
 No dependencies. `.docx` support loads JSZip from cdnjs the first time you open a Word file, and **Download video with voice** loads Mediabunny 1.65.2 from jsDelivr the first time you use it.

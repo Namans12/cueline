@@ -216,3 +216,12 @@ input[type=range]:disabled{cursor:default}
 .tl-hs{left:0}.tl-he{right:0}
 .tl-b:hover .tl-h{background:rgba(250,247,242,.25)}
 .tl-head{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--bright);pointer-events:none;z-index:3}
+
+/* pacing hint */
+.pace{display:inline-flex;align-items:center;gap:7px;height:24px;padding:0 10px;border-radius:999px;font:600 12px Inter,sans-serif;background:var(--surface);border:1px solid var(--line);color:var(--ink2)}
+.pace i{width:8px;height:8px;border-radius:50%;background:var(--ink3)}
+.pace.ok i{background:var(--pass)}
+.pace.late i{background:#D49A1F}
+.pace.long i{background:var(--accent)}.pace.long{color:var(--accent);border-color:var(--bright)}
+.pace-sum{color:var(--ink2)}
+.pace-sum:empty{display:none}
