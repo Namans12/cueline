@@ -50,17 +50,15 @@
 .w-cue { position: absolute; right: 100%; top: 50%; width: 10px; height: 10px; margin: -5px 12px 0 0; border-radius: 50%; background: var(--bright); opacity: 0; }
 .w-band.soon .w-cue { opacity: 1; animation: pulse .5s ease-in-out infinite alternate; }
 
-.w-go { align-self: center; opacity: 0; transform: translateY(8px); transition: opacity .6s .2s, transform .6s .2s; }
+.w-go { align-self: center; display: flex; flex-direction: column; align-items: center; gap: 9px; opacity: 0; transform: translateY(8px); transition: opacity .6s .2s, transform .6s .2s; }
 .welcome.shown .w-go { opacity: 1; transform: none; }
+.w-cap { font: 600 11px Inter, system-ui, sans-serif; letter-spacing: .32em; text-transform: uppercase; color: var(--ink3); padding-left: .32em; transition: color .5s ease; }
+.w-go:has(.goo-btn:hover) .w-cap, .w-go:has(.goo-btn:focus-visible) .w-cap { color: var(--ink); }
 
-.w-foot { position: absolute; left: 28px; right: 28px; bottom: 16px; display: flex; justify-content: space-between; gap: 16px; font-size: 12.5px; color: var(--ink3); z-index: 3; transition: opacity .4s; }
-.w-foot a { color: var(--ink2); font-weight: 600; text-decoration: none; }
-.w-foot a:hover { color: var(--accent); }
-.w-foot kbd { font: 500 11.5px "JetBrains Mono", monospace; border: 1px solid var(--line2); border-bottom-width: 2px; border-radius: 5px; padding: 1px 6px; color: var(--ink2); background: var(--surface); }
 
 /* leaving: the bands slide off in alternate directions and reveal the app */
 .welcome.leaving { pointer-events: none; }
-.welcome.leaving .w-top, .welcome.leaving .w-foot { opacity: 0; }
+.welcome.leaving .w-top { opacity: 0; }
 .welcome.leaving .w-band[data-i="0"] { transform: translateX(-102%); }
 .welcome.leaving .w-band[data-i="1"] { transform: translateX(102%); transition-delay: .07s; }
 .welcome.leaving .w-band[data-i="2"] { transform: translateX(-102%); transition-delay: .14s; }
@@ -87,12 +85,9 @@
   .w-kicker { font-size: 10.5px; letter-spacing: .12em; }
   .w-band { grid-template-columns: minmax(0, 1fr); align-content: center; row-gap: 6px; padding: 0 22px 0 40px; }
   .w-band[data-i="0"] { padding-top: 48px; }
-  .w-band[data-i="2"] { padding-bottom: 40px; }
   .w-time { justify-self: start; font-size: 12px; }
-  .w-go { justify-self: start; margin-top: 10px; }
+  .w-go { justify-self: start; margin-top: 12px; gap: 7px; }
   .goo-btn { font-size: 14px; }
-  .w-foot { left: 18px; right: 18px; bottom: 12px; }
-  .w-foot .w-keys { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .w-band, .w-band.settle, .w-band.scrub { transition: none; }
