@@ -59,7 +59,9 @@ The full reference is [FORMAT.md](FORMAT.md). Examples are in [examples/](exampl
 
 ## Putting the voice on the video
 
-Every WAV starts at video time 0:00, including takes recorded from the middle (they begin with silence). So:
+**Download video with voice** on a take does it in the browser: your video's picture is copied untouched (no re-encode, so it takes a second or two), and the voice is cleaned up (high-pass, gentle compression, levelled to about -16 LUFS with a -1 dB peak ceiling) and added as AAC. The video tools load from jsDelivr the first time you use it.
+
+Every WAV also starts at video time 0:00, including takes recorded from the middle (they begin with silence). So:
 
 - **In an editor** (iMovie, CapCut, Premiere, DaVinci Resolve): place the WAV at the very start of the timeline.
 - **From the terminal** (needs ffmpeg), which also cleans and levels the voice:
@@ -93,9 +95,10 @@ Built and tested in Chrome. Edge works the same. Safari and Firefox load scripts
 ```bash
 node tests/parse.test.js
 node tests/align.test.js
+node tests/merge.test.js
 ```
 
-No dependencies. `.docx` support loads JSZip from cdnjs the first time you open a Word file.
+No dependencies. `.docx` support loads JSZip from cdnjs the first time you open a Word file, and **Download video with voice** loads Mediabunny 1.65.2 from jsDelivr the first time you use it.
 
 ## License
 

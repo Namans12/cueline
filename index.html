@@ -109,7 +109,8 @@
       <h3>Takes</h3>
       <div id="takes" class="takes"></div>
       <details class="merge"><summary>Putting the voice on the video</summary>
-        <p>Every WAV starts exactly at 0:00 of the video. In any editor (iMovie, CapCut, Premiere, DaVinci Resolve), place it at the very start of the timeline and it is in sync.</p>
+        <p><b>Download video with voice</b> on a take puts it on your video right here: the picture is copied as it is, and the voice is cleaned up and levelled.</p>
+        <p>Or use the WAV: it starts exactly at 0:00 of the video, so in any editor (iMovie, CapCut, Premiere, DaVinci Resolve) place it at the very start of the timeline and it is in sync.</p>
         <p>Or merge it from the terminal (needs ffmpeg), which also levels and cleans the voice:</p>
         <pre class="code">tools/merge.sh your-video.mp4 your-take.wav</pre>
       </details>
@@ -217,6 +218,7 @@
 <script src="src/parse.js"></script>
 <script src="src/recorder.js"></script>
 <script src="src/store.js"></script>
+<script src="src/merge.js"></script>
 <script src="src/prompt.js"></script>
 <script src="src/example.js"></script>
 <script src="src/app.js"></script>

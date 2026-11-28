@@ -184,3 +184,5 @@ input[type=range]:disabled{cursor:default}
 .pact{display:flex;align-items:center;gap:12px;flex:0 0 auto}
 .pact .btn{height:32px}
 .row.between{justify-content:space-between}
+.take .mp4{align-self:flex-start}
+.take .mp4:disabled{opacity:1;cursor:progress;color:var(--ink2)}

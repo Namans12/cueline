@@ -55,7 +55,8 @@
   function setVideo(file, { restore = false } = {}) {
     if (S.video) URL.revokeObjectURL(S.video.url);
     if (!restore && project) C.db.patchProject(project.id, { video: file, videoName: file.name }).catch(saveFailed);
-    S.video = { url: URL.createObjectURL(file), name: file.name };
+    S.video = { url: URL.createObjectURL(file), name: file.name, file };
+    document.querySelectorAll('.take [data-mp4]').forEach(b => { b.hidden = false; });
     video.src = S.video.url;
     $('videoName').textContent = file.name; $('rmVideo').hidden = false;
     document.body.classList.remove('no-video');
@@ -331,6 +332,7 @@
     el.innerHTML = `<div class="head"><b>Take ${n}</b><span class="clock"></span></div>
       <div class="row"><button class="btn" data-play type="button">Play with ${S.video ? 'video' : 'script'}</button></div>
       <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span></span></label>
+      <button class="btn mp4" data-mp4 type="button" hidden>Download video with voice</button>
       <div class="dl"><a data-wav>Voice WAV (starts at 0:00)</a><a data-raw>Backup recording</a><a data-json>sync.json</a><button class="link" data-del type="button">Delete</button></div>`;
     el.querySelector('.clock').textContent = `${P.fmtTime(t.from, 0)} to ${P.fmtTime(t.until, 0)}`;
     const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
@@ -357,6 +359,9 @@
     slider.oninput = () => { tk.nudge = +slider.value; showNudge(); };
     slider.onchange = () => { refresh(); C.db.patchTake(tk.id, { nudge: tk.nudge }).catch(saveFailed); if (S.mode === 'playback') playTake(tk, el); };
     el.querySelector('[data-play]').onclick = () => (S.mode === 'playback' ? stop() : playTake(tk, el));
+    const mp4 = el.querySelector('[data-mp4]');
+    mp4.hidden = !S.video;
+    mp4.onclick = () => exportVideo(mp4, C.audio.align(tk, tk.zero, tk.nudge).pcm, tk.sampleRate, `${slug}-take${n}`);
     el.querySelector('[data-del]').onclick = () => {
       if (!confirm(`Delete take ${n}? It cannot be brought back.`)) return;
       if (S.mode === 'playback') stop();
@@ -364,6 +369,28 @@
       C.db.deleteTake(tk.id).catch(saveFailed);
     };
     $('takes').prepend(el);
+  }
+
+  /** Put a voice track (sample 0 = video 0:00) onto the loaded video and download the result. */
+  let exporting = false;
+  async function exportVideo(btn, pcm, sampleRate, name) {
+    if (exporting || !S.video) return;
+    exporting = true;
+    const label = btn.textContent;
+    btn.disabled = true;
+    try {
+      const out = await C.merge.videoWithVoice(S.video.file, pcm, sampleRate, {
+        onProgress: (p, what) => { btn.textContent = `${what}... ${Math.round(p * 100)}%`; } });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(out.blob); a.download = `${name}.${out.ext}`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      status(`Saved ${name}.${out.ext}: your video with the voice on it.`);
+    } catch (e) {
+      console.warn(e);
+      status(e.message || 'Could not make the video. Download the WAV and use tools/merge.sh instead.', true);
+    } finally {
+      exporting = false; btn.disabled = false; btn.textContent = label;
+    }
   }
 
   let player = null, drift = null;
@@ -509,6 +536,7 @@
   function clearVideo() {
     if (!S.video) return;
     URL.revokeObjectURL(S.video.url); S.video = null; video.removeAttribute('src'); video.load();
+    document.querySelectorAll('.take [data-mp4]').forEach(b => { b.hidden = true; });
     $('videoName').textContent = 'No video'; $('rmVideo').hidden = true;
     document.body.classList.add('no-video'); S.timer.t = 0;
   }
