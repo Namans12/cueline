@@ -9,6 +9,7 @@
 .w-mark i { display: block; height: 4px; border-radius: 2px; background: rgba(250,247,242,.45); transform-origin: left; transform: scaleX(var(--m, 0)); transition: transform .3s ease, background-color .2s; }
 .w-mark i:nth-child(2) { background: var(--bright); width: 80%; }
 .w-mark i.hot { background: #FAF7F2; }
+.scrubbing .w-mark i { transition: background-color .2s; }
 .w-mark i:nth-child(2).hot { background: #FFB399; }
 .w-kicker { font: 600 12px Inter, system-ui, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--ink2); }
 .w-top .pf-fab { margin-left: auto; }
@@ -19,10 +20,11 @@
   transition: transform .8s cubic-bezier(.75, 0, .2, 1);
 }
 .w-band[data-i="0"] { border-top: 0; padding-top: 56px; }
-.w-band.scrub { transition: transform .8s cubic-bezier(.75, 0, .2, 1), --wp .12s linear; }
+.w-band.scrub { transition: transform .8s cubic-bezier(.75, 0, .2, 1); }
+.w-band.scrub.catch { transition: transform .8s cubic-bezier(.75, 0, .2, 1), --wp .14s ease-out; }
 .w-band.settle { transition: transform .8s cubic-bezier(.75, 0, .2, 1), --wp .7s cubic-bezier(.2, .7, .2, 1); }
 
-.w-time { font: 500 14px "JetBrains Mono", monospace; color: var(--ink3); justify-self: end; transition: color .3s; }
+.w-time { position: relative; font: 500 14px "JetBrains Mono", monospace; color: var(--ink3); justify-self: end; transition: color .3s; }
 .w-band.on .w-time { color: var(--accent); }
 
 .w-line { position: relative; justify-self: start; max-width: 100%; cursor: text; touch-action: pan-y; }
@@ -45,7 +47,7 @@
 /* reading head and the upcoming-line dot, as in the prompter */
 .w-line::after { content: ""; position: absolute; top: 6%; bottom: calc(5px + .9em); left: var(--wp); width: 3px; margin-left: -1px; border-radius: 2px; background: var(--bright); opacity: 0; transition: opacity .2s; pointer-events: none; }
 .w-band.reading .w-line::after { opacity: 1; }
-.w-cue { position: absolute; left: -24px; top: .5em; width: 12px; height: 12px; border-radius: 50%; background: var(--bright); opacity: 0; font-size: clamp(30px, min(5.6vw, 8.5vh), 92px); }
+.w-cue { position: absolute; right: 100%; top: 50%; width: 10px; height: 10px; margin: -5px 12px 0 0; border-radius: 50%; background: var(--bright); opacity: 0; }
 .w-band.soon .w-cue { opacity: 1; animation: pulse .5s ease-in-out infinite alternate; }
 
 .w-go { align-self: center; opacity: 0; transform: translateY(8px); transition: opacity .6s .2s, transform .6s .2s; }

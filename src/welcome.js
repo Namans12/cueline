@@ -42,9 +42,18 @@
   }
   if (reduce) finish(); else raf = requestAnimationFrame(tick);
 
-  // Scrub a line with the pointer once the intro has played.
+  // Scrub a line with the pointer once the intro has played. The fill edge and the
+  // reading cursor sit exactly under the pointer; only the first move eases in, so the
+  // jump from a full line to the pointer's position is not a snap.
   bands.forEach((b, i) => {
     const line = b.querySelector('.w-t');
+    let catchTimer = 0;
+    b.addEventListener('pointerenter', () => {
+      if (!done || leaving) return;
+      b.classList.add('catch');
+      clearTimeout(catchTimer);
+      catchTimer = setTimeout(() => b.classList.remove('catch'), 150);
+    });
     b.addEventListener('pointermove', e => {
       if (!done || leaving) return;
       const r = line.getBoundingClientRect();
@@ -52,12 +61,14 @@
       b.classList.remove('settle');
       b.classList.add('scrub');
       b.classList.toggle('reading', v < 1);
+      W.classList.add('scrubbing');
       marks.forEach((m, j) => m.classList.toggle('hot', j === i));
       set(i, v);
     });
     b.addEventListener('pointerleave', () => {
       if (!done || leaving) return;
       b.classList.remove('scrub', 'reading');
+      W.classList.remove('scrubbing');
       b.classList.add('settle');
       marks[i].classList.remove('hot');
       set(i, 1);
