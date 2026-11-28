@@ -7,7 +7,7 @@ const SHELL = [
   'src/styles.css', 'src/welcome.css',
   'src/parse.js', 'src/recorder.js', 'src/store.js', 'src/merge.js', 'src/comp.js', 'src/timeline.js', 'src/pace.js',
   'src/prompt.js', 'src/example.js', 'src/app.js', 'src/profile.js', 'src/welcome.js', 'src/tour.js',
-  'assets/naman-avatar.webp', 'assets/icon-192.png', 'assets/icon-512.png',
+  'assets/naman-avatar.webp', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png',
 ];
 const CDN = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'cdnjs.cloudflare.com'];
 

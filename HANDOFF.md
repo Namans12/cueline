@@ -63,7 +63,7 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 
 ## Roadmap, in priority order
 
-1. **Host it.** Deploy to GitHub Pages (or Vercel) so it runs at an https URL with no setup. Add a GitHub Actions workflow that runs the two test files on push.
+1. **Host it.** Done: Vercel deploys main; GitHub Actions runs every `tests/*.test.js` on push. `tests/shell.test.js` fails if a file the page loads is missing from the offline list in `sw.js`.
 2. **Merge in the browser.** Done (Mediabunny, no re-encode of the picture; checked that a burst at 3.000 s lands at 3.000 s in the MP4). A "Download video with voice" button that muxes the WAV into the user's MP4 without ffmpeg on the machine: either ffmpeg.wasm (`@ffmpeg/ffmpeg`, single-thread core so no COOP/COEP headers are needed) or WebCodecs plus an MP4 muxer (copy the video track, encode AAC). Apply the same voice chain as `tools/merge.sh` where feasible (high-pass, compression, loudness normalisation).
 3. **Stitch punch-in takes.** Done: "Stop after that line", a Final track card with per-line take picks (kept per project, keyed by line text). Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
 4. **Timeline editing.** Done: tap to time, and the timeline under the video. Edits write exact times (hundredths when needed) into the script; Cmd/Ctrl+Z undoes.

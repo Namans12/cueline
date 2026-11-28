@@ -108,15 +108,10 @@ Built and tested in Chrome. Edge works the same. Safari and Firefox load scripts
 ## Tests
 
 ```bash
-node tests/parse.test.js
-node tests/align.test.js
-node tests/merge.test.js
-node tests/comp.test.js
-node tests/timeline.test.js
-node tests/pace.test.js
+for f in tests/*.test.js; do node "$f" || break; done
 ```
 
-No dependencies. `.docx` support loads JSZip from cdnjs the first time you open a Word file, and **Download video with voice** loads Mediabunny 1.65.2 from jsDelivr the first time you use it.
+GitHub Actions runs the same on every push (`.github/workflows/test.yml`). No dependencies. `.docx` support loads JSZip from cdnjs the first time you open a Word file, and **Download video with voice** loads Mediabunny 1.65.2 from jsDelivr the first time you use it.
 
 ## License
 
