@@ -1,0 +1,426 @@
+// Cueline app: loading scripts and video, the karaoke-style prompter, rehearsal, recording and takes.
+(function () {
+  const C = window.Cueline, P = C.parse;
+  const $ = id => document.getElementById(id);
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('cueline.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('cueline.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  };
+
+  // ---------- state ----------
+  const S = {
+    files: [],            // [{ name, text }] script sources in order (text already converted to Cueline Markdown)
+    source: '',           // the combined Cueline text currently in use
+    title: '', cues: [], warnings: [],
+    video: null,          // { url, name }
+    mode: 'idle',         // idle | countdown | rehearse | record | playback
+    selected: -1,         // selected cue index, for "start from the selected line"
+    timer: { running: false, t: 0, perf0: 0, rate: 1 },
+    takes: [], takeN: 0,
+    settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false }, store.get('settings', {})),
+  };
+  const rec = new C.Recorder();
+  const video = $('video');
+
+  // ---------- script ----------
+  function useScript(text, { keepFiles = false } = {}) {
+    S.source = text;
+    if (!keepFiles) S.files = [];
+    const r = P.parseCueline(text, { wpm: S.settings.wpm });
+    S.title = r.title; S.cues = r.cues; S.warnings = r.warnings; S.selected = -1;
+    store.set('source', text);
+    renderScript();
+  }
+
+  function combineFiles() {
+    useScript(S.files.map(f => f.text).join('\n\n'), { keepFiles: true });
+    renderFiles();
+  }
+
+  async function addFiles(fileList) {
+    const scripts = [], errors = [];
+    for (const f of fileList) {
+      const ext = (f.name.split('.').pop() || '').toLowerCase();
+      if (f.type.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'mkv'].includes(ext)) { setVideo(f); continue; }
+      try { scripts.push({ name: f.name, text: await P.fileToCueline(f) }); }
+      catch (e) { errors.push(e.message || String(e)); }
+    }
+    if (scripts.length) { S.files = S.files.concat(scripts); combineFiles(); }
+    if (errors.length) status(errors.join(' '), true);
+  }
+
+  function setVideo(file) {
+    if (S.video) URL.revokeObjectURL(S.video.url);
+    S.video = { url: URL.createObjectURL(file), name: file.name };
+    video.src = S.video.url;
+    $('videoName').textContent = file.name; $('rmVideo').hidden = false;
+    document.body.classList.remove('no-video');
+    video.addEventListener('loadedmetadata', () => { renderScript(); }, { once: true });
+  }
+
+  const duration = () => {
+    const end = S.cues.length ? S.cues[S.cues.length - 1].end + 1.5 : 0;
+    return S.video && isFinite(video.duration) ? video.duration : end;
+  };
+
+  // ---------- rendering ----------
+  let lineEls = [];
+  function renderScript() {
+    const has = S.cues.length > 0;
+    $('empty').hidden = has; $('prompter').hidden = !has;
+    $('scriptTitle').textContent = S.title || (S.files[0] && S.files[0].name) || (has ? 'Untitled script' : 'No script loaded');
+    const box = $('lines'); box.innerHTML = ''; lineEls = [];
+    let scene = null;
+    S.cues.forEach((c, i) => {
+      if (c.scene && c.scene !== scene) { scene = c.scene; const h = document.createElement('div'); h.className = 'sec'; h.textContent = scene; box.appendChild(h); }
+      if (c.note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = c.note; box.appendChild(n); }
+      const d = document.createElement('div');
+      d.className = 'l' + (c.tight ? ' tight' : '');
+      d.innerHTML = '<span class="cue"></span><span class="t"></span><span class="tag"></span>';
+      d.querySelector('.t').textContent = c.say || c.text;
+      d.querySelector('.tag').textContent = `${P.fmtTime(c.start)} to ${P.fmtTime(c.end)}${c.timed ? '' : ' (auto)'}`;
+      d.title = c.say ? `Shown in captions as: ${c.text}` : '';
+      d.addEventListener('click', () => selectLine(i));
+      box.appendChild(d); lineEls.push(d);
+    });
+    const w = $('warns'); w.innerHTML = '';
+    S.warnings.slice(0, 12).forEach(t => { const li = document.createElement('li'); li.textContent = t; w.appendChild(li); });
+    $('warnPanel').hidden = !S.warnings.length;
+    renderFiles(); renderSeek(); updateClock(currentTime()); setButtons();
+    status(has ? `${S.cues.length} lines, ${P.fmtTime(duration(), 0)} long.${S.video ? '' : ' Add a video to read against it, or rehearse on the script clock.'}` : 'Load a script to begin.');
+  }
+
+  function renderFiles() {
+    const ol = $('files'); ol.innerHTML = '';
+    $('filesPanel').hidden = !S.cues.length;
+    S.files.forEach((f, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<span></span><button type="button" title="Move up" aria-label="Move up">↑</button><button type="button" title="Move down" aria-label="Move down">↓</button><button type="button" title="Remove" aria-label="Remove">×</button>`;
+      li.querySelector('span').textContent = f.name;
+      const [up, down, rm] = li.querySelectorAll('button');
+      up.onclick = () => { if (i) { [S.files[i - 1], S.files[i]] = [S.files[i], S.files[i - 1]]; combineFiles(); } };
+      down.onclick = () => { if (i < S.files.length - 1) { [S.files[i + 1], S.files[i]] = [S.files[i], S.files[i + 1]]; combineFiles(); } };
+      rm.onclick = () => { S.files.splice(i, 1); S.files.length ? combineFiles() : useScript(''); };
+      ol.appendChild(li);
+    });
+  }
+
+  function selectLine(i) {
+    if (S.mode !== 'idle') return;
+    S.selected = S.selected === i ? -1 : i;
+    lineEls.forEach((d, j) => d.classList.toggle('sel', j === S.selected));
+    if (S.selected >= 0) { $('fromLine').checked = true; seekTo(Math.max(0, S.cues[i].start - 0.5)); }
+  }
+
+  function paint(t) {
+    let focus = S.cues.findIndex(c => t < c.end + 0.25);
+    if (focus === -1) focus = S.cues.length - 1;
+    S.cues.forEach((c, i) => {
+      const d = lineEls[i]; if (!d) return;
+      const p = Math.max(0, Math.min(1, (t - c.start) / Math.max(0.1, c.end - c.start)));
+      d.querySelector('.t').style.setProperty('--p', (p * 100).toFixed(1) + '%');
+      d.classList.toggle('past', t > c.end + 0.25);
+      d.classList.toggle('next', t < c.start);
+      d.classList.toggle('soon', t < c.start && t > c.start - 1);
+    });
+    const el = lineEls[focus];
+    if (el) $('lines').style.transform = `translateY(${-el.offsetTop + $('stage').clientHeight * S.settings.readAt}px)`;
+    const c = S.cues[focus];
+    $('scene').textContent = c ? c.scene || '' : '';
+    updateClock(t);
+  }
+
+  function updateClock(t) {
+    const d = duration(), txt = `${P.fmtTime(t, 0)} / ${P.fmtTime(d, 0)}`;
+    $('clock').textContent = $('clock2').textContent = txt;
+    $('timerBig').textContent = P.fmtTime(t, 0);
+    $('progress').style.width = d ? Math.min(100, t / d * 100) + '%' : '0';
+    if (!seeking) $('seek').value = d ? t / d : 0;
+  }
+  let seeking = false;
+  function renderSeek() { $('seek').disabled = !S.cues.length && !S.video; }
+
+  // ---------- clock: the video when there is one, otherwise a timer ----------
+  function currentTime() {
+    if (S.video) return video.currentTime || 0;
+    const T = S.timer;
+    return T.running ? T.t + (performance.now() - T.perf0) / 1000 * T.rate : T.t;
+  }
+  function seekTo(t) {
+    t = Math.max(0, Math.min(duration(), t));
+    if (S.video) video.currentTime = t; else S.timer.t = t;
+    paint(t);
+  }
+  function playClock(rate = 1) {
+    if (S.video) { video.playbackRate = rate; return video.play(); }
+    Object.assign(S.timer, { running: true, perf0: performance.now(), rate });
+    return Promise.resolve();
+  }
+  function pauseClock() {
+    if (S.video) video.pause();
+    else if (S.timer.running) { S.timer.t = currentTime(); S.timer.running = false; }
+  }
+  /** performance.now() ms at which clock time 0 is (or would be) shown, measured from the first frame drawn. */
+  function zeroOnScreen() {
+    if (!S.video) return Promise.resolve(S.timer.perf0 - S.timer.t * 1000);
+    return new Promise(res => {
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => res(meta.expectedDisplayTime - meta.mediaTime * 1000));
+      else video.addEventListener('playing', () => res(performance.now() - video.currentTime * 1000), { once: true });
+    });
+  }
+
+  (function loop() {
+    if (S.mode === 'rehearse' || S.mode === 'record' || S.mode === 'playback' || (S.video && !video.paused)) {
+      const t = currentTime();
+      paint(t);
+      if (!S.video && t >= duration() && S.mode !== 'idle') stop();
+    }
+    if (rec.ready) {
+      const pk = rec.level();
+      $('meter').style.width = Math.min(100, pk * 140) + '%';
+      $('meter').style.background = pk > 0.8 ? 'var(--accent)' : 'var(--pass)';
+    }
+    requestAnimationFrame(loop);
+  })();
+
+  // ---------- rehearse, record, stop ----------
+  function status(text, live) { $('status').textContent = text; $('status').classList.toggle('live', !!live); }
+  function setButtons() {
+    const busy = S.mode !== 'idle', has = S.cues.length > 0;
+    $('btnRehearse').disabled = busy || !has;
+    $('btnRecord').disabled = busy || !has || !rec.ready;
+    $('btnStop').disabled = !busy;
+  }
+  const startAt = () => ($('fromLine').checked && S.selected >= 0 ? Math.max(0, S.cues[S.selected].start - 1.5) : 0);
+
+  function countdown() {
+    const n0 = +S.settings.count;
+    if (!n0) return Promise.resolve();
+    return new Promise(res => {
+      const el = $('count'); let n = n0; el.hidden = false; el.textContent = n;
+      const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); el.hidden = true; res(); } else el.textContent = n; }, 800);
+    });
+  }
+
+  async function rehearse() {
+    if (S.mode !== 'idle') return;
+    S.mode = 'countdown'; setButtons();
+    seekTo(startAt()); await countdown();
+    S.mode = 'rehearse'; setButtons();
+    const rate = +S.settings.rate;
+    status(rate === 1 ? 'Rehearsing. Nothing is recorded.' : `Rehearsing at ${rate}x. Nothing is recorded.`);
+    playClock(rate);
+  }
+
+  let take = null;
+  async function record() {
+    if (S.mode !== 'idle' || !rec.ready) return;
+    S.mode = 'countdown'; setButtons();
+    const from = startAt();
+    seekTo(from); await countdown();
+    S.mode = 'record'; setButtons();
+    status('Recording', true);
+    await rec.start();                         // microphone samples are flowing before the video starts
+    let zero;
+    if (S.video) { const zeroP = zeroOnScreen(); await playClock(1); zero = await zeroP; }
+    else { await playClock(1); zero = await zeroOnScreen(); }
+    take = { from, zero };
+  }
+
+  async function stop() {
+    if (S.mode === 'idle' || S.mode === 'countdown') return;
+    const was = S.mode;
+    pauseClock();
+    S.mode = 'idle'; setButtons();
+    if (was === 'playback') { stopPlayback(); status('Ready.'); return; }
+    if (was !== 'record') { status('Rehearsal done.'); return; }
+    const raw = await rec.stop();
+    const until = currentTime();
+    addTake({ ...raw, zero: take.zero, from: take.from, until });
+    status(until < duration() - 1 ? 'Take saved. It stopped early, so it covers only part of the script.' : 'Take saved. Play it back, then download it.');
+  }
+  video.addEventListener('ended', () => stop());
+
+  // ---------- takes ----------
+  function addTake(t) {
+    const n = ++S.takeN;
+    const tk = { n, ...t, nudge: 0, wavUrl: null };
+    S.takes.unshift(tk);
+    $('takesPanel').hidden = false;
+    const el = document.createElement('div'); el.className = 'take';
+    el.innerHTML = `<div class="head"><b>Take ${n}</b><span class="clock"></span></div>
+      <div class="row"><button class="btn" data-play type="button">Play with ${S.video ? 'video' : 'script'}</button></div>
+      <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span>0 ms</span></label>
+      <div class="dl"><a data-wav>Voice WAV (starts at 0:00)</a><a data-raw>Backup recording</a><a data-json>sync.json</a><button class="link" data-del type="button">Delete</button></div>`;
+    el.querySelector('.clock').textContent = `${P.fmtTime(t.from, 0)} to ${P.fmtTime(t.until, 0)}`;
+    const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
+    const refresh = () => {
+      if (tk.wavUrl) URL.revokeObjectURL(tk.wavUrl);
+      const a = C.audio.align(tk, tk.zero, tk.nudge);
+      tk.offset = a.offset;
+      tk.wavUrl = URL.createObjectURL(C.audio.wav(a.pcm, tk.sampleRate));
+      const w = el.querySelector('[data-wav]'); w.href = tk.wavUrl; w.download = `${slug}-take${n}.wav`;
+      const j = el.querySelector('[data-json]');
+      const meta = { take: n, script: S.title, video: S.video && S.video.name, sampleRate: tk.sampleRate,
+        wavStartsAtVideoTime: 0, coveredFrom: +t.from.toFixed(3), coveredUntil: +t.until.toFixed(3),
+        trimmedSecondsFromRecording: +a.offset.toFixed(4), nudgeSeconds: tk.nudge, inputLatencySeconds: tk.inputLatency, device: tk.device };
+      j.href = URL.createObjectURL(new Blob([JSON.stringify(meta, null, 2)], { type: 'application/json' })); j.download = `${slug}-take${n}.sync.json`;
+    };
+    const raw = el.querySelector('[data-raw]');
+    raw.href = URL.createObjectURL(t.compressed);
+    raw.download = `${slug}-take${n}-backup.${/mp4/.test(t.compressed.type) ? 'm4a' : 'webm'}`;
+    raw.title = 'The browser\'s own compressed recording, untrimmed. Use the WAV unless something went wrong.';
+    refresh();
+    const slider = el.querySelector('input[type=range]'), label = el.querySelector('.nudge span');
+    slider.oninput = () => { tk.nudge = +slider.value; label.textContent = `${tk.nudge > 0 ? '+' : ''}${Math.round(tk.nudge * 1000)} ms ${tk.nudge > 0 ? 'later' : tk.nudge < 0 ? 'earlier' : ''}`; };
+    slider.onchange = () => { refresh(); if (S.mode === 'playback') playTake(tk, el); };
+    el.querySelector('[data-play]').onclick = () => (S.mode === 'playback' ? stop() : playTake(tk, el));
+    el.querySelector('[data-del]').onclick = () => { if (S.mode === 'playback') stop(); el.remove(); S.takes = S.takes.filter(x => x !== tk); $('takesPanel').hidden = !S.takes.length; };
+    $('takes').prepend(el);
+  }
+
+  let player = null, drift = null;
+  async function playTake(tk, el) {
+    if (S.mode !== 'idle') await stop();
+    S.mode = 'playback'; setButtons();
+    status(`Playing take ${tk.n}. Press Stop or Esc to end.`);
+    player = new Audio(tk.wavUrl);
+    const from = tk.from;
+    seekTo(from);
+    player.currentTime = from;
+    if (S.video) await new Promise(r => (video.seeking ? video.addEventListener('seeked', r, { once: true }) : r()));
+    await Promise.all([player.play(), playClock(1)]);
+    el.querySelector('[data-play]').textContent = 'Stop';
+    // keep the two in step: correct drift beyond 40 ms
+    drift = setInterval(() => { const d = player.currentTime - currentTime(); if (Math.abs(d) > 0.04) player.currentTime = currentTime(); }, 400);
+    player.onended = () => stop();
+    player._btn = el.querySelector('[data-play]');
+  }
+  function stopPlayback() {
+    clearInterval(drift);
+    if (player) { player.pause(); player._btn && (player._btn.textContent = `Play with ${S.video ? 'video' : 'script'}`); player = null; }
+  }
+
+  // ---------- microphone ----------
+  async function openMic() {
+    try {
+      const info = await rec.open({ noiseSuppression: S.settings.noise, deviceId: S.settings.mic });
+      $('btnMic').textContent = 'Microphone on';
+      $('micInfo').textContent = `${info.label || 'Microphone'} · ${info.sampleRate / 1000} kHz. Speak: the bar should reach the middle, not the end.`;
+      setButtons(); listMics();
+    } catch (e) {
+      status(location.protocol === 'file:' ? 'The microphone was blocked. Allow it in the address bar, or serve the folder (see README).' : 'The microphone was blocked. Allow it in the address bar and try again.', true);
+    }
+  }
+  async function listMics() {
+    try {
+      const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+      const sel = $('sMic'), cur = S.settings.mic;
+      sel.innerHTML = '<option value="">Default</option>' + devs.map(d => `<option value="${d.deviceId}">${(d.label || 'Microphone').replace(/</g, '&lt;')}</option>`).join('');
+      sel.value = cur;
+    } catch { /* no permission yet */ }
+  }
+
+  // ---------- dialogs ----------
+  function openEditor() {
+    $('editText').value = S.source || store.get('source', '') || '';
+    $('dlgEdit').showModal();
+  }
+  $('dlgEdit').addEventListener('close', () => { if ($('dlgEdit').returnValue === 'apply') useScript($('editText').value); });
+
+  function refreshPrompt() {
+    $('pVideoNotesWrap').hidden = !$('pHaveVideo').checked;
+    $('pOut').value = C.buildPrompt({ about: $('pAbout').value, sources: $('pSources').value, length: +$('pLength').value || 120,
+      audience: $('pAudience').value, tone: $('pTone').value, haveVideo: $('pHaveVideo').checked, videoNotes: $('pVideoNotes').value });
+    store.set('prompt', { about: $('pAbout').value, sources: $('pSources').value, length: $('pLength').value, audience: $('pAudience').value, tone: $('pTone').value });
+  }
+  function openAgent() {
+    const p = store.get('prompt', {});
+    for (const k of ['about', 'sources', 'length', 'audience', 'tone']) if (p[k] !== undefined) $('p' + k[0].toUpperCase() + k.slice(1)).value = p[k];
+    refreshPrompt(); $('dlgAgent').showModal();
+  }
+  ['pAbout', 'pSources', 'pLength', 'pAudience', 'pTone', 'pHaveVideo', 'pVideoNotes'].forEach(id => $(id).addEventListener('input', refreshPrompt));
+  $('pCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('pOut').value); $('pCopy').textContent = 'Copied'; }
+    catch { $('pOut').select(); document.execCommand('copy'); $('pCopy').textContent = 'Copied'; }
+    setTimeout(() => ($('pCopy').textContent = 'Copy prompt'), 1600);
+  };
+
+  function applySettings() {
+    const s = S.settings;
+    document.documentElement.style.setProperty('--font', s.font + 'px');
+    document.documentElement.style.setProperty('--readAt', s.readAt);
+    $('prompter').classList.toggle('mirror', !!s.mirror);
+    store.set('settings', s);
+    if (S.cues.length) paint(currentTime());
+  }
+  function openSettings() {
+    const s = S.settings;
+    $('sFont').value = s.font; $('sReadAt').value = s.readAt; $('sWpm').value = s.wpm; $('sCount').value = s.count;
+    $('sRate').value = String(s.rate); $('sMic').value = s.mic; $('sNoise').checked = s.noise; $('sMirror').checked = s.mirror;
+    $('dlgSettings').showModal();
+  }
+  const bindSetting = (id, key, read = el => el.value, after) => $(id).addEventListener('input', () => { S.settings[key] = read($(id)); applySettings(); after && after(); });
+  bindSetting('sFont', 'font', el => +el.value);
+  bindSetting('sReadAt', 'readAt', el => +el.value);
+  bindSetting('sWpm', 'wpm', el => +el.value || 150, () => S.source && useScript(S.source, { keepFiles: true }));
+  bindSetting('sCount', 'count', el => +el.value);
+  bindSetting('sRate', 'rate', el => +el.value);
+  bindSetting('sMirror', 'mirror', el => el.checked);
+  bindSetting('sNoise', 'noise', el => el.checked, () => rec.ready && openMic());
+  bindSetting('sMic', 'mic', el => el.value, () => rec.ready && openMic());
+
+  // ---------- downloads ----------
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const base = () => (S.title || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'script';
+  $('dlTimed').onclick = () => download(`${base()}.timed.md`, P.toCueline(S.title, S.cues), 'text/markdown');
+  $('dlSrt').onclick = () => download(`${base()}.srt`, P.toSRT(S.cues), 'application/x-subrip');
+
+  // ---------- wiring ----------
+  $('btnOpen').onclick = $('btnOpen2').onclick = () => $('fileInput').click();
+  $('fileInput').onchange = e => { addFiles([...e.target.files]); e.target.value = ''; };
+  $('btnEdit').onclick = $('btnEdit2').onclick = openEditor;
+  $('btnAgent').onclick = $('btnAgent2').onclick = openAgent;
+  $('btnSettings').onclick = openSettings;
+  $('btnExample').onclick = () => useScript(C.EXAMPLE);
+  $('btnMic').onclick = openMic;
+  $('rmVideo').onclick = () => {
+    if (S.mode !== 'idle') return;
+    URL.revokeObjectURL(S.video.url); S.video = null; video.removeAttribute('src'); video.load();
+    $('videoName').textContent = 'No video'; $('rmVideo').hidden = true;
+    document.body.classList.add('no-video'); S.timer.t = 0; renderScript();
+  };
+  $('btnRehearse').onclick = rehearse;
+  $('btnRecord').onclick = record;
+  $('btnStop').onclick = stop;
+  $('seek').addEventListener('input', e => { seeking = true; seekTo(+e.target.value * duration()); });
+  $('seek').addEventListener('change', () => { seeking = false; });
+
+  let dragDepth = 0;
+  addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; $('drop').hidden = false; } });
+  addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
+  addEventListener('dragover', e => e.preventDefault());
+  addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; addFiles([...e.dataTransfer.files]); });
+
+  addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea, select, dialog')) return;
+    if (e.key === 'Escape') stop();
+    else if (e.key === 'p' || e.key === 'P') rehearse();
+    else if (e.key === 'r' || e.key === 'R') record();
+    else if (S.mode === 'idle' && e.key === 'ArrowRight') seekTo(currentTime() + 5);
+    else if (S.mode === 'idle' && e.key === 'ArrowLeft') seekTo(currentTime() - 5);
+    else return;
+    e.preventDefault();
+  });
+  addEventListener('resize', () => S.cues.length && paint(currentTime()));
+
+  document.body.classList.add('no-video');
+  applySettings();
+  const saved = store.get('source', '');
+  if (saved) useScript(saved); else renderScript();
+  window.CuelineApp = { S, useScript, addFiles, paint, seekTo };   // for debugging and tests
+})();

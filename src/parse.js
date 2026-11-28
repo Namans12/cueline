@@ -1,0 +1,189 @@
+// Script parsing: Cueline Markdown, plain text, SRT/VTT, JSON and DOCX all become one list of timed cues.
+// Plain script (no modules), so index.html also works when opened straight from disk.
+(function () {
+  const C = (window.Cueline = window.Cueline || {});
+
+  const TIME = String.raw`(?:\d+:)?\d+:\d{2}(?:\.\d+)?|\d+(?:\.\d+)?s?`;
+  const SEP = String.raw`\s*(?:->|→|-|–|—|to)\s*`;
+  const BRACKETED = new RegExp(String.raw`^\[\s*(${TIME})(?:${SEP}(${TIME}))?\s*\]\s*[:|]?\s*`);
+  const BARE = new RegExp(String.raw`^((?:\d+:)?\d+:\d{2}(?:\.\d+)?)(?:${SEP}((?:\d+:)?\d+:\d{2}(?:\.\d+)?))?\s*[:|-]?\s+`);
+  const SAY = /\s*\{\s*say\s*:\s*([^}]*)\}\s*$/i;
+
+  /** "1:02.5" | "0:01:02.5" | "62.5" | "62.5s" -> seconds */
+  function parseTime(s) {
+    s = String(s).trim().replace(/s$/, '');
+    if (!s.includes(':')) return parseFloat(s);
+    return s.split(':').reduce((acc, part) => acc * 60 + parseFloat(part), 0);
+  }
+
+  function fmtTime(t, decimals = 1) {
+    const m = Math.floor(t / 60), s = t - m * 60;
+    return `${m}:${s.toFixed(decimals).padStart(decimals ? 3 + decimals : 2, '0')}`;
+  }
+
+  const words = s => (s.match(/[\p{L}\p{N}'’#@$%&+]+/gu) || []).length;
+
+  function splitSentences(text) {
+    const parts = text.match(/[^.!?]+(?:[.!?]+["”’)\]]*|$)/g) || [text];
+    return parts.map(p => p.trim()).filter(Boolean);
+  }
+
+  /** Cueline Markdown (see FORMAT.md) -> { title, settings, cues, warnings } */
+  function parseCueline(text, overrides = {}) {
+    const settings = { wpm: 150, gap: 0.35, lead: 0.8, split: true, ...overrides };
+    let title = '';
+    let body = String(text).replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+    const fm = body.match(/^\s*---\n([\s\S]*?)\n---\s*\n/);
+    if (fm) {
+      for (const row of fm[1].split('\n')) {
+        const m = row.match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/);
+        if (!m) continue;
+        const k = m[1].toLowerCase(), v = m[2].replace(/^["']|["']$/g, '');
+        if (k === 'title') title = v;
+        else if (k in settings && !(k in overrides)) settings[k] = k === 'split' ? v !== 'false' : parseFloat(v);
+      }
+      body = body.slice(fm[0].length);
+    }
+
+    const raw = [];
+    let scene = '', note = '';
+    for (let line of body.split('\n')) {
+      line = line.trim();
+      if (!line) continue;
+      const h = line.match(/^#{1,6}\s+(.*)$/);
+      if (h) { scene = h[1].trim(); continue; }
+      if (line.startsWith('>')) { note = (note ? note + ' ' : '') + line.replace(/^>\s?/, ''); continue; }
+      line = line.replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, '');
+      let start, end;
+      const m = line.match(BRACKETED) || line.match(BARE);
+      if (m) { start = parseTime(m[1]); if (m[2]) end = parseTime(m[2]); line = line.slice(m[0].length); }
+      let say;
+      const sm = line.match(SAY);
+      if (sm) { say = sm[1].trim(); line = line.slice(0, sm.index).trim(); }
+      line = line.replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trim();
+      if (!line) continue;
+      const pieces = start === undefined && !say && settings.split && words(line) > 16 ? splitSentences(line) : [line];
+      pieces.forEach((p, i) => {
+        raw.push({ text: p, say, scene, note: i === 0 ? note : '', start: i === 0 ? start : undefined, end: i === pieces.length - 1 ? end : undefined });
+      });
+      note = '';
+    }
+    return { title, settings, ...assignTimes(raw, settings) };
+  }
+
+  /** Fill in missing starts and ends; flag cues that are too fast to say. */
+  function assignTimes(raw, { wpm, gap, lead }) {
+    const wps = wpm / 60, warnings = [];
+    const dur = c => words(c.say || c.text) / wps + 0.25;
+    let prevEnd = null;
+    const cues = raw.map((c, i) => {
+      const start = c.start !== undefined ? c.start : (prevEnd === null ? lead : prevEnd + gap);
+      let end = c.end;
+      if (end === undefined) {
+        end = start + dur(c);
+        const next = raw.slice(i + 1).find(n => n.start !== undefined);
+        if (next && end > next.start - 0.15) end = Math.max(start + 0.6, next.start - 0.15);
+      }
+      prevEnd = end;
+      return { ...c, start, end, timed: c.start !== undefined };
+    });
+    cues.forEach((c, i) => {
+      const n = cues[i + 1];
+      if (n && n.start < c.start) warnings.push(`Line ${i + 2} starts before the line above it (${fmtTime(n.start)} after ${fmtTime(c.start)}).`);
+      const rate = words(c.say || c.text) / Math.max(0.1, c.end - c.start);
+      c.rate = rate;
+      c.tight = rate > 3.2;
+      if (c.tight) warnings.push(`"${(c.say || c.text).slice(0, 48)}..." needs ${rate.toFixed(1)} words a second; 2.2 to 2.7 is comfortable.`);
+    });
+    return { cues, warnings };
+  }
+
+  /** SRT or WebVTT -> Cueline text */
+  function subtitlesToCueline(text) {
+    const out = [];
+    const blocks = String(text).replace(/\r\n?/g, '\n').split(/\n{2,}/);
+    for (const b of blocks) {
+      const m = b.match(/((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})\s*-->\s*((?:\d+:)?\d{1,2}:\d{2}[.,]\d{1,3})[^\n]*\n([\s\S]+)/);
+      if (!m) continue;
+      const t = s => parseTime(s.replace(',', '.'));
+      const txt = m[3].replace(/<[^>]+>/g, '').replace(/\n+/g, ' ').trim();
+      if (txt) out.push(`[${fmtTime(t(m[1]), 3)} - ${fmtTime(t(m[2]), 3)}] ${txt}`);
+    }
+    return out.join('\n');
+  }
+
+  /** JSON lines -> Cueline text */
+  function jsonToCueline(text) {
+    const data = JSON.parse(text);
+    const lines = Array.isArray(data) ? data : data.lines || data.cues || [];
+    const head = data.title ? `---\ntitle: ${data.title}\n---\n` : '';
+    return head + lines.map(l => {
+      const time = l.start !== undefined ? `[${fmtTime(+l.start, 3)}${l.end !== undefined ? ' - ' + fmtTime(+l.end, 3) : ''}] ` : '';
+      return (l.scene ? `# ${l.scene}\n` : '') + time + l.text + (l.say ? ` {say: ${l.say}}` : '');
+    }).join('\n');
+  }
+
+  let jszip;
+  function loadJSZip() {
+    if (window.JSZip) return Promise.resolve(window.JSZip);
+    return jszip || (jszip = new Promise((res, rej) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
+      s.onload = () => res(window.JSZip);
+      s.onerror = () => rej(new Error('Could not load the DOCX reader (needs internet once).'));
+      document.head.appendChild(s);
+    }));
+  }
+
+  /** .docx -> Cueline text: one paragraph per line, Word headings become # headings */
+  async function docxToCueline(buf) {
+    const JSZip = await loadJSZip();
+    const zip = await JSZip.loadAsync(buf);
+    const xml = await zip.file('word/document.xml').async('string');
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const out = [];
+    for (const p of doc.getElementsByTagNameNS(W, 'p')) {
+      const text = [...p.getElementsByTagNameNS(W, 't')].map(t => t.textContent).join('').trim();
+      if (!text) continue;
+      const style = p.getElementsByTagNameNS(W, 'pStyle')[0];
+      const heading = style && /^(Heading|Title)/i.test(style.getAttributeNS(W, 'val') || '');
+      out.push(heading && !text.startsWith('#') ? `# ${text}` : text);
+    }
+    return out.join('\n');
+  }
+
+  /** Any supported file -> Cueline text */
+  async function fileToCueline(file) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (ext === 'docx') return docxToCueline(await file.arrayBuffer());
+    if (ext === 'doc') throw new Error(`${file.name}: old .doc files are not supported. Save it as .docx or .txt.`);
+    const text = await file.text();
+    if (ext === 'srt' || ext === 'vtt' || /^WEBVTT/.test(text)) return subtitlesToCueline(text);
+    if (ext === 'json') return jsonToCueline(text);
+    return text;
+  }
+
+  /** Cues -> SRT, for captions on YouTube and in editors */
+  function toSRT(cues) {
+    const ts = t => {
+      const ms = Math.round(t * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms % 1000).padStart(3, '0')}`;
+    };
+    return cues.map((c, i) => `${i + 1}\n${ts(c.start)} --> ${ts(c.end)}\n${c.text}\n`).join('\n');
+  }
+
+  /** Cues -> Cueline Markdown with every time written out (handy after auto-timing) */
+  function toCueline(title, cues) {
+    let scene = null;
+    const out = title ? [`---\ntitle: ${title}\n---\n`] : [];
+    for (const c of cues) {
+      if (c.scene !== scene) { scene = c.scene; if (scene) out.push(`\n# ${scene}`); }
+      if (c.note) out.push(`> ${c.note}`);
+      out.push(`[${fmtTime(c.start)} - ${fmtTime(c.end)}] ${c.text}${c.say ? ` {say: ${c.say}}` : ''}`);
+    }
+    return out.join('\n') + '\n';
+  }
+
+  C.parse = { parseTime, fmtTime, words, parseCueline, fileToCueline, subtitlesToCueline, jsonToCueline, toSRT, toCueline };
+})();

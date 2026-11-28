@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cueline</title>
+<meta name="description" content="A teleprompter that lights each line as you should say it, and records your voice in sync with your video.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231B1F2A'/%3E%3Crect x='7' y='9' width='18' height='3' rx='1.5' fill='%23FAF7F2' opacity='.45'/%3E%3Crect x='7' y='15' width='14' height='3' rx='1.5' fill='%23E36B47'/%3E%3Crect x='7' y='21' width='16' height='3' rx='1.5' fill='%23FAF7F2' opacity='.45'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Cueline</div>
+  <div class="title" id="scriptTitle">No script loaded</div>
+  <nav class="actions">
+    <button class="btn" id="btnOpen" title="Load script files (md, txt, docx, srt, vtt, json) and a video">Open files</button>
+    <button class="btn" id="btnEdit" title="Paste or edit the script">Paste / edit</button>
+    <button class="btn" id="btnAgent" title="Get a prompt that makes an AI write a script in Cueline's format">Write with an agent</button>
+    <button class="btn icon" id="btnSettings" title="Settings" aria-label="Settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+    </button>
+  </nav>
+  <input type="file" id="fileInput" multiple hidden accept=".md,.markdown,.txt,.docx,.doc,.srt,.vtt,.json,video/*,audio/*">
+</header>
+
+<div class="layout">
+  <aside class="side">
+    <section class="panel">
+      <div class="screen" id="screen">
+        <video id="video" muted playsinline preload="auto"></video>
+        <div class="timer" id="timerFace"><b id="timerBig">0:00</b><span>No video. The script runs on its own clock.</span></div>
+      </div>
+      <div class="row small"><span><span id="videoName" class="muted">No video</span> <button class="link" id="rmVideo" type="button" hidden>Remove</button></span><span class="clock" id="clock">0:00 / 0:00</span></div>
+      <div class="seek"><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position"></div>
+    </section>
+
+    <section class="panel">
+      <div class="row"><button class="btn" id="btnMic">Allow microphone</button><div class="meter" title="Input level"><i id="meter"></i></div></div>
+      <div class="row small muted" id="micInfo">Your voice is recorded in this browser only. Nothing is uploaded.</div>
+      <div class="row controls">
+        <button class="btn primary" id="btnRehearse" title="P">Rehearse</button>
+        <button class="btn rec" id="btnRecord" title="R">Record</button>
+        <button class="btn" id="btnStop" title="Esc" disabled>Stop</button>
+      </div>
+      <label class="row small check"><input type="checkbox" id="fromLine"> Start from the selected line <span class="muted">(click a line to select it)</span></label>
+      <div class="status" id="status">Load a script to begin.</div>
+    </section>
+
+    <section class="panel" id="filesPanel" hidden>
+      <h3>Script files</h3>
+      <ol class="files" id="files"></ol>
+      <div class="row small"><button class="link" id="dlTimed">Download timed script</button><button class="link" id="dlSrt">Download captions (.srt)</button></div>
+    </section>
+
+    <section class="panel" id="warnPanel" hidden>
+      <h3>Pacing</h3>
+      <ul class="warns" id="warns"></ul>
+    </section>
+
+    <section class="panel" id="takesPanel" hidden>
+      <h3>Takes</h3>
+      <div id="takes" class="takes"></div>
+      <details class="merge"><summary>Putting the voice on the video</summary>
+        <p>Every WAV starts exactly at 0:00 of the video. In any editor (iMovie, CapCut, Premiere, DaVinci Resolve), place it at the very start of the timeline and it is in sync.</p>
+        <p>Or merge it from the terminal (needs ffmpeg), which also levels and cleans the voice:</p>
+        <pre class="code">tools/merge.sh your-video.mp4 your-take.wav</pre>
+      </details>
+    </section>
+  </aside>
+
+  <main class="stage" id="stage">
+    <div class="empty" id="empty">
+      <h1>Read along, in time.</h1>
+      <p>Drop a script here: Markdown, text, Word (.docx), subtitles (.srt, .vtt) or JSON. Add a video to read against it, or let the script run on its own clock.</p>
+      <div class="row center">
+        <button class="btn primary" id="btnOpen2">Open files</button>
+        <button class="btn" id="btnEdit2">Paste a script</button>
+        <button class="btn" id="btnAgent2">Write one with an agent</button>
+        <button class="btn" id="btnExample">Try the example</button>
+      </div>
+    </div>
+    <div class="prompter" id="prompter" hidden>
+      <div class="hud"><span class="scene" id="scene"></span><span class="clock" id="clock2"></span></div>
+      <div class="lines" id="lines"></div>
+      <div class="readline" id="readline" aria-hidden="true"></div>
+      <div class="progress"><i id="progress"></i></div>
+    </div>
+    <div class="count" id="count" hidden></div>
+    <div class="drop" id="drop" hidden><b>Drop to load</b><span>Scripts and one video</span></div>
+  </main>
+</div>
+
+<dialog id="dlgEdit" class="dlg wide">
+  <form method="dialog">
+    <h2>Script</h2>
+    <p class="muted">Paste or edit the script in Cueline Markdown. Times are optional. <a href="FORMAT.md" target="_blank" rel="noopener">Format reference</a></p>
+    <textarea id="editText" spellcheck="true" placeholder="# Opening&#10;[0:00.8 - 0:03.4] Every codebase is built on decisions.&#10;A line with no time is timed from its word count."></textarea>
+    <div class="row end"><button class="btn" value="cancel">Cancel</button><button class="btn primary" id="applyEdit" value="apply">Use this script</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgAgent" class="dlg wide">
+  <form method="dialog">
+    <h2>Write a script with an agent</h2>
+    <p class="muted">Fill in what you know, copy the prompt into any AI chat or coding agent, then paste its answer back here with <b>Paste / edit</b>. A coding agent that can see your project writes the best scripts: give it this prompt inside that project.</p>
+    <div class="grid2">
+      <label>What is the video about?<textarea id="pAbout" rows="4" placeholder="A 2-minute demo of Patch Precedent for hackathon judges: what it does, the graph, the replay, one patch in detail, results."></textarea></label>
+      <label>Facts and material to use<textarea id="pSources" rows="4" placeholder="Paste the README, numbers, names. Or say: read README.md and the docs in this repo."></textarea></label>
+      <label>Length (seconds)<input id="pLength" type="number" min="10" max="1800" value="120"></label>
+      <label>Audience<input id="pAudience" placeholder="Hackathon judges, engineers"></label>
+      <label>Tone<input id="pTone" placeholder="Plain, confident, no hype"></label>
+      <label class="check"><input type="checkbox" id="pHaveVideo"> The video already exists</label>
+      <label class="full" id="pVideoNotesWrap" hidden>What happens on screen, and when<textarea id="pVideoNotes" rows="4" placeholder="0:00 title card&#10;0:08 graph builds&#10;0:27 terminal replay"></textarea></label>
+    </div>
+    <textarea id="pOut" class="out" readonly></textarea>
+    <div class="row end"><button class="btn" value="close">Close</button><button class="btn primary" id="pCopy" type="button">Copy prompt</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgSettings" class="dlg">
+  <form method="dialog">
+    <h2>Settings</h2>
+    <label>Text size <input type="range" id="sFont" min="22" max="72" step="1"></label>
+    <label>Reading line height on screen <input type="range" id="sReadAt" min="0.2" max="0.6" step="0.01"></label>
+    <label>Speaking rate for untimed lines (words per minute) <input type="number" id="sWpm" min="80" max="240" step="5"></label>
+    <label>Countdown (seconds) <input type="number" id="sCount" min="0" max="10" step="1"></label>
+    <label>Rehearsal speed <select id="sRate"><option value="0.75">0.75x</option><option value="0.9">0.9x</option><option value="1">1x</option></select></label>
+    <label>Microphone <select id="sMic"><option value="">Default</option></select></label>
+    <label class="check"><input type="checkbox" id="sNoise"> Browser noise suppression</label>
+    <label class="check"><input type="checkbox" id="sMirror"> Mirror text (for teleprompter glass)</label>
+    <div class="row end"><button class="btn primary" value="ok">Done</button></div>
+  </form>
+</dialog>
+
+<script src="src/parse.js"></script>
+<script src="src/recorder.js"></script>
+<script src="src/prompt.js"></script>
+<script src="src/example.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+# Cueline: brief for the next agent
+
+You are taking over Cueline, a browser teleprompter for recording voice-overs against a video. Read this whole brief, then README.md and FORMAT.md, then the code (about 900 lines in `src/`). Ask me before changing anything listed under "Do not change".
+
+## What it is for
+
+I record narration for demo videos (hackathon submissions, product demos, tutorials). An AI agent writes the script; I read it in Cueline while the video plays silently; Cueline gives me a voice track that drops onto the video in perfect sync. I will use it for many projects, so it must work for any script and any video, not just one.
+
+The experience I want: lines light up like Spotify's synced lyrics, I always know what to say next and how fast, and the audio I get out needs no manual alignment.
+
+## Current state (v0.1, works end to end)
+
+- Loads scripts from `.md`, `.txt`, `.docx`, `.srt`, `.vtt`, `.json`, several at once, reorderable; paste/edit in a dialog. Untimed lines are timed from word count (default 150 wpm); timed lines use the given times.
+- Optional video (or a built-in clock). Karaoke-style fill per line, upcoming-line pulse, section labels, notes, pronunciation (`{say: ...}`), pacing warnings for lines faster than 3.2 words/s.
+- Rehearse (optionally at 0.75x/0.9x), record from the start or from a selected line, takes list with playback over the video, a per-take sync nudge (plus or minus 500 ms), and downloads: aligned WAV, untrimmed backup (webm/m4a), sync.json.
+- "Write with an agent" builds a prompt that makes any LLM output a script in Cueline's format.
+- Exports: timed script (.md) and captions (.srt).
+- `tools/merge.sh` muxes video + WAV with ffmpeg (cleans and levels the voice). `tools/serve.js` is a zero-dependency static server with HTTP Range support.
+- Tests: `node tests/parse.test.js` (parser), `node tests/align.test.js` (sync math, WAV).
+
+Measured sync accuracy (Chrome, fake microphone emitting a beep on an exact video frame): +16 ms from 0:00, +18 ms for a take started at 0:51, +34 ms in clock mode without video. Under one video frame.
+
+## Architecture
+
+No build step, no framework, no npm dependencies. Plain scripts (not ES modules) so `index.html` can also be opened from disk. Everything hangs off `window.Cueline`.
+
+| File | Role |
+|---|---|
+| `index.html` | Layout: header actions, side panel (video, mic, controls, files, pacing, takes), the prompter stage, three `<dialog>`s (edit, agent, settings). |
+| `src/styles.css` | Paper and ink palette, CSS variables `--font` and `--readAt` drive the prompter. |
+| `src/parse.js` | `Cueline.parse`: `parseCueline(text, {wpm})` returns `{title, settings, cues, warnings}`; converters for SRT/VTT, JSON, DOCX (lazy JSZip); `toSRT`, `toCueline`, `fmtTime`, `parseTime`. A cue is `{start, end, text, say, scene, note, timed, rate, tight}`. |
+| `src/recorder.js` | `Cueline.Recorder` (mic, AudioWorklet PCM capture, compressed backup via MediaRecorder, level meter) and `Cueline.audio.align(take, zeroPerf, nudge)` / `wav(pcm, rate)`. |
+| `src/prompt.js` | `Cueline.buildPrompt({...})`: the agent prompt text. Keep it in step with FORMAT.md. |
+| `src/example.js` | The built-in example script. |
+| `src/app.js` | State, rendering, the clock (video or timer), rehearse/record/stop, takes, dialogs, drag and drop, keys, settings in localStorage. Exposes `window.CuelineApp` for tests. |
+
+### How sync works (read before touching recording)
+
+1. On Record, the AudioWorklet starts capturing. Its first message carries `currentFrame` of the first sample. `Recorder._frameToPerf` maps that frame to `performance.now()` using `AudioContext.getOutputTimestamp()`, minus the track's reported input latency (`getSettings().latency`, or 10 ms).
+2. The video starts after samples are flowing. The first `requestVideoFrameCallback` gives `expectedDisplayTime - mediaTime * 1000`: the `performance.now()` moment at which video time 0:00 is (or would have been) on screen. In clock mode the same value comes from the timer.
+3. `align()` converts the difference into a sample count and trims the front of the recording (or pads silence when the take started mid-video). Sample 0 of the WAV is video 0:00.
+4. The nudge slider re-runs `align()` with an extra shift.
+
+Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; those are tens to hundreds of milliseconds off.
+
+## Do not change without asking
+
+- The script format's existing syntax (people will have script files). Additions are fine.
+- WAV-starts-at-0:00 as the export contract.
+- Privacy: nothing leaves the browser. No analytics, no uploads, no accounts.
+- No build step and no runtime dependencies beyond the lazy JSZip load. If something genuinely needs one (for example ffmpeg.wasm), load it lazily from cdnjs, jsdelivr or unpkg with a pinned version, and only when that feature is used.
+
+## Roadmap, in priority order
+
+1. **Host it.** Deploy to GitHub Pages (or Vercel) so it runs at an https URL with no setup. Add a GitHub Actions workflow that runs the two test files on push.
+2. **Merge in the browser.** A "Download video with voice" button that muxes the WAV into the user's MP4 without ffmpeg on the machine: either ffmpeg.wasm (`@ffmpeg/ffmpeg`, single-thread core so no COOP/COEP headers are needed) or WebCodecs plus an MP4 muxer (copy the video track, encode AAC). Apply the same voice chain as `tools/merge.sh` where feasible (high-pass, compression, loudness normalisation).
+3. **Stitch punch-in takes.** Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
+4. **Tap to time.** A mode where I play the video and press a key at the start of each line to set its time, then export the timed script. Also drag a line's start/end on a small timeline.
+5. **Better pacing feedback.** While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
+6. **Projects.** Save script + settings + takes per project in IndexedDB (takes as Blobs), with a project list. Clear storage on request.
+7. **Script quality.** In the agent prompt, add optional sections for on-screen captions and B-roll notes; support `{pause: 1.5}` to add silence after a line; per-section `wpm`.
+8. **Accessibility and polish.** Keyboard access for everything, visible focus, screen-reader labels on controls, reduced-motion respected, a light/dark theme, a first-run tour.
+9. **Packaging (later).** PWA manifest and offline cache; maybe a Tauri wrapper.
+
+Each item is done when: it works in Chrome on macOS, the existing tests still pass, new logic has a test in `tests/` (plain Node, no framework), README.md and FORMAT.md describe it, and the sync accuracy check below still passes.
+
+## How to check your work
+
+```bash
+node tools/serve.js          # http://127.0.0.1:5173
+node tests/parse.test.js
+node tests/align.test.js
+```
+
+End-to-end sync check (in Chrome's console, with a video loaded): replace `navigator.mediaDevices.getUserMedia` with a stream from an `OscillatorNode` through a gain node into `createMediaStreamDestination()`, click Allow microphone, start Record, and in a `requestVideoFrameCallback` switch the gain on for 30 ms when `mediaTime >= 3`. Stop, fetch the take's WAV, find the first sample above 0.1. It must sit within 40 ms of 3.000 s. Repeat for a take started from a later line.
+
+## My preferences
+
+- Plain, direct copy. No filler, no hype, no em dashes; use normal hyphens.
+- Keep the paper-and-ink look (background #FAF7F2, ink #1B1F2A, accent #B4472A / #E36B47), Inter for UI, Playfair Display for headings, JetBrains Mono for times and code.
+- Small, readable code over clever abstractions. Comments explain why, not what.
+- Show me a short plan before large changes, then work in small commits.

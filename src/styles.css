@@ -1,0 +1,123 @@
+:root{
+  --bg:#FAF7F2;--surface:#fff;--sunk:#F3EEE4;--line:#E7E0D3;--line2:#D9D1C2;
+  --ink:#1B1F2A;--ink2:#4A4F5C;--ink3:#9A9FAA;--accent:#B4472A;--bright:#E36B47;--pass:#2F7D57;
+  --font:44px;--readAt:.38;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.5 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.muted{color:var(--ink2)}
+.small{font-size:13px}
+h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+
+.top{display:flex;align-items:center;gap:16px;height:60px;padding:0 18px;border-bottom:1px solid var(--line);background:rgba(250,247,242,.92);flex:0 0 auto}
+.brand{display:flex;align-items:center;gap:10px;font:800 20px "Playfair Display",Georgia,serif}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--ink);display:grid;align-content:center;gap:3px;padding:0 6px}
+.logo i{display:block;height:3px;border-radius:2px;background:rgba(250,247,242,.45)}.logo i:nth-child(2){background:var(--bright);width:80%}
+.title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.actions{display:flex;gap:8px}
+
+.btn{height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);cursor:pointer;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn.icon{width:38px;padding:0;display:grid;place-items:center}
+.btn.primary{background:var(--ink);color:#FAF7F2;border-color:var(--ink)}
+.btn.rec{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn:focus-visible,.link:focus-visible{outline:3px solid var(--bright);outline-offset:2px}
+.link{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:0}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.row.end{justify-content:flex-end;margin-top:14px}.row.center{justify-content:center}
+.check{display:flex;align-items:center;gap:8px;cursor:pointer}
+
+.layout{flex:1;display:grid;grid-template-columns:minmax(320px,380px) 1fr;min-height:0}
+.side{border-right:1px solid var(--line);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.panel[hidden]{display:none}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.screen{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:var(--ink)}
+.screen video{width:100%;height:100%;display:block;object-fit:contain;background:#000}
+.timer{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:#FAF7F2;text-align:center;padding:12px}
+.timer b{font:500 40px "JetBrains Mono",monospace}.timer span{font-size:12.5px;color:#B9B3A6}
+.no-video .timer{display:flex}.no-video video{display:none}
+.seek input{width:100%}
+.clock{font:500 13px "JetBrains Mono",monospace;color:var(--ink2)}
+.row.small{justify-content:space-between}
+.meter{flex:1;min-width:80px;height:10px;border-radius:5px;background:var(--sunk);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--pass)}
+.controls .btn{flex:1}
+.status{font-weight:600;font-size:13.5px;color:var(--ink2)}
+.status.live{color:var(--accent)}
+.files{list-style:none;display:flex;flex-direction:column;gap:6px}
+.files li{display:flex;align-items:center;gap:6px;font-size:13.5px}
+.files li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files button{width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--surface);cursor:pointer}
+.warns{list-style:none;display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--ink2)}
+.warns li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bright);margin-right:8px;vertical-align:1px}
+.takes{display:flex;flex-direction:column;gap:10px}
+.take{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.take .head{display:flex;justify-content:space-between;align-items:baseline}
+.take .nudge{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
+.take .nudge input{flex:1}
+.take .dl{display:flex;flex-wrap:wrap;gap:10px;font-size:13px}
+.take a{color:var(--accent);font-weight:600;text-decoration:none}
+.merge summary{cursor:pointer;font-weight:600;font-size:13.5px}
+.merge p{font-size:13px;color:var(--ink2);margin-top:8px}
+.code{font:500 12.5px "JetBrains Mono",monospace;background:var(--ink);color:#E8E2D6;padding:8px 10px;border-radius:8px;margin-top:6px;white-space:pre-wrap}
+
+.stage{position:relative;overflow:hidden;min-height:0}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:40px}
+.empty h1{font:800 clamp(34px,5vw,56px) "Playfair Display",Georgia,serif}
+.empty p{max-width:620px;color:var(--ink2);font-size:17px}
+.prompter{position:absolute;inset:0}
+.prompter::before{content:"";position:absolute;left:0;right:0;top:0;height:110px;background:linear-gradient(var(--bg) 35%,rgba(250,247,242,0));z-index:2;pointer-events:none}
+.prompter.mirror .lines{transform-origin:center}
+.hud{position:absolute;left:80px;right:48px;top:18px;display:flex;justify-content:space-between;z-index:3;pointer-events:none}
+.scene{font:600 12px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--accent)}
+.lines{position:absolute;left:0;right:0;top:0;padding:0 64px 70vh 80px;transition:transform .42s cubic-bezier(.2,.7,.2,1);will-change:transform}
+.mirror .lines{scale:-1 1}
+.sec{font:600 12px Inter;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:18px 0 10px}
+.note{font:500 calc(var(--font) * .42) Inter;color:var(--ink3);font-style:italic;margin:0 0 8px}
+.l{position:relative;font:700 var(--font)/1.28 Inter;letter-spacing:-.01em;color:var(--ink3);margin:0 0 calc(var(--font) * .6);max-width:min(1100px,100%);cursor:pointer;transition:color .2s,opacity .2s}
+.l .t{background:linear-gradient(90deg,var(--ink) 0 var(--p,0%),var(--ink3) var(--p,0%) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.l.past .t{background:none;color:#C9CDD4}
+.l.next .t{background:none;color:var(--ink2)}
+.l.sel::after{content:"";position:absolute;left:-34px;top:.3em;width:6px;height:.9em;border-radius:3px;background:var(--ink)}
+.l .cue{position:absolute;left:-30px;top:.45em;width:12px;height:12px;border-radius:50%;background:var(--bright);opacity:0}
+.l.soon .cue{opacity:1;animation:pulse .5s ease-in-out infinite alternate}
+.l .tag{font:500 13px "JetBrains Mono",monospace;color:var(--ink3);margin-left:10px;vertical-align:middle;opacity:0}
+.l:hover .tag{opacity:1}
+.l.tight .t{text-decoration:underline wavy var(--bright) 2px;text-underline-offset:8px}
+@keyframes pulse{from{transform:scale(.6)}to{transform:scale(1.1)}}
+.readline{position:absolute;left:0;width:6px;height:6px;top:calc(var(--readAt) * 100%);pointer-events:none}
+.progress{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--sunk)}.progress i{display:block;height:100%;width:0;background:var(--accent)}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:800 220px "Playfair Display",Georgia,serif;color:var(--accent);background:rgba(250,247,242,.86);z-index:6}
+.count[hidden],.drop[hidden],.prompter[hidden],.empty[hidden]{display:none}
+.drop{position:absolute;inset:16px;border:3px dashed var(--bright);border-radius:24px;background:rgba(250,247,242,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;z-index:8;font-size:22px}
+.drop span{font-size:15px;color:var(--ink2)}
+
+.dlg{margin:auto;border:1px solid var(--line);border-radius:18px;padding:22px;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px rgba(27,31,42,.25)}
+.dlg.wide{width:min(980px,96vw)}
+.dlg::backdrop{background:rgba(27,31,42,.35)}
+.dlg h2{font:800 26px "Playfair Display",Georgia,serif;margin-bottom:6px}
+.dlg form{display:flex;flex-direction:column;gap:12px}
+.dlg label{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink2)}
+.dlg label.check{flex-direction:row}
+.dlg input:not([type=checkbox]):not([type=range]),.dlg select,.dlg textarea{border:1px solid var(--line2);border-radius:10px;padding:8px 10px;background:var(--surface);font-weight:500;color:var(--ink)}
+.dlg textarea{resize:vertical}
+#editText{min-height:52vh;font:500 14px/1.55 "JetBrains Mono",monospace}
+.dlg .out{min-height:200px;font:500 12.5px/1.5 "JetBrains Mono",monospace;background:var(--sunk)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid2 .full{grid-column:1 / -1}
+@media (max-width:860px){
+  body{overflow:auto;height:auto}
+  .layout{display:flex;flex-direction:column}
+  .side{overflow:visible;border-right:0;border-bottom:1px solid var(--line)}
+  .stage{flex:0 0 80vh;order:-1}
+  .title{display:none}
+  .grid2{grid-template-columns:1fr}
+  .actions .btn:not(.icon){padding:0 10px;font-size:13px}
+  .lines{padding:0 24px 70vh 44px}
+}
+@media (prefers-reduced-motion:reduce){.lines{transition:none}.l.soon .cue{animation:none}}
+
+[hidden]{display:none !important}
