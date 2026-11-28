@@ -518,7 +518,15 @@
 
   // ---------- side panel width: drag the divider, arrows on it, double-click to reset ----------
   const layout = document.querySelector('.layout'), rz = $('resizer');
-  const sideMax = () => Math.max(300, innerWidth - 440);   // same limits as --side in styles.css
+  // Widest the panel may go: leave the stage at least 440px (as --side in styles.css), and stop
+  // where the 16:9 video, with its name and seek bar, would no longer fit the panel's height.
+  function sideMax() {
+    const side = document.querySelector('.side'), screen = $('screen'), panel = screen.closest('.panel');
+    const cs = getComputedStyle(side);
+    const roomH = side.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - (panel.offsetHeight - screen.offsetHeight);
+    const byHeight = roomH * 16 / 9 + (side.offsetWidth - screen.offsetWidth);
+    return Math.max(300, Math.floor(Math.min(innerWidth - 440, byHeight)));
+  }
   function setSide(px, save) {
     if (!px) { layout.style.removeProperty('--sideW'); px = 380; }
     else { px = Math.round(Math.max(300, Math.min(sideMax(), px))); layout.style.setProperty('--sideW', px + 'px'); }

@@ -78,7 +78,7 @@ Settings: text size, reading-line height, speaking rate for untimed lines, count
 
 Keys: **P** rehearse, **R** record, **T** tap to time, **Esc** stop, **Left/Right** move 5 seconds.
 
-Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). Double-click it to reset. The width is remembered.
+Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). It stops where the whole video would no longer fit the window. Double-click it to reset. The width is remembered.
 
 ## Browser support
 
