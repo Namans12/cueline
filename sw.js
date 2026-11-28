@@ -1,11 +1,11 @@
 // Offline support. The app's own files are fetched from the network first (so a new deploy shows
 // up straight away) and kept in a cache that answers when there is no connection. Fonts and the
 // libraries loaded on first use (JSZip, Mediabunny) are cached the first time they are fetched.
-const CACHE = 'cueline-v1';
+const CACHE = 'cueline-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'src/styles.css', 'src/welcome.css',
-  'src/parse.js', 'src/recorder.js', 'src/store.js', 'src/merge.js', 'src/comp.js', 'src/timeline.js', 'src/pace.js',
+  'src/parse.js', 'src/recorder.js', 'src/store.js', 'src/merge.js', 'src/comp.js', 'src/timeline.js', 'src/pace.js', 'src/select.js',
   'src/prompt.js', 'src/example.js', 'src/app.js', 'src/profile.js', 'src/welcome.js', 'src/tour.js',
   'assets/naman-avatar.webp', 'assets/icon-192.png', 'assets/icon-512.png', 'assets/apple-touch-icon.png',
 ];

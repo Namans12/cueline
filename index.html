@@ -223,14 +223,18 @@
     <label><span class="lab">Text size <output id="vFont"></output></span><input type="range" id="sFont" min="22" max="72" step="1"></label>
     <label><span class="lab">Reading line position <output id="vReadAt"></output></span><input type="range" id="sReadAt" min="0.2" max="0.6" step="0.01"></label>
     <label>Speaking rate for untimed lines (words per minute) <input type="number" id="sWpm" min="80" max="240" step="5"></label>
-    <label>Countdown (seconds) <input type="number" id="sCount" min="0" max="10" step="1"></label>
-    <label>Rehearsal speed <select id="sRate"><option value="0.75">0.75x</option><option value="0.9">0.9x</option><option value="1">1x</option></select></label>
+    <div class="grid2">
+      <label>Countdown (seconds) <input type="number" id="sCount" min="0" max="10" step="1"></label>
+      <label>Rehearsal speed <select id="sRate"><option value="0.75">0.75x</option><option value="0.9">0.9x</option><option value="1">1x</option></select></label>
+    </div>
     <label>Microphone <select id="sMic"><option value="">Default</option></select></label>
-    <label class="check"><input type="checkbox" id="sNoise"> Browser noise suppression</label>
-    <label class="check"><input type="checkbox" id="sMirror"> Mirror text (for teleprompter glass)</label>
-    <label class="check"><input type="checkbox" id="sKeys"> Single-key shortcuts (P rehearse, R record, T tap to time)</label>
+    <div class="checks">
+      <label class="check"><input type="checkbox" id="sNoise"> Browser noise suppression</label>
+      <label class="check"><input type="checkbox" id="sMirror"> Mirror text (for teleprompter glass)</label>
+      <label class="check"><input type="checkbox" id="sKeys"> Single-key shortcuts (P rehearse, R record, T tap to time)</label>
+    </div>
     <label>Theme <select id="sTheme"><option value="system">Match the system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-    <div class="row between"><button class="link" type="button" id="sTour">Take the tour</button><button class="btn primary" value="ok">Done</button></div>
+    <div class="row between foot-row"><button class="link" type="button" id="sTour">Take the tour</button><button class="btn primary" value="ok">Done</button></div>
   </form>
 </dialog>
 
@@ -243,6 +247,7 @@
 <script src="src/pace.js"></script>
 <script src="src/prompt.js"></script>
 <script src="src/example.js"></script>
+<script src="src/select.js"></script>
 <script src="src/app.js"></script>
 <script src="src/profile.js"></script>
 <script src="src/welcome.js"></script>

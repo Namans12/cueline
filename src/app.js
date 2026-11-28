@@ -485,6 +485,7 @@
       sel.value = String(choice[i] == null ? 0 : choice[i]);
       sel.onchange = () => { S.picks[c.text] = +sel.value; savePicks(); scheduleFinal(); };
       ol.appendChild(li);
+      C.select(sel, 'sm');
     });
   }
   $('finalPlay').onclick = () => (S.mode === 'playback' ? stop() : playTake({ wavUrl: finalUrl, from: 0, label: 'the final track' }, $('finalPlay')));
@@ -687,7 +688,7 @@
   addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; addFiles([...e.dataTransfer.files]); });
 
   addEventListener('keydown', e => {
-    if (document.body.classList.contains('welcoming') || (e.target.closest && e.target.closest('input, textarea, select, dialog'))) return;
+    if (document.body.classList.contains('welcoming') || (e.target.closest && e.target.closest('input, textarea, select, dialog, [role=combobox]'))) return;
     if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) undo();
     else if (e.metaKey || e.ctrlKey || e.altKey) return;
     else if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
