@@ -57,6 +57,10 @@ Check #64 caught it. {say: Check sixty-four caught it.}
 
 The full reference is [FORMAT.md](FORMAT.md). Examples are in [examples/](examples/). From a loaded script you can also download a **timed script** (every time written out) and **captions (.srt)** for YouTube or your editor.
 
+## Re-recording a line
+
+Fluffed one line? Click it in the script, tick **Start from the selected line** and **Stop after that line**, and press **Record**: the take starts 1.5 seconds before the line and stops a second after it. Once you have two or more takes, a **Final track** appears above them: it uses the newest take that covers each line, joined with 20 ms crossfades, and you can play it, download it as a WAV or as your video with the voice, or pick a different take for any line under **Choose the take for each line**. Every take starts at 0:00, so the joins stay in sync.
+
 ## Putting the voice on the video
 
 **Download video with voice** on a take does it in the browser: your video's picture is copied untouched (no re-encode, so it takes a second or two), and the voice is cleaned up (high-pass, gentle compression, levelled to about -16 LUFS with a -1 dB peak ceiling) and added as AAC. The video tools load from jsDelivr the first time you use it.
@@ -96,6 +100,7 @@ Built and tested in Chrome. Edge works the same. Safari and Firefox load scripts
 node tests/parse.test.js
 node tests/align.test.js
 node tests/merge.test.js
+node tests/comp.test.js
 ```
 
 No dependencies. `.docx` support loads JSZip from cdnjs the first time you open a Word file, and **Download video with voice** loads Mediabunny 1.65.2 from jsDelivr the first time you use it.

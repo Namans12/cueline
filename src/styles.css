@@ -186,3 +186,17 @@ input[type=range]:disabled{cursor:default}
 .row.between{justify-content:space-between}
 .take .mp4{align-self:flex-start}
 .take .mp4:disabled{opacity:1;cursor:progress;color:var(--ink2)}
+
+/* final track */
+.final{border:1px solid var(--ink);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.final .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.final .dl{display:flex;gap:10px;font-size:13px}
+.final .dl a{color:var(--accent);font-weight:600;text-decoration:none}
+.final .mp4{align-self:flex-start}
+.picks-box summary{cursor:pointer;font-weight:600;font-size:13px}
+.picks{list-style:none;display:flex;flex-direction:column;gap:4px;margin-top:8px;max-height:280px;overflow:auto}
+.picks li{display:flex;align-items:center;gap:8px;font-size:12.5px}
+.picks .pn{font:500 11px "JetBrains Mono",monospace;color:var(--ink3);min-width:18px;text-align:right}
+.picks .pt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink2)}
+.picks select{font-size:12px;border:1px solid var(--line2);border-radius:7px;padding:2px 4px;background:var(--surface)}
+.fromline.sub{margin-left:26px}

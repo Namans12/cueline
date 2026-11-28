@@ -87,6 +87,7 @@
         <button class="btn" id="btnStop" title="Esc" disabled>Stop</button>
       </div>
       <label class="fromline"><input type="checkbox" id="fromLine"><span>Start from the selected line<small>Click a line in the script to select it.</small></span></label>
+      <label class="fromline sub" id="onlyLineWrap" hidden><input type="checkbox" id="onlyLine"><span>Stop after that line<small>To re-record just one line. The final track uses the newest take of each line.</small></span></label>
       <div class="status" id="status">Load a script to begin.</div>
     </section>
 
@@ -107,6 +108,14 @@
 
     <section class="panel" id="takesPanel" hidden>
       <h3>Takes</h3>
+      <div class="final" id="final" hidden>
+        <div class="head"><b>Final track</b><span class="small muted">best take of each line</span></div>
+        <p class="small muted" id="finalSum"></p>
+        <div class="row"><button class="btn" id="finalPlay" type="button">Play final track</button></div>
+        <button class="btn mp4" id="finalMp4" type="button" hidden>Download video with voice</button>
+        <div class="dl"><a id="finalWav">Voice WAV (starts at 0:00)</a></div>
+        <details class="picks-box"><summary>Choose the take for each line</summary><ol class="picks" id="picks"></ol></details>
+      </div>
       <div id="takes" class="takes"></div>
       <details class="merge"><summary>Putting the voice on the video</summary>
         <p><b>Download video with voice</b> on a take puts it on your video right here: the picture is copied as it is, and the voice is cleaned up and levelled.</p>
@@ -219,6 +228,7 @@
 <script src="src/recorder.js"></script>
 <script src="src/store.js"></script>
 <script src="src/merge.js"></script>
+<script src="src/comp.js"></script>
 <script src="src/prompt.js"></script>
 <script src="src/example.js"></script>
 <script src="src/app.js"></script>

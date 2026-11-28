@@ -17,6 +17,7 @@
     selected: -1,         // selected cue index, for "start from the selected line"
     timer: { running: false, t: 0, perf0: 0, rate: 1 },
     takes: [], takeN: 0,
+    picks: {},            // line text -> take n chosen by hand for the final track (0 = none)
     settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false }, store.get('settings', {})),
   };
   let project = null;            // { id, name, named } of the open project; null if the browser cannot save
@@ -33,6 +34,7 @@
     store.set('source', text);
     renderScript();
     saveProject();
+    scheduleFinal();
   }
 
   function combineFiles() {
@@ -116,6 +118,7 @@
     S.selected = S.selected === i ? -1 : i;
     lineEls.forEach((d, j) => d.classList.toggle('sel', j === S.selected));
     if (S.selected >= 0) { $('fromLine').checked = true; seekTo(Math.max(0, S.cues[i].start - 0.5)); }
+    syncOnlyLine();
   }
 
   function paint(t) {
@@ -183,6 +186,7 @@
       const t = currentTime();
       paint(t);
       if (!S.video && t >= duration() && S.mode !== 'idle' && S.mode !== 'timing') stop();
+      if (S.mode === 'record' && take && take.only >= 0 && t > S.cues[take.only].end + 1) stop();   // "Stop after that line"
     }
     if (rec.ready) {
       const pk = rec.level();
@@ -234,7 +238,7 @@
     let zero;
     if (S.video) { const zeroP = zeroOnScreen(); await playClock(1); zero = await zeroP; }
     else { await playClock(1); zero = await zeroOnScreen(); }
-    take = { from, zero };
+    take = { from, zero, only: $('fromLine').checked && $('onlyLine').checked && S.selected >= 0 ? S.selected : -1 };
   }
 
   async function stop() {
@@ -357,8 +361,9 @@
     const showNudge = () => { label.textContent = `${tk.nudge > 0 ? '+' : ''}${Math.round(tk.nudge * 1000)} ms ${tk.nudge > 0 ? 'later' : tk.nudge < 0 ? 'earlier' : ''}`; };
     slider.value = tk.nudge; showNudge();
     slider.oninput = () => { tk.nudge = +slider.value; showNudge(); };
-    slider.onchange = () => { refresh(); C.db.patchTake(tk.id, { nudge: tk.nudge }).catch(saveFailed); if (S.mode === 'playback') playTake(tk, el); };
-    el.querySelector('[data-play]').onclick = () => (S.mode === 'playback' ? stop() : playTake(tk, el));
+    const playBtn = el.querySelector('[data-play]');
+    slider.onchange = () => { refresh(); scheduleFinal(); C.db.patchTake(tk.id, { nudge: tk.nudge }).catch(saveFailed); if (S.mode === 'playback') playTake(tk, playBtn); };
+    playBtn.onclick = () => (S.mode === 'playback' ? stop() : playTake(tk, playBtn));
     const mp4 = el.querySelector('[data-mp4]');
     mp4.hidden = !S.video;
     mp4.onclick = () => exportVideo(mp4, C.audio.align(tk, tk.zero, tk.nudge).pcm, tk.sampleRate, `${slug}-take${n}`);
@@ -367,9 +372,55 @@
       if (S.mode === 'playback') stop();
       el.remove(); S.takes = S.takes.filter(x => x !== tk); $('takesPanel').hidden = !S.takes.length;
       C.db.deleteTake(tk.id).catch(saveFailed);
+      scheduleFinal();
     };
     $('takes').prepend(el);
+    scheduleFinal();
   }
+
+  // ---------- final track: the best take of each line, stitched ----------
+  let finalTimer = 0, finalUrl = null, finalPcm = null, finalRate = 48000;
+  const scheduleFinal = () => { clearTimeout(finalTimer); finalTimer = setTimeout(renderFinal, 50); };
+  function finalChoice() {
+    const auto = C.comp.defaultChoice(S.cues, S.takes);
+    return S.cues.map((c, i) => {
+      const pick = S.picks[c.text];
+      if (pick === 0) return null;                                    // "none" chosen on purpose
+      return pick && S.takes.some(t => t.n === pick && C.comp.covers(t, c)) ? pick : auto[i];
+    });
+  }
+  function renderFinal() {
+    const box = $('final');
+    box.hidden = S.takes.length < 2 || !S.cues.length;
+    if (box.hidden) return;
+    finalRate = S.takes[0].sampleRate;
+    const takes = S.takes.filter(t => t.sampleRate === finalRate);   // all from one microphone setup
+    const tracks = Object.fromEntries(takes.map(t => [t.n, C.audio.align(t, t.zero, t.nudge).pcm]));
+    const choice = finalChoice().map(n => (n != null && tracks[n] ? n : null));
+    finalPcm = C.comp.stitch(S.cues, tracks, choice, finalRate, duration());
+    if (finalUrl) URL.revokeObjectURL(finalUrl);
+    finalUrl = URL.createObjectURL(C.audio.wav(finalPcm, finalRate));
+    const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
+    const a = $('finalWav'); a.href = finalUrl; a.download = `${slug}-final.wav`;
+    $('finalSum').textContent = C.comp.describe(choice);
+    $('finalMp4').hidden = !S.video;
+    $('finalMp4').onclick = () => exportVideo($('finalMp4'), finalPcm, finalRate, `${slug}-final`);
+    const ol = $('picks'); ol.innerHTML = '';
+    S.cues.forEach((c, i) => {
+      const li = document.createElement('li');
+      li.innerHTML = '<span class="pn"></span><span class="pt"></span><select></select>';
+      li.querySelector('.pn').textContent = i + 1;
+      li.querySelector('.pt').textContent = c.say || c.text;
+      const sel = li.querySelector('select');
+      sel.setAttribute('aria-label', `Take for line ${i + 1}`);
+      const opts = takes.filter(t => C.comp.covers(t, c)).sort((a, b) => b.n - a.n);
+      sel.innerHTML = opts.map(t => `<option value="${t.n}">Take ${t.n}</option>`).join('') + '<option value="0">None</option>';
+      sel.value = String(choice[i] == null ? 0 : choice[i]);
+      sel.onchange = () => { S.picks[c.text] = +sel.value; savePicks(); scheduleFinal(); };
+      ol.appendChild(li);
+    });
+  }
+  $('finalPlay').onclick = () => (S.mode === 'playback' ? stop() : playTake({ wavUrl: finalUrl, from: 0, label: 'the final track' }, $('finalPlay')));
 
   /** Put a voice track (sample 0 = video 0:00) onto the loaded video and download the result. */
   let exporting = false;
@@ -394,25 +445,27 @@
   }
 
   let player = null, drift = null;
-  async function playTake(tk, el) {
+  /** Play a voice track over the video (or the script clock). tk: { wavUrl, from, label }; btn turns into Stop. */
+  async function playTake(tk, btn) {
     if (S.mode !== 'idle') await stop();
     S.mode = 'playback'; setButtons();
-    status(`Playing take ${tk.n}. Press Stop or Esc to end.`);
+    status(`Playing ${tk.label || `take ${tk.n}`}. Press Stop or Esc to end.`);
     player = new Audio(tk.wavUrl);
     const from = tk.from;
     seekTo(from);
     player.currentTime = from;
     if (S.video) await new Promise(r => (video.seeking ? video.addEventListener('seeked', r, { once: true }) : r()));
     await Promise.all([player.play(), playClock(1)]);
-    el.querySelector('[data-play]').textContent = 'Stop';
+    const was = btn.textContent;
+    btn.textContent = 'Stop';
     // keep the two in step: correct drift beyond 40 ms
     drift = setInterval(() => { const d = player.currentTime - currentTime(); if (Math.abs(d) > 0.04) player.currentTime = currentTime(); }, 400);
     player.onended = () => stop();
-    player._btn = el.querySelector('[data-play]');
+    player._btn = btn; player._label = was;
   }
   function stopPlayback() {
     clearInterval(drift);
-    if (player) { player.pause(); player._btn && (player._btn.textContent = `Play with ${S.video ? 'video' : 'script'}`); player = null; }
+    if (player) { player.pause(); player._btn && (player._btn.textContent = player._label); player = null; }
   }
 
   // ---------- microphone ----------
@@ -612,6 +665,8 @@
     e.preventDefault(); e.stopPropagation();   // keep the arrows from also seeking the video
   });
   addEventListener('resize', () => setSide(store.get('side', 0), false));
+  const syncOnlyLine = () => { $('onlyLineWrap').hidden = !$('fromLine').checked; };
+  $('fromLine').addEventListener('change', syncOnlyLine);
 
   // ---------- projects: script, files, video and takes, saved in this browser ----------
   function projectName() {
@@ -638,11 +693,13 @@
     clearVideo();
     if (p.video) setVideo(p.video instanceof File ? p.video : new File([p.video], p.videoName || 'video.mp4', { type: p.video.type }), { restore: true });
     S.files = p.files || [];
+    S.picks = p.picks || {};
     opening = true;
     try { useScript(p.source || '', { keepFiles: true }); } finally { opening = false; }
     for (const t of await C.db.takesFor(p.id)) addTake(t, { saved: true });
     return true;
   }
+  function savePicks() { if (project) C.db.patchProject(project.id, { picks: S.picks }).catch(saveFailed); }
   async function newProject(source = '') {
     const p = { id: C.db.id(), name: '', named: false, source, files: [], created: Date.now() };
     await C.db.putProject(p);

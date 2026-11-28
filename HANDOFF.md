@@ -38,6 +38,7 @@ No build step, no framework, no npm dependencies. The page opens on a welcome sc
 | `src/profile.js` | The profile button and card (ported from ClipClap's ProfileButton/ProfileCard). Profile data is at the top of the file. |
 | `src/store.js` | `Cueline.db`: projects (script, files, video Blob) and takes (raw PCM, timing, nudge, backup Blob) in IndexedDB. |
 | `src/merge.js` | `Cueline.merge.videoWithVoice(video, pcm, sampleRate)`: copies the video's packets untouched and adds the voice as AAC (Opus in WebM for VP8), after a high-pass, compression (its look-ahead delay is measured and removed) and loudness levelling. Mediabunny 1.65.2 is imported lazily from jsDelivr. |
+| `src/comp.js` | `Cueline.comp`: the final track. `defaultChoice` (newest take covering each line), `bounds` (each line's stretch runs to the middle of the gaps), `stitch` (copies samples, 20 ms equal-power crossfades where the take changes), `describe`. |
 | `src/app.js` | State, rendering, the clock (video or timer), rehearse/record/stop, takes, dialogs, drag and drop, keys, settings in localStorage. Exposes `window.CuelineApp` for tests. |
 
 ### How sync works (read before touching recording)
@@ -60,7 +61,7 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 
 1. **Host it.** Deploy to GitHub Pages (or Vercel) so it runs at an https URL with no setup. Add a GitHub Actions workflow that runs the two test files on push.
 2. **Merge in the browser.** Done (Mediabunny, no re-encode of the picture; checked that a burst at 3.000 s lands at 3.000 s in the MP4). A "Download video with voice" button that muxes the WAV into the user's MP4 without ffmpeg on the machine: either ffmpeg.wasm (`@ffmpeg/ffmpeg`, single-thread core so no COOP/COEP headers are needed) or WebCodecs plus an MP4 muxer (copy the video track, encode AAC). Apply the same voice chain as `tools/merge.sh` where feasible (high-pass, compression, loudness normalisation).
-3. **Stitch punch-in takes.** Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
+3. **Stitch punch-in takes.** Done: "Stop after that line", a Final track card with per-line take picks (kept per project, keyed by line text). Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
 4. **Timeline editing.** Tap to time is done. Still to do: drag a line's start and end on a small timeline under the video.
 5. **Better pacing feedback.** While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
 6. **Projects.** Done: script, files, video and takes per project in IndexedDB, a project list (open, rename, delete, delete everything). Settings stay global in localStorage.
@@ -77,6 +78,7 @@ node tools/serve.js          # http://127.0.0.1:5173
 node tests/parse.test.js
 node tests/align.test.js
 node tests/merge.test.js
+node tests/comp.test.js
 ```
 
 End-to-end sync check (in Chrome's console, with a video loaded): replace `navigator.mediaDevices.getUserMedia` with a stream from an `OscillatorNode` through a gain node into `createMediaStreamDestination()`, click Allow microphone, start Record, and in a `requestVideoFrameCallback` switch the gain on for 30 ms when `mediaTime >= 3`. Stop, fetch the take's WAV, find the first sample above 0.1. It must sit within 40 ms of 3.000 s. Repeat for a take started from a later line.
