@@ -17,11 +17,12 @@
     selected: -1,         // selected cue index, for "start from the selected line"
     timer: { running: false, t: 0, perf0: 0, rate: 1 },
     takes: [], takeN: 0,
+    history: [],          // earlier script texts, for undo after timeline and tap edits
     picks: {},            // line text -> take n chosen by hand for the final track (0 = none)
     settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false }, store.get('settings', {})),
   };
   let project = null;            // { id, name, named } of the open project; null if the browser cannot save
-  let saveTimer = 0, opening = false;
+  let saveTimer = 0, opening = false, tl = null;
   const rec = new C.Recorder();
   const video = $('video');
 
@@ -93,7 +94,9 @@
     const w = $('warns'); w.innerHTML = '';
     S.warnings.slice(0, 12).forEach(t => { const li = document.createElement('li'); li.textContent = t; w.appendChild(li); });
     $('warnPanel').hidden = !S.warnings.length;
-    renderFiles(); renderSeek(); updateClock(currentTime()); setButtons();
+    renderFiles(); renderSeek(); if (tl) tl.render();
+    if (has) paint(currentTime()); else { $('scene').textContent = ''; updateClock(currentTime()); }
+    setButtons();
     status(has ? `${S.cues.length} lines, ${P.fmtTime(duration(), 0)} long.${S.video ? '' : ' Add a video to read against it, or rehearse on the script clock.'}` : 'Load a script to begin.');
   }
 
@@ -119,6 +122,7 @@
     lineEls.forEach((d, j) => d.classList.toggle('sel', j === S.selected));
     if (S.selected >= 0) { $('fromLine').checked = true; seekTo(Math.max(0, S.cues[i].start - 0.5)); }
     syncOnlyLine();
+    if (tl) tl.selected(S.selected);
   }
 
   function paint(t) {
@@ -147,6 +151,7 @@
     $('timerBig').textContent = P.fmtTime(t, 0);
     $('progress').style.width = d ? Math.min(100, t / d * 100) + '%' : '0';
     if (!seeking) $('seek').value = d ? t / d : 0;
+    if (tl) tl.time(t, S.mode !== 'idle' || (S.video && !video.paused));
   }
   let seeking = false;
   function renderSeek() { $('seek').disabled = !S.cues.length && !S.video; }
@@ -315,6 +320,7 @@
     document.body.classList.remove('timing');
     const n = Object.keys(T.times).length;
     if (!n) { renderScript(); status('Nothing was tapped, so the script is unchanged.'); return; }
+    remember();
     useScript(P.toCueline(S.title, P.applyTaps(S.cues, T.times), { keepUntimed: true }));
     seekTo(T.times[T.k0]);
     status(`Timed ${n} line${n > 1 ? 's' : ''}. Rehearse to check them, and download the timed script to keep them.`);
@@ -608,8 +614,10 @@
   addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; addFiles([...e.dataTransfer.files]); });
 
   addEventListener('keydown', e => {
-    if (document.body.classList.contains('welcoming') || e.target.closest('input, textarea, select, dialog')) return;
-    if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
+    if (document.body.classList.contains('welcoming') || (e.target.closest && e.target.closest('input, textarea, select, dialog'))) return;
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) undo();
+    else if (e.metaKey || e.ctrlKey || e.altKey) return;
+    else if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
     else if (S.mode === 'timing' && e.key === 'Backspace') untap();
     else if (e.key === 'Escape') stop();
     else if (e.key === 't' || e.key === 'T') startTaps();
@@ -620,6 +628,36 @@
     else return;
     e.preventDefault();
   });
+  // ---------- timeline under the video, and undo for edits made there or by tapping ----------
+  /** Show line i as selected without the side effects of clicking it. */
+  function markSelected(i) {
+    S.selected = i;
+    lineEls.forEach((d, j) => d.classList.toggle('sel', j === i));
+    tl.selected(i);
+  }
+  function remember() { S.history.push(S.source); if (S.history.length > 50) S.history.shift(); }
+  function undo() {
+    if (S.mode !== 'idle' || !S.history.length) return;
+    const keep = S.selected;
+    useScript(S.history.pop());
+    if (keep >= 0 && keep < S.cues.length) markSelected(keep);
+    status('Undone.');
+  }
+  tl = C.timeline.mount($('tl'), {
+    cues: () => S.cues, duration, now: currentTime, busy: () => S.mode !== 'idle',
+    selectedIndex: () => S.selected,
+    seek: t => seekTo(t),
+    select: i => { if (S.selected !== i) selectLine(i); },
+    edit(i, start, end) {
+      remember();
+      const cues = S.cues.map((c, j) => (j === i ? { ...c, start, end, timed: true } : c));
+      useScript(P.toCueline(S.title, cues, { keepUntimed: true }));
+      markSelected(i);
+      status(`Line ${i + 1} now runs ${P.fmtTime(start)} to ${P.fmtTime(end)}. ${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Z undoes.`);
+    },
+  });
+  new ResizeObserver(() => tl.render()).observe($('screen'));
+
   // The prompter's scroll depends on how its lines wrap, so repaint whenever the stage changes size.
   new ResizeObserver(() => S.cues.length && paint(currentTime())).observe($('stage'));
 

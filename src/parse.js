@@ -176,12 +176,14 @@
   /** Cues -> Cueline Markdown with every time written out (handy after auto-timing).
    *  keepUntimed: cues that were not timed stay untimed, and a cue with no end gets only a start. */
   function toCueline(title, cues, { keepUntimed = false } = {}) {
+    // to the hundredth, with a second decimal only when it is needed (0:04.5, 0:04.55)
+    const ft = t => { const r = Math.round(t * 100) / 100; return fmtTime(r, Math.round(r * 100) % 10 ? 2 : 1); };
     let scene = null;
     const out = title ? [`---\ntitle: ${title}\n---\n`] : [];
     for (const c of cues) {
       if (c.scene !== scene) { scene = c.scene; if (scene) out.push(`\n# ${scene}`); }
       if (c.note) out.push(`> ${c.note}`);
-      const time = keepUntimed && !c.timed ? '' : c.end === undefined ? `[${fmtTime(c.start)}] ` : `[${fmtTime(c.start)} - ${fmtTime(c.end)}] `;
+      const time = keepUntimed && !c.timed ? '' : c.end === undefined ? `[${ft(c.start)}] ` : `[${ft(c.start)} - ${ft(c.end)}] `;
       out.push(`${time}${c.text}${c.say ? ` {say: ${c.say}}` : ''}`);
     }
     return out.join('\n') + '\n';

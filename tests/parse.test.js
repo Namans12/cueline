@@ -68,15 +68,20 @@ t('tap to time: tapped lines get times, the rest keep theirs', () => {
   assert.deepStrictEqual([cues[2].start, cues[2].end], [10, undefined]);   // the parser ends it from its words
   assert.deepStrictEqual([cues[3].start, cues[3].end], [12.5, undefined]);
   const md = P.toCueline('T', cues, { keepUntimed: true });
-  assert.ok(md.includes('# A\n> note\n[0:02.0] One two.\n[0:20.0 - 0:22.0] Fixed line.\n[0:10.0] Three four. {say: three four}\n[0:12.5] Five six.'));
+  assert.ok(md.includes('# A\n> note\n[0:02.04] One two.\n[0:20.0 - 0:22.0] Fixed line.\n[0:10.0] Three four. {say: three four}\n[0:12.5] Five six.'));
   const back = P.parseCueline(md).cues;
-  assert.deepStrictEqual(back.map(c => c.start), [2, 20, 10, 12.5]);
+  assert.deepStrictEqual(back.map(c => c.start), [2.04, 20, 10, 12.5]);
   assert.ok(back[0].end < 3.5);                          // a far-off next tap does not stretch the line
   assert.ok(back[2].end <= 12.35 + 1e-9);                // and a close one is never run into
   assert.strictEqual(back[0].note, 'note'); assert.strictEqual(back[2].say, 'three four');
   // an untimed, untapped line stays untimed
   const keep = P.toCueline('', P.applyTaps(r.cues, { 0: 1 }), { keepUntimed: true });
   assert.ok(/\nFive six\.\n$/.test(keep));
+});
+
+t('written times keep hundredths only when needed', () => {
+  const md = P.toCueline('', [{ start: 4.55, end: 8.55, text: 'A', timed: true }, { start: 9, end: 9.5, text: 'B', timed: true }]);
+  assert.ok(md.includes('[0:04.55 - 0:08.55] A\n[0:09.0 - 0:09.5] B'));
 });
 
 console.log(`\n${n} tests passed`);

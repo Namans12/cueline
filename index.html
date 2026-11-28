@@ -76,6 +76,7 @@
       </div>
       <div class="row small"><span><span id="videoName" class="muted">No video</span> <button class="link" id="rmVideo" type="button" hidden>Remove</button></span><span class="clock" id="clock">0:00 / 0:00</span></div>
       <div class="seek"><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position"></div>
+      <div class="tl" id="tl" hidden aria-label="Timeline: drag a line's edges or middle to retime it"><div class="tl-in"><div class="tl-head"></div></div></div>
     </section>
 
     <section class="panel">
@@ -229,6 +230,7 @@
 <script src="src/store.js"></script>
 <script src="src/merge.js"></script>
 <script src="src/comp.js"></script>
+<script src="src/timeline.js"></script>
 <script src="src/prompt.js"></script>
 <script src="src/example.js"></script>
 <script src="src/app.js"></script>
