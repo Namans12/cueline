@@ -9,7 +9,7 @@
     { at: '#btnMic', side: 'right', title: 'Rehearse, then record', text: 'Allow the microphone, rehearse with P and record with R. Each line lights up as you should say it, and every take starts at 0:00 of the video.' },
     { at: '#btnProjects', title: 'Saved as you go', text: 'Scripts, videos and takes stay in this browser, so a reload loses nothing. Your projects are here.' },
   ];
-  let box = null, ring = null, i = 0, target = null;
+  let box = null, ring = null, i = 0, target = null, back = null;   // back: where focus was before the tour
 
   function place() {
     if (!box || !target) return;
@@ -39,13 +39,14 @@
 
   function end() {
     try { localStorage.setItem(KEY, '1'); } catch { /* storage blocked */ }
-    if (box) { box.remove(); ring.remove(); box = ring = null; }
+    if (box) { box.remove(); ring.remove(); box = ring = null; if (back && back.isConnected) back.focus({ preventScroll: true }); }
     removeEventListener('resize', place); removeEventListener('keydown', onKey, true);
   }
   function onKey(e) { if (e.key === 'Escape') { e.stopPropagation(); end(); } }
 
   function start() {
     if (box) return;
+    back = document.activeElement;
     ring = document.createElement('div'); ring.className = 'tour-ring';
     box = document.createElement('div'); box.className = 'tour'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Tour');
     box.innerHTML = '<span class="tour-n"></span><h4></h4><p></p><div class="tour-act"><button type="button" class="link" data-skip>Skip</button><button type="button" class="btn primary" data-next>Next</button></div>';

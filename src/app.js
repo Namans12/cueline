@@ -19,7 +19,7 @@
     takes: [], takeN: 0,
     history: [],          // earlier script texts, for undo after timeline and tap edits
     picks: {},            // line text -> take n chosen by hand for the final track (0 = none)
-    settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false, theme: 'system' }, store.get('settings', {})),
+    settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false, theme: 'system', keys: true }, store.get('settings', {})),
   };
   let project = null;            // { id, name, named } of the open project; null if the browser cannot save
   let saveTimer = 0, opening = false, tl = null, paceLive = null, paceShown = '';
@@ -73,16 +73,26 @@
 
   // ---------- rendering ----------
   let lineEls = [];
+  /** What a screen reader says for a line: its section and note when they start here, its times, its words. */
+  function lineLabel(c, i, newScene) {
+    return [newScene && `Section: ${c.scene}.`, c.note && `Note: ${c.note}.`,
+      `Line ${i + 1}, ${P.fmtTime(c.start)} to ${P.fmtTime(c.end)}${c.timed ? '' : ' (timed from word count)'}${c.pause ? `, then ${c.pause} seconds of silence` : ''}:`,
+      c.say || c.text].filter(Boolean).join(' ');
+  }
   function renderScript() {
     const has = S.cues.length > 0;
+    const a = document.activeElement, refocus = a && a.closest && a.closest('#lines .l') ? +a.dataset.i : -1;
     $('empty').hidden = has; $('prompter').hidden = !has;
     $('scriptTitle').textContent = project ? projectName() : S.title || (S.files[0] && S.files[0].name) || (has ? 'Untitled script' : 'No script loaded');
     const box = $('lines'); box.innerHTML = ''; lineEls = [];
     let scene = null;
     S.cues.forEach((c, i) => {
-      if (c.scene && c.scene !== scene) { scene = c.scene; const h = document.createElement('div'); h.className = 'sec'; h.textContent = scene; box.appendChild(h); }
-      if (c.note) { const n = document.createElement('div'); n.className = 'note'; n.textContent = c.note; box.appendChild(n); }
+      const newScene = c.scene && c.scene !== scene;
+      if (newScene) { scene = c.scene; const h = document.createElement('div'); h.className = 'sec'; h.setAttribute('aria-hidden', 'true'); h.textContent = scene; box.appendChild(h); }
+      if (c.note) { const n = document.createElement('div'); n.className = 'note'; n.setAttribute('aria-hidden', 'true'); n.textContent = c.note; box.appendChild(n); }
       const d = document.createElement('div');
+      d.setAttribute('role', 'option'); d.tabIndex = -1; d.dataset.i = i;
+      d.setAttribute('aria-label', lineLabel(c, i, newScene));
       d.className = 'l' + (c.tight ? ' tight' : '');
       d.innerHTML = '<span class="cue"></span><span class="t"></span><span class="tag"></span>' + (c.pause ? '<span class="pz"></span>' : '');
       if (c.pause) d.querySelector('.pz').textContent = `pause ${c.pause} s`;
@@ -95,6 +105,8 @@
     const w = $('warns'); w.innerHTML = '';
     S.warnings.slice(0, 12).forEach(t => { const li = document.createElement('li'); li.textContent = t; w.appendChild(li); });
     $('warnPanel').hidden = !S.warnings.length;
+    syncLineSel();
+    if (refocus >= 0 && lineEls.length) focusLine(Math.min(refocus, lineEls.length - 1));
     renderFiles(); renderSeek(); if (tl) tl.render();
     if (has) paint(currentTime()); else { $('scene').textContent = ''; updateClock(currentTime()); }
     setButtons();
@@ -107,9 +119,10 @@
     ol.hidden = !S.files.length;   // pasted and example scripts have no files to list
     S.files.forEach((f, i) => {
       const li = document.createElement('li');
-      li.innerHTML = `<span></span><button type="button" title="Move up" aria-label="Move up">↑</button><button type="button" title="Move down" aria-label="Move down">↓</button><button type="button" title="Remove" aria-label="Remove">×</button>`;
+      li.innerHTML = `<span></span><button type="button" title="Move up">↑</button><button type="button" title="Move down">↓</button><button type="button" title="Remove">×</button>`;
       li.querySelector('span').textContent = f.name;
       const [up, down, rm] = li.querySelectorAll('button');
+      up.setAttribute('aria-label', `Move ${f.name} up`); down.setAttribute('aria-label', `Move ${f.name} down`); rm.setAttribute('aria-label', `Remove ${f.name}`);
       up.onclick = () => { if (i) { [S.files[i - 1], S.files[i]] = [S.files[i], S.files[i - 1]]; combineFiles(); } };
       down.onclick = () => { if (i < S.files.length - 1) { [S.files[i + 1], S.files[i]] = [S.files[i], S.files[i + 1]]; combineFiles(); } };
       rm.onclick = () => { S.files.splice(i, 1); S.files.length ? combineFiles() : useScript(''); };
@@ -120,11 +133,34 @@
   function selectLine(i) {
     if (S.mode !== 'idle') return;
     S.selected = S.selected === i ? -1 : i;
-    lineEls.forEach((d, j) => d.classList.toggle('sel', j === S.selected));
+    syncLineSel();
     if (S.selected >= 0) { $('fromLine').checked = true; seekTo(Math.max(0, S.cues[i].start - 0.5)); }
     syncOnlyLine();
     if (tl) tl.selected(S.selected);
   }
+
+  /** Selection marks, and which line Tab lands on (the focused one, else the selected one, else the first). */
+  function syncLineSel() {
+    const f = lineEls.indexOf(document.activeElement), cur = f >= 0 ? f : S.selected >= 0 ? S.selected : 0;
+    lineEls.forEach((d, j) => { d.classList.toggle('sel', j === S.selected); d.setAttribute('aria-selected', String(j === S.selected)); d.tabIndex = j === cur ? 0 : -1; });
+  }
+  function focusLine(j) {
+    lineEls.forEach((d, k) => { d.tabIndex = k === j ? 0 : -1; });
+    lineEls[j].focus({ preventScroll: true });   // the prompter scrolls itself to the reading line
+  }
+  // Keyboard on the script: arrows go from line to line, Enter or Space selects (like a click).
+  $('lines').addEventListener('keydown', e => {
+    const d = e.target.closest && e.target.closest('.l');
+    if (!d || S.mode !== 'idle' || e.altKey || e.metaKey || e.ctrlKey) return;
+    const i = +d.dataset.i, last = lineEls.length - 1;
+    const j = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: last }[e.key];
+    if (j !== undefined) { const k = Math.max(0, Math.min(last, j)); focusLine(k); seekTo(Math.max(0, S.cues[k].start - 0.5)); }
+    else if (e.key === 'Enter' || e.key === ' ') selectLine(i);
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  // Focusing a line must not scroll the stage: the prompter positions its lines itself.
+  $('stage').addEventListener('scroll', e => { e.target.scrollTop = 0; e.target.scrollLeft = 0; }, true);
 
   function paint(t) {
     if (S.tap) return paintTaps(t);
@@ -152,6 +188,7 @@
     $('timerBig').textContent = P.fmtTime(t, 0);
     $('progress').style.width = d ? Math.min(100, t / d * 100) + '%' : '0';
     if (!seeking) $('seek').value = d ? t / d : 0;
+    if ($('seek').getAttribute('aria-valuetext') !== txt) $('seek').setAttribute('aria-valuetext', txt);
     if (tl) tl.time(t, S.mode !== 'idle' || (S.video && !video.paused));
   }
   let seeking = false;
@@ -229,6 +266,7 @@
   function countdown() {
     const n0 = +S.settings.count;
     if (!n0) return Promise.resolve();
+    status(`Starting in ${n0} second${n0 > 1 ? 's' : ''}.`);
     return new Promise(res => {
       const el = $('count'); let n = n0; el.hidden = false; el.textContent = n;
       const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); el.hidden = true; res(); } else el.textContent = n; }, 800);
@@ -355,6 +393,7 @@
     S.takes.unshift(tk);
     $('takesPanel').hidden = false;
     const el = document.createElement('div'); el.className = 'take';
+    el.setAttribute('role', 'group'); el.setAttribute('aria-label', `Take ${n}`);
     el.innerHTML = `<div class="head"><b>Take ${n}</b><span class="clock"></span></div>
       <div class="row"><button class="btn" data-play type="button">Play with ${S.video ? 'video' : 'script'}</button></div>
       <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span></span></label>
@@ -382,7 +421,10 @@
     raw.title = 'The browser\'s own compressed recording, untrimmed. Use the WAV unless something went wrong.';
     refresh();
     const slider = el.querySelector('input[type=range]'), label = el.querySelector('.nudge span');
-    const showNudge = () => { label.textContent = `${tk.nudge > 0 ? '+' : ''}${Math.round(tk.nudge * 1000)} ms ${tk.nudge > 0 ? 'later' : tk.nudge < 0 ? 'earlier' : ''}`; };
+    const showNudge = () => {
+      label.textContent = `${tk.nudge > 0 ? '+' : ''}${Math.round(tk.nudge * 1000)} ms ${tk.nudge > 0 ? 'later' : tk.nudge < 0 ? 'earlier' : ''}`;
+      slider.setAttribute('aria-valuetext', tk.nudge ? `voice ${Math.abs(Math.round(tk.nudge * 1000))} milliseconds ${tk.nudge > 0 ? 'later' : 'earlier'}` : 'no change');
+    };
     slider.value = tk.nudge; showNudge();
     slider.oninput = () => { tk.nudge = +slider.value; showNudge(); };
     const playBtn = el.querySelector('[data-play]');
@@ -391,6 +433,7 @@
     const mp4 = el.querySelector('[data-mp4]');
     mp4.hidden = !S.video;
     mp4.onclick = () => exportVideo(mp4, C.audio.align(tk, tk.zero, tk.nudge).pcm, tk.sampleRate, `${slug}-take${n}`);
+    el.querySelector('[data-del]').setAttribute('aria-label', `Delete take ${n}`);
     el.querySelector('[data-del]').onclick = () => {
       if (!confirm(`Delete take ${n}? It cannot be brought back.`)) return;
       if (S.mode === 'playback') stop();
@@ -453,6 +496,7 @@
     exporting = true;
     const label = btn.textContent;
     btn.disabled = true;
+    status('Putting the voice on the video. This takes a few seconds.');
     try {
       const out = await C.merge.videoWithVoice(S.video.file, pcm, sampleRate, {
         onProgress: (p, what) => { btn.textContent = `${what}... ${Math.round(p * 100)}%`; } });
@@ -540,7 +584,7 @@
   }
   function setAgentMode(mode) {
     agentMode = mode; store.set('agentMode', mode);
-    document.querySelectorAll('#dlgAgent [role=tab]').forEach(t => t.setAttribute('aria-selected', String(t.dataset.mode === mode)));
+    document.querySelectorAll('#dlgAgent [role=tab]').forEach(t => { const on = t.dataset.mode === mode; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
     $('paneProject').hidden = mode !== 'project'; $('paneChat').hidden = mode !== 'chat';
     refreshPrompt();
   }
@@ -552,6 +596,12 @@
     setAgentMode(agentMode); $('dlgAgent').showModal();
   }
   document.querySelectorAll('#dlgAgent [role=tab]').forEach(t => t.addEventListener('click', () => setAgentMode(t.dataset.mode)));
+  document.querySelector('#dlgAgent [role=tablist]').addEventListener('keydown', e => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const mode = e.key === 'Home' ? 'project' : e.key === 'End' ? 'chat' : agentMode === 'project' ? 'chat' : 'project';
+    setAgentMode(mode); document.querySelector(`#dlgAgent [data-mode=${mode}]`).focus();
+  });
   [...AGENT_FIELDS.map(k => fieldId('a', k)), 'pAbout', 'pSources', 'pLength', 'pAudience', 'pTone', 'pHaveVideo', 'pVideoNotes']
     .forEach(id => $(id).addEventListener('input', refreshPrompt));
   $('pCopy').onclick = async () => {
@@ -575,7 +625,7 @@
   function openSettings() {
     const s = S.settings;
     $('sFont').value = s.font; $('sReadAt').value = s.readAt; $('sWpm').value = s.wpm; $('sCount').value = s.count;
-    $('sRate').value = String(s.rate); $('sMic').value = s.mic; $('sNoise').checked = s.noise; $('sMirror').checked = s.mirror; $('sTheme').value = s.theme;
+    $('sRate').value = String(s.rate); $('sMic').value = s.mic; $('sNoise').checked = s.noise; $('sMirror').checked = s.mirror; $('sTheme').value = s.theme; $('sKeys').checked = s.keys;
     $('dlgSettings').showModal();
   }
   const bindSetting = (id, key, read = el => el.value, after) => $(id).addEventListener('input', () => { S.settings[key] = read($(id)); applySettings(); after && after(); });
@@ -586,6 +636,7 @@
   bindSetting('sRate', 'rate', el => +el.value);
   bindSetting('sMirror', 'mirror', el => el.checked);
   bindSetting('sTheme', 'theme', el => el.value);
+  bindSetting('sKeys', 'keys', el => el.checked);
   $('sTour').onclick = () => { $('dlgSettings').close(); C.tour && C.tour.start(); };
   bindSetting('sNoise', 'noise', el => el.checked, () => rec.ready && openMic());
   bindSetting('sMic', 'mic', el => el.value, () => rec.ready && openMic());
@@ -642,9 +693,9 @@
     else if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
     else if (S.mode === 'timing' && e.key === 'Backspace') untap();
     else if (e.key === 'Escape') stop();
-    else if (e.key === 't' || e.key === 'T') startTaps();
-    else if (e.key === 'p' || e.key === 'P') rehearse();
-    else if (e.key === 'r' || e.key === 'R') record();
+    else if (S.settings.keys && (e.key === 't' || e.key === 'T')) startTaps();
+    else if (S.settings.keys && (e.key === 'p' || e.key === 'P')) rehearse();
+    else if (S.settings.keys && (e.key === 'r' || e.key === 'R')) record();
     else if (S.mode === 'idle' && e.key === 'ArrowRight') seekTo(currentTime() + 5);
     else if (S.mode === 'idle' && e.key === 'ArrowLeft') seekTo(currentTime() - 5);
     else return;
@@ -654,7 +705,7 @@
   /** Show line i as selected without the side effects of clicking it. */
   function markSelected(i) {
     S.selected = i;
-    lineEls.forEach((d, j) => d.classList.toggle('sel', j === i));
+    syncLineSel();
     tl.selected(i);
   }
   function remember() { S.history.push(S.source); if (S.history.length > 50) S.history.shift(); }
@@ -665,13 +716,17 @@
     if (keep >= 0 && keep < S.cues.length) markSelected(keep);
     status('Undone.');
   }
+  let lastKeyEdit = { i: -1, t: 0 };
   tl = C.timeline.mount($('tl'), {
     cues: () => S.cues, duration, now: currentTime, busy: () => S.mode !== 'idle',
     selectedIndex: () => S.selected,
     seek: t => seekTo(t),
     select: i => { if (S.selected !== i) selectLine(i); },
-    edit(i, start, end) {
-      remember();
+    edit(i, start, end, byKey) {
+      // a run of key presses on one line is one step to undo
+      const now = Date.now();
+      if (!(byKey && lastKeyEdit.i === i && now - lastKeyEdit.t < 1500)) remember();
+      lastKeyEdit = byKey ? { i, t: now } : { i: -1, t: 0 };
       const cues = S.cues.map((c, j) => (j === i ? { ...c, start, end, timed: true } : c));
       useScript(P.toCueline(S.title, cues, { keepUntimed: true }));
       markSelected(i);
@@ -775,7 +830,11 @@
       li.className = 'proj' + (project && p.id === project.id ? ' cur' : '');
       li.innerHTML = `<div class="pinfo"><b></b><span class="small muted"></span></div>
         <div class="pact"><button class="btn" type="button" data-open>Open</button><button class="link" type="button" data-ren>Rename</button><button class="link" type="button" data-del>Delete</button></div>`;
-      li.querySelector('b').textContent = p.name || 'Untitled project';
+      const pname = p.name || 'Untitled project';
+      li.querySelector('b').textContent = pname;
+      li.querySelector('[data-open]').setAttribute('aria-label', project && p.id === project.id ? `${pname} is open now` : `Open ${pname}`);
+      li.querySelector('[data-ren]').setAttribute('aria-label', `Rename ${pname}`);
+      li.querySelector('[data-del]').setAttribute('aria-label', `Delete ${pname}`);
       const ago = (() => { const m = Math.round((Date.now() - p.updated) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(p.updated).toLocaleDateString(); })();
       li.querySelector('span').textContent = [`${p.lines || 0} line${p.lines === 1 ? '' : 's'}`, `${takes} take${takes === 1 ? '' : 's'}`, p.hasVideo ? p.videoName : 'no video', ago].join(' · ');
       const open = li.querySelector('[data-open]');

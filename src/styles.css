@@ -1,6 +1,6 @@
 :root{
   --bg:#FAF7F2;--surface:#fff;--sunk:#F3EEE4;--line:#E7E0D3;--line2:#D9D1C2;
-  --ink:#1B1F2A;--ink2:#4A4F5C;--ink3:#9A9FAA;--accent:#B4472A;--bright:#E36B47;--pass:#2F7D57;
+  --ink:#1B1F2A;--ink2:#4A4F5C;--ink3:#6A6F7C;--accent:#B4472A;--bright:#E36B47;--pass:#2F7D57;
   --on-ink:#FAF7F2;--glass:rgba(250,247,242,.92);--glass0:rgba(250,247,242,0);--veil:rgba(250,247,242,.86);
   --mark:#1B1F2A;--screen:#1B1F2A;--past:#D0D3D8;--next:#B0B4BC;--unread:#8C919B;--auto:#6E7380;
   --shadow:rgba(27,31,42,.25);--backdrop:rgba(27,31,42,.35);color-scheme:light;
@@ -9,12 +9,12 @@
 }
 /* dark: follows the system unless a theme is chosen in Settings */
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14161C;--surface:#1C1F27;--sunk:#22252E;--line:#2C303B;--line2:#3A3F4C;
-  --ink:#EEE9E0;--ink2:#B5B0A7;--ink3:#7F8492;--accent:#E47A5B;--bright:#F08C6A;--pass:#4FB283;
+  --ink:#EEE9E0;--ink2:#B5B0A7;--ink3:#8A8F9C;--accent:#E47A5B;--bright:#F08C6A;--pass:#4FB283;
   --on-ink:#14161C;--glass:rgba(20,22,28,.92);--glass0:rgba(20,22,28,0);--veil:rgba(20,22,28,.86);
   --mark:#2A2E39;--screen:#0C0D11;--past:#3B3F4B;--next:#646A78;--unread:#959AA6;--auto:#4C5160;
   --shadow:rgba(0,0,0,.5);--backdrop:rgba(0,0,0,.55);color-scheme:dark;}}
 :root[data-theme=dark]{--bg:#14161C;--surface:#1C1F27;--sunk:#22252E;--line:#2C303B;--line2:#3A3F4C;
-  --ink:#EEE9E0;--ink2:#B5B0A7;--ink3:#7F8492;--accent:#E47A5B;--bright:#F08C6A;--pass:#4FB283;
+  --ink:#EEE9E0;--ink2:#B5B0A7;--ink3:#8A8F9C;--accent:#E47A5B;--bright:#F08C6A;--pass:#4FB283;
   --on-ink:#14161C;--glass:rgba(20,22,28,.92);--glass0:rgba(20,22,28,0);--veil:rgba(20,22,28,.86);
   --mark:#2A2E39;--screen:#0C0D11;--past:#3B3F4B;--next:#646A78;--unread:#959AA6;--auto:#4C5160;
   --shadow:rgba(0,0,0,.5);--backdrop:rgba(0,0,0,.55);color-scheme:dark;}
@@ -24,7 +24,7 @@ body{background:var(--bg);color:var(--ink);font:500 15px/1.5 Inter,system-ui,san
 button,input,select,textarea{font:inherit;color:inherit}
 .muted{color:var(--ink2)}
 .small{font-size:13px}
-h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
+h3,h2.h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px}
 
 .top{display:flex;align-items:center;gap:16px;height:60px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--glass);flex:0 0 auto}
 .brand{display:flex;align-items:center;gap:10px;font:italic 900 22px var(--display);font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144;letter-spacing:-.02em;color:var(--accent)}
@@ -250,3 +250,9 @@ input[type=range]:disabled{cursor:default}
 .tour-act .btn{height:32px}
 .tour-ring{position:fixed;z-index:39;border-radius:12px;box-shadow:0 0 0 3px var(--bright),0 0 0 9999px rgba(20,22,28,.28);pointer-events:none;transition:all .25s ease}
 @media (prefers-reduced-motion:reduce){.tour-ring{transition:none}}
+/* accessibility: screen-reader-only text, and a visible focus ring on everything reached by keyboard */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+:focus-visible{outline:3px solid var(--bright);outline-offset:2px}
+.l:focus-visible{outline:3px solid var(--bright);outline-offset:10px;border-radius:12px}
+.l:focus-visible .tag{opacity:1}
+.tl-b:focus-visible{outline:2px solid var(--bright);outline-offset:2px;z-index:3}

@@ -82,7 +82,12 @@
     try { sessionStorage.setItem('cueline.entered', '1'); } catch { /* storage blocked */ }
     app.forEach(el => { if (el) el.inert = false; });
     W.classList.add('leaving');
-    setTimeout(() => { W.remove(); document.body.classList.remove('welcoming'); dispatchEvent(new Event('cueline:entered')); }, reduce ? 0 : 1000);
+    setTimeout(() => {
+      const a = document.activeElement, had = !a || a === document.body || W.contains(a);
+      W.remove(); document.body.classList.remove('welcoming');
+      if (had) document.getElementById('scriptTitle').focus({ preventScroll: true });   // keyboard and screen-reader users land in the app, not on the page itself
+      dispatchEvent(new Event('cueline:entered'));
+    }, reduce ? 0 : 1000);
   }
 
   document.getElementById('wEnter').addEventListener('click', enter);

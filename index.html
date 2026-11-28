@@ -55,15 +55,15 @@
 </div>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Cueline</div>
-  <button class="title" id="scriptTitle" type="button" title="Projects">No script loaded</button>
+  <button class="title" id="scriptTitle" type="button" title="Projects" aria-haspopup="dialog">No script loaded</button>
   <nav class="actions">
     <button class="btn" id="btnOpen" title="Load script files (md, txt, docx, srt, vtt, json) and a video">Open files</button>
     <button class="btn" id="btnEdit" title="Paste or edit the script">Paste / edit</button>
     <button class="btn" id="btnAgent" title="Get a prompt that makes an AI write a script in Cueline's format">Write with an agent</button>
-    <button class="btn icon" id="btnProjects" title="Projects" aria-label="Projects">
+    <button class="btn icon" id="btnProjects" title="Projects" aria-label="Projects" aria-haspopup="dialog">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>
     </button>
-    <button class="btn icon" id="btnSettings" title="Settings" aria-label="Settings">
+    <button class="btn icon" id="btnSettings" title="Settings" aria-label="Settings" aria-haspopup="dialog">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
     </button>
     <span data-profile-slot="small"></span>
@@ -74,45 +74,48 @@
 <div class="layout">
   <aside class="side">
     <section class="panel">
+      <h2 class="sr-only">Video</h2>
       <div class="screen" id="screen">
         <video id="video" muted playsinline preload="auto"></video>
         <div class="timer" id="timerFace"><b id="timerBig">0:00</b><span>No video. The script runs on its own clock.</span></div>
       </div>
       <div class="row small"><span><span id="videoName" class="muted">No video</span> <button class="link" id="rmVideo" type="button" hidden>Remove</button></span><span class="clock" id="clock">0:00 / 0:00</span></div>
       <div class="seek"><input type="range" id="seek" min="0" max="1" step="0.01" value="0" aria-label="Position"></div>
-      <div class="tl" id="tl" hidden aria-label="Timeline: drag a line's edges or middle to retime it"><div class="tl-in"><div class="tl-head"></div></div></div>
+      <div class="tl" id="tl" hidden role="listbox" aria-label="Timeline" aria-describedby="tlHelp"><div class="tl-in"><div class="tl-head" aria-hidden="true"></div></div></div>
+      <p class="sr-only" id="tlHelp">Arrows go from line to line, Enter selects. Alt with the arrows moves the line, Shift with the arrows moves its start, Shift and Alt with the arrows move its end, a tenth of a second per press.</p>
     </section>
 
     <section class="panel">
-      <div class="row"><button class="btn" id="btnMic">Allow microphone</button><div class="meter" title="Input level"><i id="meter"></i></div></div>
+      <h2 class="sr-only">Record</h2>
+      <div class="row"><button class="btn" id="btnMic">Allow microphone</button><div class="meter" title="Input level" aria-hidden="true"><i id="meter"></i></div></div>
       <div class="row small muted" id="micInfo">Allow the microphone, then speak: the bar should reach the middle, not the end.</div>
       <div class="row controls">
-        <button class="btn primary" id="btnRehearse" title="P">Rehearse</button>
-        <button class="btn rec" id="btnRecord" title="R">Record</button>
-        <button class="btn" id="btnStop" title="Esc" disabled>Stop</button>
+        <button class="btn primary" id="btnRehearse" title="Shortcut: P" aria-keyshortcuts="P">Rehearse</button>
+        <button class="btn rec" id="btnRecord" title="Shortcut: R" aria-keyshortcuts="R">Record</button>
+        <button class="btn" id="btnStop" title="Shortcut: Esc" aria-keyshortcuts="Escape" disabled>Stop</button>
       </div>
-      <label class="fromline"><input type="checkbox" id="fromLine"><span>Start from the selected line<small>Click a line in the script to select it.</small></span></label>
-      <label class="fromline sub" id="onlyLineWrap" hidden><input type="checkbox" id="onlyLine"><span>Stop after that line<small>To re-record just one line. The final track uses the newest take of each line.</small></span></label>
-      <div class="status" id="status">Load a script to begin.</div>
+      <label class="fromline"><input type="checkbox" id="fromLine" aria-label="Start from the selected line" aria-describedby="fromLineHelp"><span>Start from the selected line<small id="fromLineHelp">Click a line in the script to select it.</small></span></label>
+      <label class="fromline sub" id="onlyLineWrap" hidden><input type="checkbox" id="onlyLine" aria-label="Stop after that line" aria-describedby="onlyLineHelp"><span>Stop after that line<small id="onlyLineHelp">To re-record just one line. The final track uses the newest take of each line.</small></span></label>
+      <div class="status" id="status" role="status">Load a script to begin.</div>
     </section>
 
     <section class="panel" id="filesPanel" hidden>
-      <h3>Script</h3>
+      <h2 class="h3">Script</h2>
       <ol class="files" id="files"></ol>
       <div class="tapbox">
-        <button class="btn" id="btnTap" type="button" title="T">Tap to time</button>
+        <button class="btn" id="btnTap" type="button" title="Shortcut: T" aria-keyshortcuts="T">Tap to time</button>
         <span class="small muted">Press <kbd>Space</kbd> as each line starts while the video plays, and the times are set for you.</span>
       </div>
       <div class="row small"><button class="link" id="dlTimed">Download timed script</button><button class="link" id="dlSrt">Download captions (.srt)</button></div>
     </section>
 
     <section class="panel" id="warnPanel" hidden>
-      <h3>Pacing</h3>
+      <h2 class="h3">Pacing</h2>
       <ul class="warns" id="warns"></ul>
     </section>
 
     <section class="panel" id="takesPanel" hidden>
-      <h3>Takes</h3>
+      <h2 class="h3">Takes</h2>
       <div class="final" id="final" hidden>
         <div class="head"><b>Final track</b><span class="small muted">best take of each line</span></div>
         <p class="small muted" id="finalSum"></p>
@@ -144,19 +147,19 @@
       </div>
     </div>
     <div class="prompter" id="prompter" hidden>
-      <div class="hud"><span class="scene" id="scene"></span><span class="pace" id="pace" hidden aria-live="polite"><i></i><b></b></span><span class="clock" id="clock2"></span></div>
-      <div class="lines" id="lines"></div>
+      <div class="hud"><span class="scene" id="scene"></span><span class="pace" id="pace" hidden><i></i><b></b></span><span class="clock" id="clock2"></span></div>
+      <div class="lines" id="lines" role="listbox" aria-label="Script"></div>
       <div class="readline" id="readline" aria-hidden="true"></div>
-      <div class="progress"><i id="progress"></i></div>
+      <div class="progress" aria-hidden="true"><i id="progress"></i></div>
     </div>
-    <div class="count" id="count" hidden></div>
+    <div class="count" id="count" hidden aria-hidden="true"></div>
     <div class="drop" id="drop" hidden><b>Drop to load</b><span>Scripts and one video</span></div>
   </main>
 </div>
 
 <footer class="foot">
   <span>Runs in your browser. Nothing is uploaded.</span>
-  <span class="keys"><span class="k"><kbd>P</kbd>rehearse</span><span class="k"><kbd>R</kbd>record</span><span class="k"><kbd>T</kbd>tap to time</span><span class="k"><kbd>Esc</kbd>stop</span><span class="k"><span class="pair"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span>5 seconds</span></span>
+  <span class="keys" aria-hidden="true"><span class="k"><kbd>P</kbd>rehearse</span><span class="k"><kbd>R</kbd>record</span><span class="k"><kbd>T</kbd>tap to time</span><span class="k"><kbd>Esc</kbd>stop</span><span class="k"><span class="pair"><kbd>&larr;</kbd><kbd>&rarr;</kbd></span>5 seconds</span></span>
   <a href="https://github.com/Namans12/cueline" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z"/></svg>Source on GitHub</a>
 </footer>
 
@@ -174,7 +177,7 @@
     <h2>Write a script with an agent</h2>
     <div class="seg" role="tablist" aria-label="Who writes the script">
       <button type="button" role="tab" id="tabProject" data-mode="project" aria-selected="true" aria-controls="paneProject">Agent in your project</button>
-      <button type="button" role="tab" id="tabChat" data-mode="chat" aria-selected="false" aria-controls="paneChat">Chat AI</button>
+      <button type="button" role="tab" id="tabChat" data-mode="chat" aria-selected="false" aria-controls="paneChat" tabindex="-1">Chat AI</button>
     </div>
     <div id="paneProject" role="tabpanel" aria-labelledby="tabProject">
       <p class="muted">For Claude Code, Codex or any agent that works inside your project. Give it this prompt in the project's folder: it reads the project, works out what is on screen and when, and saves a timed script. Then drop that file here with your video. Every field is optional.</p>
@@ -225,6 +228,7 @@
     <label>Microphone <select id="sMic"><option value="">Default</option></select></label>
     <label class="check"><input type="checkbox" id="sNoise"> Browser noise suppression</label>
     <label class="check"><input type="checkbox" id="sMirror"> Mirror text (for teleprompter glass)</label>
+    <label class="check"><input type="checkbox" id="sKeys"> Single-key shortcuts (P rehearse, R record, T tap to time)</label>
     <label>Theme <select id="sTheme"><option value="system">Match the system</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
     <div class="row between"><button class="link" type="button" id="sTour">Take the tour</button><button class="btn primary" value="ok">Done</button></div>
   </form>

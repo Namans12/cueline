@@ -63,15 +63,15 @@ Never align from MediaRecorder timing, `Date.now()`, or the `play()` promise; th
 
 ## Roadmap, in priority order
 
-1. **Host it.** Done: Vercel deploys main; GitHub Actions runs every `tests/*.test.js` on push. `tests/shell.test.js` fails if a file the page loads is missing from the offline list in `sw.js`.
+1. **Host it.** Ready: static files, no build step (on Vercel: framework preset Other, no build command, output directory the root). Storage stays in each visitor's browser. GitHub Actions runs every `tests/*.test.js` on push. `tests/shell.test.js` fails if a file the page loads is missing from the offline list in `sw.js`.
 2. **Merge in the browser.** Done (Mediabunny, no re-encode of the picture; checked that a burst at 3.000 s lands at 3.000 s in the MP4). A "Download video with voice" button that muxes the WAV into the user's MP4 without ffmpeg on the machine: either ffmpeg.wasm (`@ffmpeg/ffmpeg`, single-thread core so no COOP/COEP headers are needed) or WebCodecs plus an MP4 muxer (copy the video track, encode AAC). Apply the same voice chain as `tools/merge.sh` where feasible (high-pass, compression, loudness normalisation).
 3. **Stitch punch-in takes.** Done: "Stop after that line", a Final track card with per-line take picks (kept per project, keyed by line text). Let me record a full take and then re-record single lines; build one WAV per project from the best take per line (crossfade 20 ms at the joins, which is possible because every take is aligned to 0:00).
 4. **Timeline editing.** Done: tap to time, and the timeline under the video. Edits write exact times (hundredths when needed) into the script; Cmd/Ctrl+Z undoes.
 5. **Better pacing feedback.** Done without speech recognition (Chrome's sends audio to Google, which breaks the privacy rule): a live hint and a per-take report from voice activity. While recording, show if I am ahead or behind (optional: a speech-to-text check with the Web Speech API, local only, off by default).
 6. **Projects.** Done: script, files, video and takes per project in IndexedDB, a project list (open, rename, delete, delete everything). Settings stay global in localStorage.
 7. **Script quality.** Done: `{pause: 1.5}` after a line and `# Section {wpm: 130}`, in the parser, the prompter, both agent prompts and FORMAT.md. (On-screen caption and B-roll notes in the prompt are still open.)
-8. **Accessibility and polish.** Done: dark theme (tokens in `styles.css`, Settings > Theme), first-run tour. Still open: a full keyboard and screen-reader pass. Keyboard access for everything, visible focus, screen-reader labels on controls, reduced-motion respected, a light/dark theme, a first-run tour.
-9. **Packaging.** Done: PWA manifest, icons and offline cache (checked in headless Chrome with the server stopped). A Tauri wrapper is still open. PWA manifest and offline cache; maybe a Tauri wrapper.
+8. **Accessibility and polish.** Done: dark theme (tokens in `styles.css`, Settings > Theme), first-run tour, and a keyboard and screen-reader pass: script lines and timeline blocks are listboxes with roving focus (arrows, Enter; Alt/Shift+arrows retime a block), a focus ring everywhere, a polite live status line, labelled controls, single-key shortcuts that can be turned off (WCAG 2.1.4), 4.5:1 text contrast in both themes. The prompter highlight and the pacing hint are deliberately not announced, so a screen reader never talks over a take. Checked against Chrome's accessibility tree over CDP; not yet tried with VoiceOver by ear.
+9. **Packaging.** Done: PWA manifest, icons and offline cache (checked in headless Chrome with the server stopped). No desktop wrapper: installing the web app covers it.
 
 Each item is done when: it works in Chrome on macOS, the existing tests still pass, new logic has a test in `tests/` (plain Node, no framework), README.md and FORMAT.md describe it, and the sync accuracy check below still passes.
 
@@ -85,6 +85,7 @@ node tests/merge.test.js
 node tests/comp.test.js
 node tests/timeline.test.js
 node tests/pace.test.js
+node tests/shell.test.js
 ```
 
 End-to-end sync check (in Chrome's console, with a video loaded): replace `navigator.mediaDevices.getUserMedia` with a stream from an `OscillatorNode` through a gain node into `createMediaStreamDestination()`, click Allow microphone, start Record, and in a `requestVideoFrameCallback` switch the gain on for 30 ms when `mediaTime >= 3`. Stop, fetch the take's WAV, find the first sample above 0.1. It must sit within 40 ms of 3.000 s. Repeat for a take started from a later line.

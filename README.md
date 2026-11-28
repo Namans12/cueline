@@ -91,15 +91,36 @@ Each take also has a **backup recording** (the browser's own compressed file, un
 
 ## Settings and keys
 
-Settings: text size, reading-line position, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, mirrored text for teleprompter glass, and the theme (light, dark, or match the system). **Take the tour** in Settings replays the four-step tour shown on first use.
+Settings (the sliders button at the top right): text size, reading-line position, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, mirrored text for teleprompter glass, single-key shortcuts on or off, and the theme (**Light**, **Dark**, or **Match the system**, the default). **Take the tour** in Settings replays the four-step tour shown on first use.
+
+Keys: **P** rehearse, **R** record, **T** tap to time, **Esc** stop, **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit.
+
+Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). It stops where the whole video would no longer fit the window. Double-click it to reset. The width is remembered.
+
+## Keyboard and screen readers
+
+Everything works without a mouse, and every control has a visible focus ring.
+
+- **Script:** Tab to the script, then **Up/Down** go from line to line (the prompter follows) and **Enter** or **Space** selects a line, like clicking it.
+- **Timeline:** Tab to it, then **Left/Right** go from line to line and **Enter** selects. **Alt+Left/Right** moves the line, **Shift+Left/Right** moves its start, **Shift+Alt+Left/Right** moves its end, a tenth of a second per press. A run of presses on one line is one undo step.
+- **Divider:** **Left/Right** resize the side panel (**Shift** for bigger steps), **Home** resets it.
+- **Dialogs** keep focus inside until closed (**Esc**), then return it to the button that opened them. In **Write with an agent**, **Left/Right** switch between the two kinds of prompt.
+
+For screen readers (tested against Chrome's accessibility tree, which VoiceOver reads): each line is read with its number, times and words; buttons say their shortcut; the status line under Record is announced (countdown, recording, take saved, video ready). The moving highlight and the pacing hint stay silent on purpose, so nothing talks over a take. If single-letter shortcuts clash with your screen reader, turn them off in Settings; the buttons still work. Text meets 4.5:1 contrast in both themes, and animations stop when the system asks for reduced motion.
 
 ## Install and offline use
 
 Cueline is a web app you can install: in Chrome or Edge, use **Install** in the address bar (or the menu) to get it in its own window, with an icon. After one visit it also works offline: the app's files are kept by a service worker, and your projects are already in the browser. Online, it always loads the latest version first. The icons are drawn by `node tools/icons.js`.
 
-Keys: **P** rehearse, **R** record, **T** tap to time, **Esc** stop, **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit.
+## Hosting it
 
-Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). It stops where the whole video would no longer fit the window. Double-click it to reset. The width is remembered.
+Cueline is static files with no build step, so any static host works. On Vercel: import the repository, choose the **Other** framework preset, leave the build command empty and the output directory as the root. Every push to main then redeploys.
+
+Hosting changes nothing about privacy or storage. The server only sends the app's files; your scripts, videos and takes are saved in the visitor's own browser (IndexedDB), never on the server. That means:
+
+- Projects belong to one browser on one device. Open the hosted page in another browser or on another computer and it starts empty.
+- `localhost` and the hosted address are separate sites to the browser, so each has its own projects. Pick one for real work.
+- Clearing the site's data in the browser deletes them. Download the WAVs or MP4s you want to keep.
 
 ## Browser support
 
