@@ -130,6 +130,12 @@
     });
   }
 
+  /** Esc when nothing is running: drop the selected line, so Record covers the whole script again. */
+  function clearLine() {
+    selectLine(S.selected);
+    $('fromLine').checked = false; syncOnlyLine();
+    status('Back to the whole script.');
+  }
   function selectLine(i) {
     if (S.mode !== 'idle') return;
     S.selected = S.selected === i ? -1 : i;
@@ -221,6 +227,8 @@
     return new Promise(res => {
       if (video.requestVideoFrameCallback) video.requestVideoFrameCallback((now, meta) => res(meta.expectedDisplayTime - meta.mediaTime * 1000));
       else video.addEventListener('playing', () => res(performance.now() - video.currentTime * 1000), { once: true });
+      // no frame drawn (a hidden tab, say): estimate from the clock rather than wait forever
+      setTimeout(() => res(performance.now() - video.currentTime * 1000), 1500);
     });
   }
 
@@ -258,25 +266,42 @@
     const busy = S.mode !== 'idle', has = S.cues.length > 0;
     $('btnRehearse').disabled = busy || !has;
     $('btnTap').disabled = busy || !has;
-    $('btnRecord').disabled = busy || !has || !rec.ready;
+    // While recording, Record starts the take over (the take so far is kept, like any other).
+    $('btnRecord').disabled = (busy && S.mode !== 'record') || !has;
+    $('btnRecord').textContent = S.mode === 'record' ? 'Start over' : recordLabel();
+    $('btnRecord').title = S.mode === 'record' ? 'Start this take again. Shortcut: R' : `${recordTitle()} Shortcut: R`;
     $('btnStop').disabled = !busy;
+  }
+  /** Where Record starts, on the button itself, so a selected line never catches you out. */
+  function recordLabel() {
+    if (!$('fromLine').checked || S.selected < 0) return 'Record';
+    return $('onlyLine').checked ? `Record line ${S.selected + 1}` : `Record from ${S.selected + 1}`;
+  }
+  function recordTitle() {
+    if (!$('fromLine').checked || S.selected < 0) return 'Records the whole script.';
+    return $('onlyLine').checked ? `Records line ${S.selected + 1} only.` : `Records from line ${S.selected + 1} to the end.`;
   }
   const startAt = () => ($('fromLine').checked && S.selected >= 0 ? Math.max(0, S.cues[S.selected].start - 1.5) : 0);
 
+  let cancelCount = null;   // set while a countdown runs; Esc or Stop calls it
+  /** Resolves true when the countdown ends, false when it was cancelled. */
   function countdown() {
     const n0 = +S.settings.count;
-    if (!n0) return Promise.resolve();
-    status(`Starting in ${n0} second${n0 > 1 ? 's' : ''}.`);
+    if (!n0) return Promise.resolve(true);
+    status(`Starting in ${n0} second${n0 > 1 ? 's' : ''}. Esc cancels.`);
     return new Promise(res => {
       const el = $('count'); let n = n0; el.hidden = false; el.textContent = n;
-      const iv = setInterval(() => { n--; if (n <= 0) { clearInterval(iv); el.hidden = true; res(); } else el.textContent = n; }, 800);
+      const end = ok => { clearInterval(iv); el.hidden = true; cancelCount = null; res(ok); };
+      const iv = setInterval(() => { n--; if (n <= 0) end(true); else el.textContent = n; }, 800);
+      cancelCount = () => end(false);
     });
   }
 
   async function rehearse() {
     if (S.mode !== 'idle') return;
     S.mode = 'countdown'; setButtons();
-    seekTo(startAt()); await countdown();
+    seekTo(startAt());
+    if (!(await countdown())) return;
     S.mode = 'rehearse'; setButtons();
     startPace();
     const rate = +S.settings.rate;
@@ -284,34 +309,64 @@
     playClock(rate);
   }
 
-  let take = null;
+  let take = null, starting = null, stopping = false;
   async function record() {
-    if (S.mode !== 'idle' || !rec.ready) return;
+    if (S.mode === 'record') { await stop(); return record(); }   // Start over
+    if (S.mode !== 'idle' || !S.cues.length) return;
+    if (!rec.ready) { await openMic(); if (!rec.ready || S.mode !== 'idle') return; }
     S.mode = 'countdown'; setButtons();
-    const from = startAt();
-    seekTo(from); await countdown();
+    const from = startAt(), only = $('fromLine').checked && $('onlyLine').checked && S.selected >= 0 ? S.selected : -1;
+    seekTo(from);
+    if (!(await countdown())) return;
     S.mode = 'record'; setButtons();
-    status('Recording', true);
+    status('Recording. Esc stops, R starts over.', true);
     startPace();
-    await rec.start();                         // microphone samples are flowing before the video starts
-    let zero;
-    if (S.video) { const zeroP = zeroOnScreen(); await playClock(1); zero = await zeroP; }
-    else { await playClock(1); zero = await zeroOnScreen(); }
-    take = { from, zero, only: $('fromLine').checked && $('onlyLine').checked && S.selected >= 0 ? S.selected : -1 };
+    take = null;
+    starting = begin(from, only);
+    await starting;
+    starting = null;
+  }
+  /** Start the microphone, then the video, and note when video 0:00 was on screen. */
+  async function begin(from, only) {
+    try {
+      await rec.start();                       // microphone samples are flowing before the video starts
+      let zero;
+      if (S.video) { const zeroP = zeroOnScreen(); await playClock(1); zero = await zeroP; }
+      else { await playClock(1); zero = await zeroOnScreen(); }
+      take = { from, zero, only };
+    } catch (e) {
+      console.warn(e);
+      take = null;
+    }
   }
 
   async function stop() {
-    if (S.mode === 'idle' || S.mode === 'countdown') return;
-    const was = S.mode;
-    pauseClock();
-    S.mode = 'idle'; setButtons();
-    if (was === 'playback') { stopPlayback(); status('Ready.'); return; }
-    if (was === 'timing') { finishTaps(); return; }
-    if (was !== 'record') { status('Rehearsal done.'); return; }
-    const raw = await rec.stop();
-    const until = currentTime();
-    addTake({ ...raw, zero: take.zero, from: take.from, until });
-    status(until < duration() - 1 ? 'Take saved. It stopped early, so it covers only part of the script.' : 'Take saved. Play it back, then download it.');
+    if (S.mode === 'idle' || stopping) return;
+    if (S.mode === 'countdown') {             // nothing has started yet: just cancel
+      if (cancelCount) cancelCount();
+      if (S.tap) { S.tap = null; document.body.classList.remove('timing'); renderScript(); }
+      S.mode = 'idle'; setButtons();
+      status('Cancelled.');
+      return;
+    }
+    stopping = true;
+    try {
+      if (starting) await starting;            // Esc right as a take begins: let it begin, then stop it cleanly
+      const was = S.mode;
+      pauseClock();
+      S.mode = 'idle'; setButtons();
+      if (was === 'playback') { stopPlayback(); status('Ready.'); return; }
+      if (was === 'timing') { finishTaps(); return; }
+      if (was !== 'record') { status('Rehearsal done.'); return; }
+      const raw = await rec.stop();
+      const t = take; take = null;
+      if (!t) { status('The recording did not start. Press Record to try again.', true); return; }
+      const until = currentTime();
+      if (until - t.from < 1) { status('Stopped. Nothing was kept: it was under a second.'); return; }
+      addTake({ ...raw, zero: t.zero, from: t.from, until });
+      status(t.only >= 0 ? `Take of line ${t.only + 1} saved. Record again to redo it, or press Esc to go back to the whole script.`
+        : until < duration() - 1 ? 'Take saved. It stopped early, so it covers only part of the script.' : 'Take saved. Play it back, then download it.');
+    } finally { stopping = false; }
   }
   video.addEventListener('ended', () => stop());
 
@@ -326,8 +381,8 @@
     document.body.classList.add('timing');
     S.mode = 'countdown'; setButtons();
     seekTo(startAt());
-    countdown().then(() => {
-      if (!S.tap) return;
+    countdown().then(ok => {
+      if (!ok || !S.tap) return;
       S.mode = 'timing'; setButtons();
       tapStatus();
       playClock(+S.settings.rate);
@@ -693,7 +748,7 @@
     else if (e.metaKey || e.ctrlKey || e.altKey) return;
     else if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
     else if (S.mode === 'timing' && e.key === 'Backspace') untap();
-    else if (e.key === 'Escape') stop();
+    else if (e.key === 'Escape') { if (S.mode !== 'idle') stop(); else if (S.selected >= 0) clearLine(); }
     else if (S.settings.keys && (e.key === 't' || e.key === 'T')) startTaps();
     else if (S.settings.keys && (e.key === 'p' || e.key === 'P')) rehearse();
     else if (S.settings.keys && (e.key === 'r' || e.key === 'R')) record();
@@ -708,6 +763,7 @@
     S.selected = i;
     syncLineSel();
     tl.selected(i);
+    setButtons();
   }
   function remember() { S.history.push(S.source); if (S.history.length > 50) S.history.shift(); }
   function undo() {
@@ -781,8 +837,9 @@
     e.preventDefault(); e.stopPropagation();   // keep the arrows from also seeking the video
   });
   addEventListener('resize', () => setSide(store.get('side', 0), false));
-  const syncOnlyLine = () => { $('onlyLineWrap').hidden = !$('fromLine').checked; };
+  const syncOnlyLine = () => { $('onlyLineWrap').hidden = !$('fromLine').checked; setButtons(); };
   $('fromLine').addEventListener('change', syncOnlyLine);
+  $('onlyLine').addEventListener('change', setButtons);
 
   // ---------- projects: script, files, video and takes, saved in this browser ----------
   function projectName() {

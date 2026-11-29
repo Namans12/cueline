@@ -19,7 +19,7 @@ The page opens on a welcome screen; press **Enter** to go in. It shows once per 
 2. **Add your video** (optional). Drop an `.mp4` or `.webm`. Without one, the script runs on its own clock.
 3. **Allow microphone.** Speak and watch the level bar: aim for the middle.
 4. **Rehearse.** The video plays silently and each line fills in at speaking pace. A pulsing dot means the next line is about to start.
-5. **Record.** After a countdown, read along. Stop any time, or let it run to the end. Click a line first and tick **Start from the selected line** to re-record just one part. While you rehearse or record with the microphone on, a small hint above the script says **On pace**, **Start the line** or **Running long**, and each take lists the lines you started late or ran over. It works from when you are speaking, measured on your machine: no speech recognition, nothing sent anywhere.
+5. **Record.** After a countdown, read along. Stop any time with **Esc**, or let it run to the end. Fluffed the opening? Press **R** (the button now says **Start over**) to stop and begin the take again; the take so far is kept in the list, and anything under a second is dropped. **Esc** during the countdown cancels it. If the microphone is not on yet, Record turns it on first. Click a line first and tick **Start from the selected line** to re-record just one part. While you rehearse or record with the microphone on, a small hint above the script says **On pace**, **Start the line** or **Running long**, and each take lists the lines you started late or ran over. It works from when you are speaking, measured on your machine: no speech recognition, nothing sent anywhere.
 6. **Check and download.** **Play with video** plays the take over the video. If it feels early or late, nudge the **Sync** slider. Then download **Voice WAV (starts at 0:00)**.
 
 ## Projects
@@ -66,7 +66,7 @@ The full reference is [FORMAT.md](FORMAT.md). Examples are in [examples/](exampl
 
 ## Re-recording a line
 
-Fluffed one line? Click it in the script, tick **Start from the selected line** and **Stop after that line**, and press **Record**: the take starts 1.5 seconds before the line and stops a second after it. Once you have two or more takes, a **Final track** appears above them: it uses the newest take that covers each line, joined with 20 ms crossfades, and you can play it, download it as a WAV or as your video with the voice, or pick a different take for any line under **Choose the take for each line**. Every take starts at 0:00, so the joins stay in sync.
+Fluffed one line? Click it in the script, tick **Start from the selected line** and **Stop after that line**, and press **Record**: the take starts 1.5 seconds before the line and stops a second after it. The button always says where it will start (**Record**, **Record from 12**, **Record line 12**), and stays that way so you can redo the line. Press **Esc** (with nothing running) to drop the selected line and go back to recording the whole script. Once you have two or more takes, a **Final track** appears above them: it uses the newest take that covers each line, joined with 20 ms crossfades, and you can play it, download it as a WAV or as your video with the voice, or pick a different take for any line under **Choose the take for each line**. Every take starts at 0:00, so the joins stay in sync.
 
 ## Putting the voice on the video
 
@@ -93,7 +93,7 @@ Each take also has a **backup recording** (the browser's own compressed file, un
 
 Settings (the sliders button at the top right): text size, reading-line position, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, mirrored text for teleprompter glass, single-key shortcuts on or off, and the theme (**Light**, **Dark**, or **Match the system**, the default). **Take the tour** in Settings replays the four-step tour shown on first use.
 
-Keys: **P** rehearse, **R** record, **T** tap to time, **Esc** stop, **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit.
+Keys: **P** rehearse, **R** record (or start over while recording), **T** tap to time, **Esc** stop or cancel the countdown (with nothing running, it drops the selected line), **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit.
 
 Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). It stops where the whole video would no longer fit the window. Double-click it to reset. The width is remembered.
 
