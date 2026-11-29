@@ -9,57 +9,106 @@
 (function () {
   const C = (window.Cueline = window.Cueline || {});
 
+  // Each take has a number (id). The worklet tags what it sends with it, so anything that arrives
+  // late from an abandoned take is ignored instead of being mistaken for the next take's audio.
   const WORKLET = `
   class CuelineCapture extends AudioWorkletProcessor {
-    constructor() { super(); this.on = false; this.parts = []; this.n = 0; this.first = -1;
-      this.port.onmessage = e => { if (e.data === 'start') this.on = true; if (e.data === 'stop') { this.on = false; this.flush(); this.port.postMessage({ done: true }); } }; }
+    constructor() { super(); this.id = 0; this.parts = []; this.n = 0; this.first = -1;
+      this.port.onmessage = e => { const m = e.data;
+        if (m.start) { this.id = m.start; this.parts = []; this.n = 0; this.first = -1; }
+        if (m.stop) { if (this.id === m.stop) { this.flush(); this.id = 0; } this.port.postMessage({ id: m.stop, done: true }); } }; }
     process(inputs) {
       const ch = inputs[0] && inputs[0][0];
-      if (this.on && ch) { if (this.first < 0) this.first = currentFrame; this.parts.push(ch.slice(0)); this.n += ch.length; if (this.n >= 8192) this.flush(); }
+      if (this.id && ch) { if (this.first < 0) this.first = currentFrame; this.parts.push(ch.slice(0)); this.n += ch.length; if (this.n >= 8192) this.flush(); }
       return true;
     }
     flush() {
       if (!this.n) return;
       const out = new Float32Array(this.n); let o = 0;
       for (const p of this.parts) { out.set(p, o); o += p.length; }
-      this.port.postMessage({ frame: this.first, data: out }, [out.buffer]);
+      this.port.postMessage({ id: this.id, frame: this.first, data: out }, [out.buffer]);
       this.parts = []; this.n = 0; this.first = -1;
     }
   }
   registerProcessor('cueline-capture', CuelineCapture);`;
 
-  class Recorder {
-    constructor() { this.ready = false; this.levelListeners = []; }
+  /** An error the app turns into advice. code: 'no-mic' (off or disconnected), 'no-sound' (on, but nothing arrives), 'cancelled'. */
+  const fail = (code, message) => Object.assign(new Error(message), { code });
+  /** Settle with p, or with onTimeout() (or its error) if p takes longer than ms. */
+  const within = (p, ms, onTimeout) => new Promise((res, rej) => {
+    const t = setTimeout(() => { try { res(onTimeout()); } catch (e) { rej(e); } }, ms);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
 
-    /** Ask for the microphone and build the audio graph. */
-    async open({ noiseSuppression = true, deviceId } = {}) {
-      if (this.stream) this.close();
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: {
+  class Recorder {
+    constructor() { this.ready = false; this.levelListeners = []; this.session = 0; this.onended = null; this.chunks = []; this.compressed = []; }
+
+    /** Ask for the microphone and build the audio graph. Calls never overlap: a second one waits for the first to finish. */
+    open(opts) {
+      const run = (this._opening || Promise.resolve()).catch(() => {}).then(() => this._open(opts));
+      this._opening = run;
+      return run;
+    }
+
+    async _open({ noiseSuppression = true, deviceId } = {}) {
+      this.close();
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: {
         deviceId: deviceId ? { exact: deviceId } : undefined,
         echoCancellation: false, noiseSuppression, autoGainControl: false, channelCount: 1 } });
-      this.ac = new AudioContext({ latencyHint: 'interactive' });
-      const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
-      await this.ac.audioWorklet.addModule(url);
-      URL.revokeObjectURL(url);
-      this.src = this.ac.createMediaStreamSource(this.stream);
-      this.node = new AudioWorkletNode(this.ac, 'cueline-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
-      this.analyser = this.ac.createAnalyser(); this.analyser.fftSize = 1024;
-      const mute = this.ac.createGain(); mute.gain.value = 0;
-      this.src.connect(this.node).connect(mute).connect(this.ac.destination);
-      this.src.connect(this.analyser);
-      this.node.port.onmessage = e => this._onChunk(e.data);
+      let ac = null;
+      try {
+        ac = new AudioContext({ latencyHint: 'interactive' });
+        const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+        try { await ac.audioWorklet.addModule(url); } finally { URL.revokeObjectURL(url); }
+        const src = ac.createMediaStreamSource(stream);
+        const node = new AudioWorkletNode(ac, 'cueline-capture', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1, channelCountMode: 'explicit' });
+        const analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+        const mute = ac.createGain(); mute.gain.value = 0;
+        src.connect(node).connect(mute).connect(ac.destination);
+        src.connect(analyser);
+        node.port.onmessage = e => this._onChunk(e.data);
+        Object.assign(this, { stream, ac, src, node, analyser });
+      } catch (e) {
+        // half built: let the microphone go rather than leave it in use
+        stream.getTracks().forEach(t => t.stop());
+        if (ac) ac.close().catch(() => {});
+        throw e;
+      }
+      const track = stream.getAudioTracks()[0];
+      // An unplugged microphone, or one the system takes away (sleep, another app), ends its track.
+      track.onended = () => {
+        if (this.stream !== stream) return;
+        this.ready = false;
+        if (this._failFirst) this._failFirst(fail('no-mic', 'The microphone was disconnected.'));
+        this.onended && this.onended();
+      };
       this.ready = true;
-      const s = this.stream.getAudioTracks()[0].getSettings();
+      const s = track.getSettings();
       // Chrome reports the capture latency of the device; assume a typical 10 ms where it does not.
       this.inputLatency = typeof s.latency === 'number' ? s.latency : 0.01;
-      this.label = this.stream.getAudioTracks()[0].label;
-      return { sampleRate: this.ac.sampleRate, label: this.label, inputLatency: this.inputLatency };
+      this.label = track.label;
+      return { sampleRate: ac.sampleRate, label: this.label, inputLatency: this.inputLatency };
     }
 
     close() {
-      this.stream && this.stream.getTracks().forEach(t => t.stop());
-      this.ac && this.ac.close();
-      this.stream = this.ac = null; this.ready = false;
+      // a take that is starting or stopping must not wait for a graph that is about to go
+      if (this._failFirst) this._failFirst(fail('no-mic', 'The microphone was closed.'));
+      if (this._onDone) this._onDone();
+      if (this.mr && this.mr.state !== 'inactive') { try { this.mr.stop(); } catch { /* already stopped */ } }
+      if (this.stream) {
+        const track = this.stream.getAudioTracks()[0];
+        if (track) track.onended = null;
+        this.stream.getTracks().forEach(t => t.stop());
+      }
+      if (this.ac && this.ac.state !== 'closed') this.ac.close().catch(() => {});
+      this.stream = this.ac = this.src = this.node = this.analyser = null; this.ready = false;
+      this.session++;   // anything still on its way from the old graph is ignored
+    }
+
+    /** True while the microphone is open and its track is still live. */
+    live() {
+      const track = this.stream && this.stream.getAudioTracks()[0];
+      return !!(this.ready && track && track.readyState === 'live' && this.ac && this.ac.state !== 'closed');
     }
 
     /** Peak level 0..1 of the last few milliseconds, for a meter. */
@@ -86,19 +135,51 @@
       return ts.performanceTime + (frame / this.ac.sampleRate - ts.contextTime) * 1000;
     }
 
-    /** Start capturing. Resolves once the first samples have arrived. */
-    start() {
-      this.chunks = []; this.firstFrame = null; this.firstPerf = null;
-      this.compressed = [];
+    /**
+     * Start capturing. Resolves once the first samples have arrived. Never waits for ever: it rejects
+     * with code 'no-mic' when the microphone is off or disconnected, and 'no-sound' when no samples
+     * arrive within ms (the audio device stalled, say). Nothing is left running when it rejects.
+     */
+    async start(ms = 3000) {
+      if (this._opening) await this._opening.catch(() => {});
+      if (!this.live()) throw fail('no-mic', 'The microphone is off or was disconnected.');
+      const id = ++this.session;
+      this.chunks = []; this.firstFrame = null; this.firstPerf = null; this.peak = 0;
+      this.compressed = []; this.rate = this.ac.sampleRate;
       const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
-      this.mr = new MediaRecorder(this.stream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : {});
-      this.mr.ondataavailable = e => e.data.size && this.compressed.push(e.data);
-      this.mr.start(500);
-      if (this.ac.state === 'suspended') this.ac.resume();
-      return new Promise(res => { this._onFirst = res; this.node.port.postMessage('start'); });
+      try {
+        this.mr = new MediaRecorder(this.stream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : {});
+        this.mr.ondataavailable = e => e.data.size && this.compressed.push(e.data);
+        this.mr.start(500);
+      } catch (e) {
+        this.mr = null;
+        throw fail('no-mic', 'The microphone could not be recorded: ' + e.message);
+      }
+      const first = new Promise((res, rej) => {
+        this._onFirst = v => { this._onFirst = this._failFirst = null; res(v); };
+        this._failFirst = e => { this._onFirst = this._failFirst = null; rej(e); };
+      });
+      if (this.ac.state !== 'running') this.ac.resume().catch(() => {});
+      this.node.port.postMessage({ start: id });
+      try {
+        return await within(first, ms, () => { throw fail('no-sound', 'No sound arrived from the microphone.'); });
+      } catch (e) {
+        if (this.session === id) this.abort();
+        throw e;
+      }
+    }
+
+    /** Give up on the take in progress: stop both recordings and keep nothing. */
+    abort() {
+      const id = this.session++;
+      if (this._failFirst) this._failFirst(fail('cancelled', 'Cancelled.'));
+      this._onDone = null;
+      if (this.node) this.node.port.postMessage({ stop: id });
+      if (this.mr && this.mr.state !== 'inactive') { try { this.mr.stop(); } catch { /* already stopped */ } }
     }
 
     _onChunk(msg) {
+      if (msg.id !== this.session) return;   // from an earlier take that was abandoned
       if (msg.done) { this._onDone && this._onDone(); return; }
       if (this.firstFrame === null) {
         this.firstFrame = msg.frame;
@@ -106,21 +187,36 @@
         this.firstPerf = this._frameToPerf(msg.frame) - this.inputLatency * 1000;
         this._onFirst && this._onFirst(this.firstPerf);
       }
+      for (let i = 0; i < msg.data.length; i += 16) this.peak = Math.max(this.peak, Math.abs(msg.data[i]));
       this.chunks.push(msg.data);
     }
 
-    /** Stop capturing. Resolves with the raw take: PCM, sample rate, the perf time of sample 0, and the compressed backup. */
-    stop() {
+    /**
+     * Stop capturing. Resolves with the raw take: PCM, sample rate, the perf time of sample 0, and the
+     * compressed backup. If the audio thread does not answer within ms, it resolves with what arrived.
+     */
+    stop(ms = 3000) {
+      const id = this.session;
       return new Promise(res => {
-        this._onDone = () => {
+        let done = false, t = 0;
+        const finish = () => {
+          if (done) return;
+          done = true; clearTimeout(t); this._onDone = null;
           const n = this.chunks.reduce((a, c) => a + c.length, 0);
           const pcm = new Float32Array(n); let o = 0;
           for (const c of this.chunks) { pcm.set(c, o); o += c.length; }
-          const finish = () => res({ pcm, sampleRate: this.ac.sampleRate, firstPerf: this.firstPerf,
-            compressed: new Blob(this.compressed, { type: this.mr.mimeType || 'audio/webm' }), inputLatency: this.inputLatency, device: this.label });
-          if (this.mr.state !== 'inactive') { this.mr.onstop = finish; this.mr.stop(); } else finish();
+          const mr = this.mr;
+          const out = () => res({ pcm, sampleRate: this.rate, firstPerf: this.firstPerf,
+            compressed: new Blob(this.compressed, { type: (mr && mr.mimeType) || 'audio/webm' }), inputLatency: this.inputLatency, device: this.label });
+          if (mr && mr.state !== 'inactive') {
+            mr.onstop = out;
+            try { mr.stop(); } catch { out(); }
+            setTimeout(out, 1000);   // the backup is optional: never wait long for it
+          } else out();
         };
-        this.node.port.postMessage('stop');
+        this._onDone = finish;
+        t = setTimeout(finish, ms);
+        if (this.node) this.node.port.postMessage({ stop: id }); else finish();
       });
     }
   }

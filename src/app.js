@@ -277,7 +277,8 @@
     $('btnRehearse').disabled = busy || !has;
     $('btnTap').disabled = busy || !has;
     // While recording, Record starts the take over (the take so far is kept, like any other).
-    $('btnRecord').disabled = (busy && S.mode !== 'record') || !has;
+    // While rehearsing or playing a take, it ends that and records, so it never sits there doing nothing.
+    $('btnRecord').disabled = S.mode === 'countdown' || S.mode === 'timing' || !has;
     $('btnRecord').textContent = S.mode === 'record' ? 'Start over' : recordLabel();
     $('btnRecord').title = S.mode === 'record' ? 'Start this take again. Shortcut: R' : `${recordTitle()} Shortcut: R`;
     $('btnStop').disabled = !busy;
@@ -316,38 +317,89 @@
     startPace();
     const rate = +S.settings.rate;
     status(rate === 1 ? 'Rehearsing. Nothing is recorded.' : `Rehearsing at ${rate}x. Nothing is recorded.`);
-    playClock(rate);
+    playClock(rate).catch(e => {
+      console.warn(e);
+      if (S.mode !== 'rehearse') return;
+      S.mode = 'idle'; setButtons();
+      status('The video did not start playing. Press Rehearse to try again.', true);
+    });
   }
 
-  let take = null, starting = null, stopping = false;
+  const START_WAIT = 3000;   // ms to wait for the microphone's first samples, or for the video to start, before giving up
+  /** Settle with p, or reject with an error of this code if p takes longer than ms. */
+  const withTimeout = (p, ms, code) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(Object.assign(new Error(`${code}: timed out`), { code })), ms);
+    p.then(v => { clearTimeout(t); res(v); }, e => { clearTimeout(t); rej(e); });
+  });
+
+  // starting: { cancelled } while a take is starting up (microphone, then video). Esc cancels it at once.
+  let take = null, starting = null, stopping = false, micAfterTake = false;
   async function record() {
-    if (S.mode === 'record') { await stop(); return record(); }   // Start over
-    if (S.mode !== 'idle' || !S.cues.length) return;
-    if (!rec.ready) { await openMic(); if (!rec.ready || S.mode !== 'idle') return; }
+    if (stopping || S.mode === 'countdown' || S.mode === 'timing' || !S.cues.length) return;
+    // While recording this starts over (the take so far is kept); while rehearsing or playing a take it ends that first.
+    if (S.mode !== 'idle') { await stop(); if (S.mode !== 'idle') return; }
+    if (!rec.live()) {
+      status('Turning the microphone on...');
+      if (!(await openMicNow()) || S.mode !== 'idle') return;
+    }
     S.mode = 'countdown'; setButtons();
     const from = startAt(), only = $('fromLine').checked && $('onlyLine').checked && S.selected >= 0 ? S.selected : -1;
     seekTo(from);
     if (!(await countdown())) return;
     S.mode = 'record'; setButtons();
-    status('Recording. Esc stops, R starts over.', true);
+    status('Starting the microphone. Esc cancels.', true);
     startPace();
     take = null;
-    starting = begin(from, only);
-    await starting;
-    starting = null;
+    const run = starting = { cancelled: false };
+    const err = await begin(run, from, only);
+    if (starting === run) starting = null;
+    if (run.cancelled) return;
+    if (err) { failStart(err); return; }
+    status('Recording. Esc stops, R starts over.', true);
+    // A microphone that is muted, or not allowed by the system, sends pure silence: say so while there is time to fix it.
+    const tk = take;
+    setTimeout(() => {
+      if (take === tk && S.mode === 'record' && rec.peak === 0)
+        status('Recording, but the microphone is sending silence. Check it is not muted and is the one chosen in Settings, then press R to start over.', true);
+    }, 2500);
   }
-  /** Start the microphone, then the video, and note when video 0:00 was on screen. */
-  async function begin(from, only) {
+  /**
+   * Start the microphone, then the video, and note when video 0:00 was on screen.
+   * Resolves with null once the take is running (or was cancelled), or with the error that stopped it.
+   * Every step has a time limit, so a stalled microphone or video can never leave it waiting.
+   */
+  async function begin(run, from, only) {
     try {
-      await rec.start();                       // microphone samples are flowing before the video starts
+      try {
+        await rec.start(START_WAIT);           // microphone samples are flowing before the video starts
+      } catch (e) {
+        if (run.cancelled || (e.code !== 'no-mic' && e.code !== 'no-sound')) throw e;
+        // Unplugged, asleep, taken by another app, or a Bluetooth headset switching: opening it again often fixes it.
+        status('The microphone did not respond. Turning it on again...', true);
+        if (!(await openMicNow({ quiet: true }))) throw micError || e;
+        if (run.cancelled) return null;
+        await rec.start(START_WAIT);
+      }
+      if (run.cancelled) return null;
+      const played = withTimeout(playClock(1).catch(e => { throw Object.assign(new Error(e.message), { code: 'video' }); }), START_WAIT, 'video');
       let zero;
-      if (S.video) { const zeroP = zeroOnScreen(); await playClock(1); zero = await zeroP; }
-      else { await playClock(1); zero = await zeroOnScreen(); }
+      if (S.video) { const zeroP = zeroOnScreen(); await played; zero = await zeroP; }
+      else { await played; zero = await zeroOnScreen(); }
+      if (run.cancelled) return null;
       take = { from, zero, only };
+      return null;
     } catch (e) {
-      console.warn(e);
-      take = null;
+      if (!run.cancelled) console.warn(e);
+      return e;
     }
+  }
+  /** The take could not start: put everything back as it was and say what to do. */
+  function failStart(e) {
+    rec.abort(); pauseClock(); take = null;
+    S.mode = 'idle'; setButtons();
+    if (e.code === 'video') status('The video did not start playing, so nothing was recorded. Press Record to try again.', true);
+    else if (e.code === 'no-mic' || e.code === 'no-sound' || e instanceof DOMException) status(micAdvice(e), true);
+    else status(`The recording did not start (${e.message}). Press Record to try again.`, true);
   }
 
   async function stop() {
@@ -359,16 +411,22 @@
       status('Cancelled.');
       return;
     }
+    if (starting) {                           // Esc while the take is still starting: cancel it, nothing was recorded yet
+      starting.cancelled = true; starting = null;
+      rec.abort(); pauseClock(); take = null;
+      S.mode = 'idle'; setButtons();
+      status('Cancelled. Nothing was recorded.');
+      return;
+    }
     stopping = true;
     try {
-      if (starting) await starting;            // Esc right as a take begins: let it begin, then stop it cleanly
       const was = S.mode;
       pauseClock();
       S.mode = 'idle'; setButtons();
       if (was === 'playback') { stopPlayback(); status('Ready.'); return; }
       if (was === 'timing') { finishTaps(); return; }
       if (was !== 'record') { status('Rehearsal done.'); return; }
-      const raw = await rec.stop();
+      const raw = await rec.stop();             // gives up waiting after a few seconds and keeps what arrived
       const t = take; take = null;
       if (!t) { status('The recording did not start. Press Record to try again.', true); return; }
       const until = currentTime();
@@ -376,7 +434,13 @@
       addTake({ ...raw, zero: t.zero, from: t.from, until });
       status(t.only >= 0 ? `Take of line ${t.only + 1} saved. Record again to redo it, or press Esc to go back to the whole script.`
         : until < duration() - 1 ? 'Take saved. It stopped early, so it covers only part of the script.' : 'Take saved. Play it back, then download it.');
-    } finally { stopping = false; }
+    } catch (e) {
+      console.warn(e);
+      status('Something went wrong saving that take. Press Record to try again.', true);
+    } finally {
+      stopping = false; setButtons();
+      if (micAfterTake) { micAfterTake = false; openMicNow(); }   // a microphone setting changed during the take
+    }
   }
   video.addEventListener('ended', () => stop());
 
@@ -652,9 +716,24 @@
   }
 
   // ---------- microphone ----------
+  /** The microphone button, and a microphone or noise setting changing. Never swaps the microphone in the middle of a take. */
   async function openMic() {
+    if (S.mode === 'record') { micAfterTake = true; status('The new microphone setting applies when this take stops.', true); return false; }
+    return openMicNow();
+  }
+  let micError = null;   // why the microphone last failed to open
+  /** Open (or reopen) the microphone. Resolves true when it is on; otherwise says why, unless quiet. */
+  async function openMicNow({ quiet = false } = {}) {
     try {
-      const info = await rec.open({ noiseSuppression: S.settings.noise, deviceId: S.settings.mic });
+      let info;
+      try { info = await rec.open({ noiseSuppression: S.settings.noise, deviceId: S.settings.mic }); }
+      catch (e) {
+        // the microphone chosen in Settings is gone (unplugged, say): use the default one rather than none
+        if (!S.settings.mic || (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError')) throw e;
+        info = await rec.open({ noiseSuppression: S.settings.noise });
+        if (!quiet) status('The microphone chosen in Settings was not found, so the default one is on.', true);
+      }
+      micError = null;
       $('btnMic').textContent = 'Microphone on';
       $('micInfo').textContent = `${info.label || 'Microphone'} · ${info.sampleRate / 1000} kHz. Speak: the bar should reach the middle, not the end.`;
       // Bluetooth headsets drop to 16 or 24 kHz while their microphone is in use: it sounds like a phone call.
@@ -664,10 +743,34 @@
         status('This microphone is low quality (phone-call sound). See the note under the microphone button.', true);
       }
       setButtons(); listMics();
+      return true;
     } catch (e) {
-      status(location.protocol === 'file:' ? 'The microphone was blocked. Allow it in the address bar, or serve the folder (see README).' : 'The microphone was blocked. Allow it in the address bar and try again.', true);
+      console.warn(e); micError = e;
+      $('btnMic').textContent = 'Turn microphone on';
+      setButtons();
+      if (!quiet) status(micAdvice(e), true);
+      return false;
     }
   }
+  /** What to tell the user when the microphone is the problem: what happened, and exactly what to do. */
+  function micAdvice(e) {
+    const check = 'Check it is connected and chosen in Settings, then press Record again.';
+    switch (e && (typeof e.code === 'string' ? e.code : e.name)) {   // a DOMException's code is a number: use its name
+      case 'NotAllowedError': case 'SecurityError':
+        return location.protocol === 'file:' ? 'The microphone was blocked. Allow it in the address bar, or serve the folder (see README).' : 'The microphone was blocked. Allow it in the address bar and try again.';
+      case 'NotFoundError': case 'OverconstrainedError': return `No microphone was found. ${check}`;
+      case 'NotReadableError': case 'AbortError': return 'The microphone is busy or not working. Quit other apps that use it, check it is chosen in Settings, then press Record again.';
+      case 'no-sound': return `The microphone is on but not sending sound. ${check}`;
+      default: return `The microphone is off or was disconnected. ${check}`;
+    }
+  }
+  // Unplugged, or taken away by the system: say so now, rather than when Record seems to do nothing.
+  rec.onended = () => {
+    $('btnMic').textContent = 'Turn microphone on';
+    const check = 'Check it is connected and chosen in Settings, then press Record: it turns the microphone back on.';
+    if (S.mode === 'record' && !starting) stop().then(() => status(`The microphone was disconnected, so recording stopped. ${check}`, true));
+    else if (S.mode === 'idle') status(`The microphone was disconnected. ${check}`, true);
+  };
   async function listMics() {
     try {
       const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
@@ -869,7 +972,7 @@
     else if (e.key === 'Escape') { if (S.mode !== 'idle') stop(); else if (S.selected >= 0) clearLine(); }
     else if (S.settings.keys && (e.key === 't' || e.key === 'T')) startTaps();
     else if (S.settings.keys && (e.key === 'p' || e.key === 'P')) rehearse();
-    else if (S.settings.keys && (e.key === 'r' || e.key === 'R')) record();
+    else if (S.settings.keys && (e.key === 'r' || e.key === 'R')) { if (!e.repeat) record(); }
     else if (S.mode === 'idle' && e.key === 'ArrowRight') seekTo(currentTime() + 5);
     else if (S.mode === 'idle' && e.key === 'ArrowLeft') seekTo(currentTime() - 5);
     else return;
