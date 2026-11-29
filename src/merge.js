@@ -26,6 +26,90 @@
     return Math.min(want, cap);
   }
 
+  // ---------- loudness (ITU-R BS.1770: K-weighting, 400 ms blocks, gated) and a peak limiter ----------
+  function biquad(x, b0, b1, b2, a0, a1, a2) {
+    b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+    const y = new Float32Array(x.length);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < x.length; i++) {
+      const v = b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x[i]; y2 = y1; y1 = v; y[i] = v;
+    }
+    return y;
+  }
+  /** The K-weighting curve (a high shelf, then a high-pass), for any sample rate: the standard's
+   *  48 kHz filters re-derived for the rate in hand (as libebur128 does). */
+  function kWeight(pcm, sr) {
+    let K = Math.tan(Math.PI * 1681.974450955533 / sr), Q = 0.7071752369554196;
+    const Vh = Math.pow(10, 3.999843853973347 / 20), Vb = Math.pow(Vh, 0.4996667741545416);
+    let a0 = 1 + K / Q + K * K;
+    const y = biquad(pcm, Vh + Vb * K / Q + K * K, 2 * (K * K - Vh), Vh - Vb * K / Q + K * K, a0, 2 * (K * K - 1), 1 - K / Q + K * K);
+    K = Math.tan(Math.PI * 38.13547087602444 / sr); Q = 0.5003270373238773;
+    a0 = 1 + K / Q + K * K;
+    return biquad(y, a0, -2 * a0, a0, a0, 2 * (K * K - 1), 1 - K / Q + K * K);   // b = 1, -2, 1 (a0 cancels)
+  }
+  /** Integrated loudness in LUFS (-Infinity for silence). */
+  function loudness(pcm, sr) {
+    const y = kWeight(pcm, sr), block = Math.round(0.4 * sr), step = Math.round(0.1 * sr);
+    const sq = new Float64Array(y.length + 1);
+    for (let i = 0; i < y.length; i++) sq[i + 1] = sq[i] + y[i] * y[i];
+    const z = [];
+    for (let i = 0; i + block <= y.length; i += step) z.push((sq[i + block] - sq[i]) / block);
+    const L = v => -0.691 + 10 * Math.log10(v);
+    const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+    const abs = z.filter(v => v > 0 && L(v) > -70);
+    if (!abs.length) return -Infinity;
+    const rel = L(mean(abs)) - 10, gated = abs.filter(v => L(v) > rel);
+    return L(mean(gated.length ? gated : abs));
+  }
+  /**
+   * A look-ahead peak limiter: no sample comes out above `ceiling` dBFS. The gain starts falling 5 ms
+   * before a peak and recovers over about 80 ms, so it does not click or pump on speech.
+   */
+  function limit(pcm, sr, ceiling = -1.5) {
+    const c = Math.pow(10, ceiling / 20), n = pcm.length, L = Math.max(1, Math.round(0.005 * sr));
+    const need = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const a = Math.abs(pcm[i]); need[i] = a > c ? c / a : 1; }
+    // smallest gain needed anywhere within L samples either side (a sliding minimum)
+    const lo = new Float32Array(n), q = new Int32Array(n); let h = 0, t = 0;
+    for (let i = 0, j = 0; i < n; i++) {
+      for (; j < n && j <= i + L; j++) { while (t > h && need[q[t - 1]] >= need[j]) t--; q[t++] = j; }
+      while (q[h] < i - L) h++;
+      lo[i] = need[q[h]];
+    }
+    // average over L samples (still never above what any peak in reach needs), then a slow release
+    const ps = new Float64Array(n + 1);
+    for (let i = 0; i < n; i++) ps[i + 1] = ps[i] + lo[i];
+    const half = L >> 1, rel = 1 - Math.exp(-1 / (0.08 * sr)), out = new Float32Array(n);
+    let g = 1;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - half), b = Math.min(n, i + half + 1), sm = (ps[b] - ps[a]) / (b - a);
+      g = Math.min(sm, g + (1 - g) * rel);
+      out[i] = pcm[i] * g;
+    }
+    return out;
+  }
+  /** Bring speech to `target` LUFS with peaks no higher than `ceiling` dBFS. */
+  function level(pcm, sr, { target = -16, ceiling = -1.5, maxGain = 30 } = {}) {
+    let out = pcm;
+    for (let pass = 0; pass < 3; pass++) {
+      const l = loudness(out, sr);
+      if (!isFinite(l) || Math.abs(target - l) < 0.3) break;
+      const g = Math.pow(10, Math.min(maxGain, target - l) / 20);
+      out = Float32Array.from(out, v => v * g);
+      out = limit(out, sr, ceiling);
+    }
+    return out;
+  }
+
+  /** Change the sample rate (a 16 or 24 kHz headset microphone cannot go into AAC as it is). */
+  async function resample(pcm, from, to) {
+    const ctx = new OfflineAudioContext(1, Math.ceil(pcm.length * to / from), to);
+    const buf = ctx.createBuffer(1, pcm.length, from); buf.copyToChannel(pcm, 0);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(ctx.destination); src.start();
+    return (await ctx.startRendering()).getChannelData(0);
+  }
+
   /** Pad with silence or cut so the track is exactly n samples. */
   function fitLength(pcm, n) {
     if (pcm.length === n) return pcm;
@@ -56,14 +140,12 @@
     return best - at;
   }
 
-  /** High-pass and compression, pulled back by the chain's delay, then the loudness gain. */
+  /** High-pass and compression, pulled back by the chain's delay, then levelled to -16 LUFS with a -1.5 dBFS ceiling. */
   async function cleanVoice(pcm, sampleRate) {
     const delay = await chainDelay(sampleRate);
     const padded = new Float32Array(pcm.length + delay); padded.set(pcm);
     const out = (await chain(padded, sampleRate)).slice(delay);
-    const g = loudnessGain(out, sampleRate);
-    for (let i = 0; i < out.length; i++) out[i] *= g;
-    return out;
+    return level(out, sampleRate);
   }
 
   /**
@@ -73,6 +155,7 @@
   async function videoWithVoice(videoFile, pcm, sampleRate, { clean = true, onProgress = () => {} } = {}) {
     onProgress(0, 'Loading the video tools');
     const M = await load();
+    if (sampleRate !== 44100 && sampleRate !== 48000) { pcm = await resample(pcm, sampleRate, 48000); sampleRate = 48000; }
     const input = new M.Input({ formats: M.ALL_FORMATS, source: new M.BlobSource(videoFile) });
     try {
       const vt = await input.getPrimaryVideoTrack();
@@ -126,5 +209,5 @@
     }
   }
 
-  C.merge = { videoWithVoice, loudnessGain, fitLength };
+  C.merge = { videoWithVoice, loudnessGain, fitLength, loudness, limit, level };
 })();

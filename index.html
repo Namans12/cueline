@@ -115,7 +115,7 @@
     </section>
 
     <section class="panel" id="takesPanel" hidden>
-      <h2 class="h3">Takes</h2>
+      <div class="takes-head"><h2 class="h3">Takes</h2><button class="link small" id="delUnused" type="button" hidden>Delete unused takes</button></div>
       <div class="final" id="final" hidden>
         <div class="head"><b>Final track</b><span class="small muted">best take of each line</span></div>
         <p class="small muted" id="finalSum"></p>
@@ -153,7 +153,8 @@
       <div class="progress" aria-hidden="true"><i id="progress"></i></div>
     </div>
     <div class="count" id="count" hidden aria-hidden="true"></div>
-    <div class="drop" id="drop" hidden><b>Drop to load</b><span>Scripts and one video</span></div>
+    <div class="drop" id="drop" hidden><b>Drop the script here</b><span>Markdown, text, Word, subtitles or JSON. Several files are joined.</span></div>
+    <div class="drop" id="dropVideo" hidden><b>Drop the video here</b><span>MP4, WebM or MOV</span></div>
   </main>
 </div>
 

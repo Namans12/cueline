@@ -43,15 +43,25 @@
     renderFiles();
   }
 
+  const VIDEO_EXT = ['mp4', 'webm', 'mov', 'm4v', 'mkv'], SCRIPT_EXT = ['md', 'markdown', 'txt', 'text', 'docx', 'doc', 'srt', 'vtt', 'json'];
+  /** 'video', 'script', or '' for a file Cueline cannot use. */
+  function kindOf(f) {
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (f.type.startsWith('video/') || VIDEO_EXT.includes(ext)) return 'video';
+    if (SCRIPT_EXT.includes(ext) || f.type.startsWith('text/')) return 'script';
+    return '';
+  }
   async function addFiles(fileList) {
-    const scripts = [], errors = [];
+    const scripts = [], errors = [], skipped = [];
     for (const f of fileList) {
-      const ext = (f.name.split('.').pop() || '').toLowerCase();
-      if (f.type.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'mkv'].includes(ext)) { setVideo(f); continue; }
+      const kind = kindOf(f);
+      if (kind === 'video') { setVideo(f); continue; }
+      if (!kind) { skipped.push(f.name); continue; }
       try { scripts.push({ name: f.name, text: await P.fileToCueline(f) }); }
       catch (e) { errors.push(e.message || String(e)); }
     }
     if (scripts.length) { S.files = S.files.concat(scripts); combineFiles(); }
+    if (skipped.length) errors.push(`Skipped ${skipped.join(', ')}: not a video or a script.`);
     if (errors.length) status(errors.join(' '), true);
   }
 
@@ -449,13 +459,14 @@
     $('takesPanel').hidden = false;
     const el = document.createElement('div'); el.className = 'take';
     el.setAttribute('role', 'group'); el.setAttribute('aria-label', `Take ${n}`);
-    el.innerHTML = `<div class="head"><b>Take ${n}</b><span class="clock"></span></div>
+    el.innerHTML = `<div class="head"><b>Take ${n}</b><span class="cover small muted"></span><button class="del" data-del type="button"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M6.5 4V2.6h3V4M4 4l.7 9.4h6.6L12 4M6.6 6.5v4.6M9.4 6.5v4.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <p class="use small" hidden></p>
       <div class="row"><button class="btn" data-play type="button">Play with ${S.video ? 'video' : 'script'}</button></div>
       <label class="nudge">Sync <input type="range" min="-0.5" max="0.5" step="0.01" value="0"><span></span></label>
       <button class="btn mp4" data-mp4 type="button" hidden>Download video with voice</button>
       <p class="pace-sum small"></p>
-      <div class="dl"><a data-wav>Voice WAV (starts at 0:00)</a><a data-raw>Backup recording</a><a data-json>sync.json</a><button class="link" data-del type="button">Delete</button></div>`;
-    el.querySelector('.clock').textContent = `${P.fmtTime(t.from, 0)} to ${P.fmtTime(t.until, 0)}`;
+      <div class="dl"><a data-wav>Voice WAV (starts at 0:00)</a><a data-raw>Backup recording</a><a data-json>sync.json</a></div>`;
+    tk.el = el;
     const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
     const refresh = () => {
       if (tk.wavUrl) URL.revokeObjectURL(tk.wavUrl);
@@ -489,16 +500,63 @@
     mp4.hidden = !S.video;
     mp4.onclick = () => exportVideo(mp4, C.audio.align(tk, tk.zero, tk.nudge).pcm, tk.sampleRate, `${slug}-take${n}`);
     el.querySelector('[data-del]').setAttribute('aria-label', `Delete take ${n}`);
+    el.querySelector('[data-del]').title = `Delete take ${n}`;
     el.querySelector('[data-del]').onclick = () => {
       if (!confirm(`Delete take ${n}? It cannot be brought back.`)) return;
-      if (S.mode === 'playback') stop();
-      el.remove(); S.takes = S.takes.filter(x => x !== tk); $('takesPanel').hidden = !S.takes.length;
-      C.db.deleteTake(tk.id).catch(saveFailed);
-      scheduleFinal();
+      deleteTakes([tk]);
     };
     $('takes').prepend(el);
+    describeTakes();
     scheduleFinal();
   }
+  function deleteTakes(list) {
+    if (S.mode === 'playback') stop();
+    for (const tk of list) {
+      tk.el.remove();
+      if (tk.wavUrl) URL.revokeObjectURL(tk.wavUrl);
+      C.db.deleteTake(tk.id).catch(saveFailed);
+    }
+    S.takes = S.takes.filter(x => !list.includes(x));
+    $('takesPanel').hidden = !S.takes.length;
+    status(list.length === 1 ? `Deleted take ${list[0].n}.` : `Deleted ${list.length} takes.`);
+    describeTakes();
+    scheduleFinal();
+  }
+  /** "5", "5 to 7", "2, 5 to 7": line numbers (0-based in) as short ranges. */
+  function lineRanges(idx) {
+    const out = [];
+    for (let i = 0; i < idx.length; i++) {
+      let j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++;
+      out.push(i === j ? `${idx[i] + 1}` : `${idx[i] + 1} to ${idx[j] + 1}`); i = j;
+    }
+    return out.join(', ');
+  }
+  /** Each take's card says which lines it covers and, once there is a final track, which of them it supplies. */
+  function describeTakes(choice) {
+    let unused = 0;
+    for (const tk of S.takes) {
+      const cov = S.cues.map((c, i) => (C.comp.covers(tk, c) ? i : -1)).filter(i => i >= 0);
+      const span = `${P.fmtTime(tk.from, 0)} to ${P.fmtTime(tk.until, 0)}`;
+      tk.el.querySelector('.cover').textContent = !cov.length ? span
+        : cov.length === S.cues.length ? `Whole script, ${span}`
+        : `${cov.length === 1 ? 'Line' : 'Lines'} ${lineRanges(cov)}, ${span}`;
+      const use = tk.el.querySelector('.use');
+      use.hidden = !choice;
+      if (!choice) continue;
+      const mine = choice.map((n, i) => (n === tk.n ? i : -1)).filter(i => i >= 0);
+      if (!mine.length) unused++;
+      use.textContent = mine.length ? `In the final track: ${mine.length === 1 ? 'line' : 'lines'} ${lineRanges(mine)}` : 'Not used in the final track';
+      use.classList.toggle('muted', !mine.length);
+    }
+    $('delUnused').hidden = !choice || !unused;
+    $('delUnused').textContent = `Delete ${unused} unused take${unused === 1 ? '' : 's'}`;
+  }
+  $('delUnused').onclick = () => {
+    const choice = finalChoice(), list = S.takes.filter(t => !choice.includes(t.n));
+    if (!list.length) return;
+    if (!confirm(`Delete ${list.length === 1 ? 'take' : 'takes'} ${list.map(t => t.n).sort((a, b) => a - b).join(', ')}? ${list.length === 1 ? 'It is' : 'They are'} not used in the final track, and cannot be brought back.`)) return;
+    deleteTakes(list);
+  };
 
   // ---------- final track: the best take of each line, stitched ----------
   let finalTimer = 0, finalUrl = null, finalPcm = null, finalRate = 48000;
@@ -514,7 +572,7 @@
   function renderFinal() {
     const box = $('final');
     box.hidden = S.takes.length < 2 || !S.cues.length;
-    if (box.hidden) return;
+    if (box.hidden) { describeTakes(); return; }
     finalRate = S.takes[0].sampleRate;
     const takes = S.takes.filter(t => t.sampleRate === finalRate);   // all from one microphone setup
     const tracks = Object.fromEntries(takes.map(t => [t.n, C.audio.align(t, t.zero, t.nudge).pcm]));
@@ -525,6 +583,7 @@
     const slug = (S.title || 'cueline').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cueline';
     const a = $('finalWav'); a.href = finalUrl; a.download = `${slug}-final.wav`;
     $('finalSum').textContent = C.comp.describe(choice);
+    describeTakes(choice);
     $('finalMp4').hidden = !S.video;
     $('finalMp4').onclick = () => exportVideo($('finalMp4'), finalPcm, finalRate, `${slug}-final`);
     const ol = $('picks'); ol.innerHTML = '';
@@ -598,6 +657,12 @@
       const info = await rec.open({ noiseSuppression: S.settings.noise, deviceId: S.settings.mic });
       $('btnMic').textContent = 'Microphone on';
       $('micInfo').textContent = `${info.label || 'Microphone'} · ${info.sampleRate / 1000} kHz. Speak: the bar should reach the middle, not the end.`;
+      // Bluetooth headsets drop to 16 or 24 kHz while their microphone is in use: it sounds like a phone call.
+      $('micInfo').classList.toggle('warn', info.sampleRate < 32000);
+      if (info.sampleRate < 32000) {
+        $('micInfo').textContent = `${info.label || 'Microphone'} records at ${info.sampleRate / 1000} kHz, which sounds like a phone call. A Bluetooth headset does this. For a clear voice, pick the computer's own or a USB microphone in Settings; you can still listen on the headset.`;
+        status('This microphone is low quality (phone-call sound). See the note under the microphone button.', true);
+      }
       setButtons(); listMics();
     } catch (e) {
       status(location.protocol === 'file:' ? 'The microphone was blocked. Allow it in the address bar, or serve the folder (see README).' : 'The microphone was blocked. Allow it in the address bar and try again.', true);
@@ -736,11 +801,64 @@
   $('seek').addEventListener('input', e => { seeking = true; seekTo(+e.target.value * duration()); });
   $('seek').addEventListener('change', () => { seeking = false; });
 
-  let dragDepth = 0;
-  addEventListener('dragenter', e => { if (e.dataTransfer.types.includes('Files')) { dragDepth++; $('drop').hidden = false; } });
-  addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
-  addEventListener('dragover', e => e.preventDefault());
-  addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; $('drop').hidden = true; addFiles([...e.dataTransfer.files]); });
+  // ---------- dropping files: the video on the left (over the video panel), scripts on the right ----------
+  // While dragging, the browser tells us each file's type but not its name, so the outlines
+  // show from the types: a video lights up the left, anything script-like the right, both for a mix.
+  let dragDepth = 0, dragKinds = null;
+  function draggedKinds(dt) {
+    const k = { video: false, script: false };
+    for (const it of dt.items || []) {
+      if (it.kind !== 'file') continue;
+      const t = it.type || '';
+      if (t.startsWith('video/')) k.video = true;
+      else if (!t) k.video = k.script = true;   // type unknown: could be either, so offer both sides
+      else if (t.startsWith('text/') || /json|word|subrip|markdown/.test(t)) k.script = true;
+    }
+    return k;
+  }
+  function placeDrop(el, box) {
+    const r = box.getBoundingClientRect(), top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);
+    Object.assign(el.style, { left: r.left + 12 + 'px', top: top + 12 + 'px', width: r.width - 24 + 'px', height: Math.max(0, bottom - top - 24) + 'px' });
+  }
+  function showDrops(k) {
+    $('dropVideo').hidden = !k.video; $('drop').hidden = !k.script;
+    if (k.video) placeDrop($('dropVideo'), document.querySelector('.side'));
+    if (k.script) placeDrop($('drop'), $('stage'));
+  }
+  function hideDrops() { dragDepth = 0; dragKinds = null; $('drop').hidden = $('dropVideo').hidden = true; $('drop').classList.remove('over'); $('dropVideo').classList.remove('over'); }
+  /** Which side the pointer is over, and whether what is dragged belongs there. */
+  function dropZone(e) {
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    const side = el && el.closest('.side') ? 'video' : el && el.closest('#stage') ? 'script' : '';
+    return { side, ok: !!side && !!dragKinds && dragKinds[side] };
+  }
+  addEventListener('dragenter', e => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    if (dragDepth++ === 0) { dragKinds = draggedKinds(e.dataTransfer); showDrops(dragKinds); }
+  });
+  addEventListener('dragleave', () => { if (--dragDepth <= 0) hideDrops(); });
+  addEventListener('dragover', e => {
+    e.preventDefault();   // always, so a file dropped in the wrong place is refused rather than opened by the browser
+    if (!dragKinds) return;
+    const z = dropZone(e);
+    e.dataTransfer.dropEffect = z.ok ? 'copy' : 'none';
+    $('dropVideo').classList.toggle('over', z.ok && z.side === 'video');
+    $('drop').classList.toggle('over', z.ok && z.side === 'script');
+  });
+  addEventListener('drop', e => {
+    e.preventDefault();
+    const z = dropZone(e), k = dragKinds;
+    hideDrops();
+    if (!z.ok) return;
+    const files = [...e.dataTransfer.files];
+    const has = kind => files.some(f => kindOf(f) === kind);
+    // A mix lights up both sides, so it is taken wherever it lands; one kind only goes to its own side.
+    if (!(k.video && k.script) && !has(z.side)) {
+      status(z.side === 'video' ? 'Only a video goes on the left. Drop scripts on the script, on the right.' : 'Drop the video on the left, over the video panel.', true);
+      return;
+    }
+    addFiles(k.video && k.script ? files : files.filter(f => kindOf(f) === z.side || !kindOf(f)));
+  });
 
   addEventListener('keydown', e => {
     if (document.body.classList.contains('welcoming') || (e.target.closest && e.target.closest('input, textarea, select, dialog, [role=combobox]'))) return;

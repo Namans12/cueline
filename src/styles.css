@@ -84,7 +84,16 @@ h3,h2.h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color
 .warns li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bright);margin-right:8px;vertical-align:1px}
 .takes{display:flex;flex-direction:column;gap:10px}
 .take{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
-.take .head{display:flex;justify-content:space-between;align-items:baseline}
+.take .head{display:flex;align-items:center;gap:8px}
+.take .head .cover{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.take .del{flex:0 0 auto;display:grid;place-items:center;width:28px;height:28px;margin:-4px -6px -4px 0;border:0;border-radius:8px;background:none;color:var(--ink3);cursor:pointer}
+.take .del:hover{color:var(--accent);background:var(--sunk)}
+.take .del:focus-visible{outline:3px solid var(--bright);outline-offset:1px}
+.take .use{color:var(--ink2);font-weight:600}
+.take .use.muted{font-weight:500}
+.takes-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.takes-head h2{margin-bottom:10px}
+.takes-head .link{font-size:12.5px}
 .take .nudge{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink2)}
 .take .nudge input{flex:1}
 .take .dl{display:flex;flex-wrap:wrap;gap:10px;font-size:13px}
@@ -122,8 +131,11 @@ h3,h2.h3{font:600 12px Inter;letter-spacing:.12em;text-transform:uppercase;color
 .progress{position:absolute;left:0;right:0;bottom:0;height:5px;background:var(--sunk)}.progress i{display:block;height:100%;width:0;background:var(--accent)}
 .count{position:absolute;inset:0;display:grid;place-items:center;font:italic 900 220px var(--display);font-variation-settings:"SOFT" 100,"WONK" 1,"opsz" 144;color:var(--accent);background:var(--veil);z-index:6}
 .count[hidden],.drop[hidden],.prompter[hidden],.empty[hidden]{display:none}
-.drop{position:absolute;inset:16px;border:3px dashed var(--bright);border-radius:24px;background:var(--glass);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;z-index:8;font-size:22px}
+.drop{position:fixed;border:3px dashed var(--bright);border-radius:24px;background:var(--glass);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;text-align:center;z-index:30;font-size:22px;pointer-events:none;transition:background .12s,border-style .12s}
 .drop span{font-size:15px;color:var(--ink2)}
+.drop.over{border-style:solid;background:color-mix(in srgb,var(--bright) 14%,var(--glass))}
+#dropVideo{font-size:19px}
+#dropVideo span{font-size:14px}
 
 .dlg{margin:auto;border:1px solid var(--line);border-radius:18px;padding:22px;width:min(560px,94vw);background:var(--bg);color:var(--ink);box-shadow:0 30px 80px var(--shadow)}
 .dlg.wide{width:min(980px,96vw)}
@@ -290,3 +302,5 @@ input[type=range]:disabled{cursor:default}
 .dd-list.sm{font-size:12px;padding:3px;border-radius:8px}
 .dd-list.sm li{padding:4px 6px 4px 5px;gap:8px}
 @media (prefers-reduced-motion:reduce){.dd svg{transition:none}}
+
+#micInfo.warn{color:var(--accent);font-weight:600}

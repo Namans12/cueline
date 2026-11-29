@@ -28,3 +28,28 @@ assert.strictEqual(fitLength(new Float32Array(10), 4).length, 4);
 const padded = fitLength(new Float32Array([1, 2]), 5);
 assert.deepStrictEqual([...padded], [1, 2, 0, 0, 0]);
 console.log('ok padded and cut to length');
+
+// Loudness (BS.1770): a 1 kHz sine at peak 0.1 (-20 dBFS) reads -23.01 LUFS.
+{
+  const { loudness, limit, level } = window.Cueline.merge;
+  const sr = 48000, sine = new Float32Array(sr * 5);
+  for (let i = 0; i < sine.length; i++) sine[i] = 0.1 * Math.sin(2 * Math.PI * 1000 * i / sr);
+  assert.ok(Math.abs(loudness(sine, sr) - -23.01) < 0.1, `sine loudness ${loudness(sine, sr)}`);
+  assert.strictEqual(loudness(new Float32Array(sr), sr), -Infinity);
+
+  // The limiter keeps every sample under the ceiling and leaves quiet audio alone.
+  const spiky = Float32Array.from(sine, (v, i) => (i % 9600 === 4800 ? 0.95 : v));
+  const lim = limit(spiky, sr, -6);
+  assert.ok(lim.reduce((m, v) => Math.max(m, Math.abs(v)), 0) <= Math.pow(10, -6 / 20) + 1e-6);
+  assert.ok(Math.abs(lim[100] - spiky[100]) < 1e-6, 'far from a peak, nothing changes');
+
+  // Speech-like bursts with a loud click come out at -16 LUFS, peaks at or under -1.5 dBFS.
+  const speech = new Float32Array(sr * 8);
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  for (let i = 0; i < speech.length; i++) speech[i] = (Math.floor(i / (sr * 0.6)) % 2 ? 0 : 0.03 * rnd());
+  speech[sr * 2] = 0.9;
+  const lv = level(speech, sr);
+  assert.ok(Math.abs(loudness(lv, sr) - -16) < 0.5, `levelled to ${loudness(lv, sr)}`);
+  assert.ok(lv.reduce((m, v) => Math.max(m, Math.abs(v)), 0) <= Math.pow(10, -1.5 / 20) + 1e-6);
+}
+console.log('merge loudness: ok');
