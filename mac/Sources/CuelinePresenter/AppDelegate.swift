@@ -131,6 +131,7 @@ import PresenterCore
     private func applyLook() {
         controller.glass.isHidden = settings.theme != "glass"
         controller.glass.alphaValue = CGFloat(settings.glassBlurAlpha)
+        panel.invalidateShadow()   // the shadow follows the new look's shape and opacity
     }
 
     // MARK: messages from the page
