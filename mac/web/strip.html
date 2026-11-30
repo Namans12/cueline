@@ -112,7 +112,8 @@
     });
     window.presenter = c;
     (function loop() { c.tick(); requestAnimationFrame(loop); })();
-    // A preview in a browser may ask for a look and a line, e.g. #theme=glass&line=2&play (the app never sets a hash).
+    // A preview in a browser may ask for a look and a line, e.g. #theme=glass&line=2&play (the app never sets a hash),
+    // or for the voice mode and what was heard, e.g. #voice&heard=your%20script%20floats%20here.
     var q = new URLSearchParams(location.hash.slice(1));
     fetch('sample.md').then(function (r) { if (!r.ok) throw 0; return r.text(); })
       .catch(function () { return P.SAMPLE; })
@@ -121,6 +122,8 @@
         if (q.get('theme')) c.configure({ theme: q.get('theme') });
         if (q.get('line')) c.restore({ line: Number(q.get('line')) });
         if (q.has('play')) c.play();
+        if (q.has('voice')) c.setMode('voice');
+        if (q.get('heard')) c.speech(q.get('heard'));
       });
   }
 
@@ -129,6 +132,8 @@
     .then(function () { return window.Cueline ? null : add('../../src/parse.js'); })
     .then(function () { return add('script.js'); })
     .then(function () { return add('steady.js'); })
+    .then(function () { return add('numbers.js'); })
+    .then(function () { return add('follow.js'); })
     .then(function () { return add('strip.js'); })
     .then(start)
     .catch(function (e) { el.textContent = e.message; });

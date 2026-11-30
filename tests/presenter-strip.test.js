@@ -3,6 +3,8 @@ global.window = {};
 require('../src/parse.js');
 require('../mac/web/script.js');
 require('../mac/web/steady.js');
+require('../mac/web/numbers.js');
+require('../mac/web/follow.js');
 require('../mac/web/strip.js');
 const S = window.Presenter.script, P = window.Presenter;
 const assert = require('assert');

@@ -1,0 +1,161 @@
+// Word-for-word follower for the Presenter strip: fed the speech recogniser's running transcript, it moves
+// through the script one word at a time. Needs script.js and numbers.js loaded first.
+// Staying put is always better than a wrong jump: it moves only when several recent words agree.
+(function () {
+  const P = (window.Presenter = window.Presenter || {});
+
+  const TAIL = 8;          // heard tokens looked at
+  const BACK = 5;          // consecutive matches needed to move back
+  const FUZZY = 5;         // tokens this long (both) may differ by one edit
+  const SCALE = new Set(['hundred', 'thousand']);
+  const NUMWORD = new Set();
+  for (let i = 0; i < 100; i += i < 20 ? 1 : 10) NUMWORD.add(P.numbers.toWords(i)[0]);
+  const DIGITS = /^#?\d+$/;
+  const LETTERS = /^\p{L}+$/u;
+
+  /** Text tidied before tokenising: "1,000" -> "1000". (Hyphens already split tokens.) */
+  const prep = s => String(s).replace(/(\d),(?=\d{3}\b)/g, '$1');
+
+  /**
+   * Raw tokens -> canonical tokens [{ t, k, skip }], k = the raw token's index. Apostrophes go; numbers become words
+   * (so "64", "#64", "sixty four" and "sixty-four" read the same); "a hundred" -> "one hundred"; the filler "and"
+   * in "one hundred and five" goes. skip: a symbol token (v2, at&t) that may be passed over once.
+   */
+  function canon(raw) {
+    const out = [];
+    raw.forEach((tok, k) => {
+      const w = tok.replace(/'/g, '');
+      if (!w) return;
+      if (DIGITS.test(w)) {
+        const alts = P.numbers.expand([w])[0];
+        for (const x of alts[alts.length - 1]) out.push({ t: x, k, skip: false });
+      } else out.push({ t: w, k, skip: !LETTERS.test(w) });
+    });
+    const res = [];
+    for (let i = 0; i < out.length; i++) {
+      const c = out[i], next = out[i + 1], prev = res[res.length - 1];
+      if (c.t === 'a' && next && SCALE.has(next.t)) res.push({ t: 'one', k: c.k, skip: false });
+      else if (c.t === 'and' && prev && SCALE.has(prev.t) && next && NUMWORD.has(next.t)) continue;
+      else res.push(c);
+    }
+    return res;
+  }
+
+  /** At most one insertion, deletion or substitution apart. */
+  function near(a, b) {
+    if (Math.abs(a.length - b.length) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return edits + (a.length - i) + (b.length - j) <= 1;
+  }
+  const same = (a, b) => a === b || (a.length >= FUZZY && b.length >= FUZZY && near(a, b));
+
+  function createFollower(lines, { behind = 4, ahead = 40, agree = 3 } = {}) {
+    const { tokens } = P.script;
+    const S = [];       // script tokens: { t, line, w (index in line.shown), skip }
+    const first = [];   // per line, index in S of its first token (the next line's when it has none)
+    lines.forEach((ln, li) => {
+      first[li] = S.length;
+      const raw = [], word = [];
+      // Without {say:}, each token knows its shown word; with it, tokens map to shown words by order, clamped.
+      if (ln.say) tokens(prep(ln.say)).forEach((x, k) => { raw.push(x); word.push(Math.min(k, ln.shown.length - 1)); });
+      else ln.shown.forEach((s, wi) => tokens(prep(s)).forEach(x => { raw.push(x); word.push(wi); }));
+      for (const c of canon(raw)) S.push({ t: c.t, line: li, w: Math.max(0, word[c.k]), skip: c.skip });
+    });
+
+    let cur = -1;                   // index in S of the current word
+    let pos = { line: 0, word: 0 };
+    let lastText = null, lastH = [];
+    let mark = null;                // heard tokens ending with these came before a jump or a pause: they do not count
+    let H = [];                     // the heard tail being matched
+
+    /**
+     * How many heard tokens match, walking back from heard index h and script index e. budget: misses allowed
+     * (a wrong word or an extra heard word; never a script word left out, which would let old words bridge a gap
+     * and agree with a place further on); skips: symbol tokens that may be passed over,
+     * said as up to 2 words or not at all. At the top the last heard word itself must match. Stops below hMin.
+     */
+    function walk(h, e, budget, skips, top, hMin) {
+      if (h < hMin || e < 0) return 0;
+      const s = S[e].t, heard = H[h];
+      if (same(s, heard)) return 1 + walk(h - 1, e - 1, budget, skips, false, hMin);
+      let best = 0;
+      if (h > hMin && H[h - 1] + heard === s) best = 2 + walk(h - 2, e - 1, budget, skips, false, hMin);   // "code base"
+      if (e > 0 && S[e - 1].t + s === heard) best = Math.max(best, 1 + walk(h - 1, e - 2, budget, skips, false, hMin));
+      if (top) return best;
+      if (S[e].skip && skips) for (let d = 0; d <= 2; d++) best = Math.max(best, walk(h - d, e - 1, budget, 0, false, hMin));
+      if (budget) {
+        best = Math.max(best, walk(h - 1, e - 1, 0, skips, false, hMin), walk(h - 1, e, 0, skips, false, hMin));
+      }
+      return best;
+    }
+
+    const result = moved => ({ line: pos.line, word: pos.word, moved });
+    const heardTokens = text => canon(tokens(prep(text))).map(c => c.t);
+
+    /** Mark what has been heard so far (all but the last word, which the recogniser may still change). */
+    function setMark() { mark = lastH.length > 1 ? lastH.slice(-4, -1) : null; }
+
+    /** Heard tokens after the mark; all of them when the mark is gone (a new or trimmed transcript). */
+    function afterMark(all) {
+      if (!mark) return all;
+      outer: for (let j = all.length - mark.length; j >= 0; j--) {
+        for (let m = 0; m < mark.length; m++) if (all[j + m] !== mark[m]) continue outer;
+        return all.slice(j + mark.length);
+      }
+      return all;
+    }
+
+    const api = {
+      /** The recogniser's running transcript -> { line, word, moved }. */
+      hear(text) {
+        text = String(text || '');
+        if (text === lastText || !S.length) return result(false);
+        lastText = text;
+        lastH = heardTokens(text);
+        H = afterMark(lastH).slice(-TAIL);
+        const last = H.length - 1;
+        if (last < 0) return result(false);
+        let best = null;
+        const lo = Math.max(0, cur - behind), hi = Math.min(S.length - 1, cur + ahead);
+        for (let e = lo; e <= hi; e++) {
+          const strict = walk(last, e, 0, 1, true, 0);
+          if (!strict) continue;
+          const d = e - cur;
+          let score = strict;
+          if (d > 0 && strict < agree) {
+            if (walk(last, e, 1, 1, true, Math.max(0, last - 3)) < agree) continue;   // 3 of the last 4
+            score = agree - 0.5;
+          } else if (d < 0 && strict < BACK) continue;
+          // Most agreement wins; on a tie, the nearest (staying put is nearest of all).
+          if (!best || score > best.score || (score === best.score && Math.abs(d) < Math.abs(best.d))) best = { e, d, score };
+        }
+        if (!best || best.d === 0) return result(false);
+        cur = best.e; pos = { line: S[cur].line, word: S[cur].w }; mark = null;
+        return result(true);
+      },
+      /** To a line's first word. Words heard so far no longer count. */
+      jump(line) {
+        const li = Math.max(0, Math.min(lines.length - 1, Math.trunc(line) || 0));
+        cur = first[li] < S.length && S[first[li]].line === li ? first[li] : first[li] - 1;
+        pos = { line: li, word: 0 };
+        setMark();
+      },
+      /** A transcript heard while paused: its words never count. */
+      ignore(text) {
+        lastText = String(text || '');
+        lastH = heardTokens(lastText);
+        setMark();
+      },
+      position() { return { line: pos.line, word: pos.word }; },
+    };
+    api.jump(0);
+    return api;
+  }
+
+  P.createFollower = createFollower;
+})();

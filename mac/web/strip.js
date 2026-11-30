@@ -1,5 +1,6 @@
 // The Presenter strip: draws the top bar, the script lines and the progress line, and runs the steady/voice
-// controller. Needs script.js and steady.js loaded first. The controller never touches the DOM, so Node can test it.
+// controller. Needs script.js, steady.js, numbers.js and follow.js loaded first. The controller never touches the
+// DOM, so Node can test it.
 (function () {
   const P = (window.Presenter = window.Presenter || {});
 
@@ -82,6 +83,7 @@
   function createController({ render, post, now, style }) {
     let script = null;             // { title, lines, warnings }
     let steady = null;
+    let follower = null;           // voice mode: follows the transcript word for word
     let mode = 'steady';
     let listening = true;          // voice mode: listening or paused
     let cur = 0, progress = 0;
@@ -99,7 +101,8 @@
 
     function draw() {
       if (!script) return;
-      const html = renderStrip({ title: script.title, lines: script.lines, current: cur, progress, word: null,
+      const word = mode === 'voice' ? follower.position().word : null;
+      const html = renderStrip({ title: script.title, lines: script.lines, current: cur, progress, word,
         pill: pillText(), paused: !playing() });
       if (html !== lastHtml) { lastHtml = html; render(html); }
     }
@@ -108,6 +111,9 @@
       if (script && mode === 'steady') {
         const a = steady.at(now());
         cur = a.line; progress = a.progress;
+      } else if (script) {
+        const p = follower.position();
+        cur = p.line; progress = p.word / script.lines[cur].shown.length;
       }
       draw();
       if (!script) return;
@@ -121,7 +127,7 @@
     function goto(i) {
       if (!script) return;
       cur = clamp(Math.trunc(i) || 0, 0, script.lines.length - 1); progress = 0;
-      steady.jump(cur, now());
+      if (mode === 'voice') follower.jump(cur); else steady.jump(cur, now());
       sync();
     }
 
@@ -134,6 +140,7 @@
         if (!s.title) s.title = String(name).replace(/\.[^./]+$/, '');
         script = s; cur = 0; progress = 0; lastPos = ''; lastHtml = null;
         steady = P.createSteady(s.lines, { factor });
+        follower = P.createFollower(s.lines);
         factor = steady.factor();
         post({ type: 'loaded', title: s.title, lines: s.lines.length, warnings: s.warnings });
         sync();
@@ -165,7 +172,7 @@
         if (m !== 'steady' && m !== 'voice') return;
         if (m === mode) return;
         if (script) {
-          if (m === 'voice') { steady.pause(now()); listening = true; }
+          if (m === 'voice') { steady.pause(now()); listening = true; follower.jump(cur); }
           else steady.jump(cur, now());
         }
         mode = m; sync();
@@ -186,6 +193,12 @@
       slower() { step(-0.05); },
       faster() { step(0.05); },
       tick: sync,
+      /** Voice mode: the recogniser's running transcript. Moves word by word; heard while paused, it never counts. */
+      speech(text) {
+        if (!script || mode !== 'voice') return;
+        if (!listening) { follower.ignore(text); return; }
+        if (follower.hear(text).moved) sync();
+      },
       setStatus(text) { override = String(text || ''); draw(); },
       /** The current line's effective words per minute (null before a script loads). */
       wpm() { return script ? Math.round(script.lines[cur].wpm * factor) : null; },
