@@ -88,4 +88,58 @@ func voiceChecks() {
         let d = Throttle.delay(now: 5.04, lastSent: 5)
         precondition(abs(d - 0.06) < 1e-9, "waits the rest of the tenth: \(d)")
     }
+
+    check("a final that covers only the front keeps the later volatile words") {
+        var t = RunningTranscript()
+        t.volatile([.init("your", 0.0), .init(" script", 0.3), .init(" floats", 0.6), .init(" here", 0.9)], end: 1.2)
+        precondition(t.text == "your script floats here", t.text)
+        t.final("Your script", end: 0.6)
+        precondition(t.text == "Your script floats here", "trailing words must not vanish: \(t.text)")
+        t.volatile([.init("floats", 0.6), .init(" here", 0.9), .init(" while", 1.2)], end: 1.5)
+        precondition(t.text == "Your script floats here while", t.text)
+    }
+
+    check("a final that covers the whole volatile result replaces it") {
+        var t = RunningTranscript()
+        t.volatile([.init("so you never", 2.0)], end: 3.0)
+        t.final("So you never.", end: 3.0)
+        precondition(t.text == "So you never.", t.text)
+        t.volatile([.init("lose", 3.1)], end: 3.4)
+        precondition(t.text == "So you never. lose", t.text)
+    }
+
+    check("without word times a longer volatile result is kept whole") {
+        var t = RunningTranscript()
+        t.volatile([.init("a b c d", nil)], end: 4)
+        t.final("a b", end: 2)
+        precondition(t.text.hasSuffix("a b c d"), "kept until the next volatile result: \(t.text)")
+    }
+
+    check("the running transcript never loses its last words over a straight read") {
+        var t = RunningTranscript()
+        let words = "your script floats here while you talk so you never lose your place".split(separator: " ").map(String.init)
+        var last = 0, settled = 0   // word i is heard from second i; the volatile range starts where finals end
+        for i in 0..<words.count {
+            t.volatile((settled...i).map { .init(($0 == settled ? "" : " ") + words[$0], Double($0)) }, end: Double(i + 1))
+            if i % 4 == 3 {   // a final arrives covering all but the newest word
+                t.final(words[settled..<i].joined(separator: " "), end: Double(i))
+                settled = i
+            }
+            let n = t.text.split(separator: " ").count
+            precondition(n >= last, "the transcript shrank at word \(i): \(t.text)")
+            precondition(t.text.hasSuffix(words[i]), "lost the last word at \(i): \(t.text)")
+            last = n
+        }
+    }
+
+    check("clearing the running transcript starts it empty") {
+        var t = RunningTranscript()
+        t.final("old words", end: 1)
+        t.volatile([.init("more", 1)], end: 2)
+        t.clear()
+        precondition(t.text == "")
+        let long = String(repeating: "word ", count: 80)
+        t.final(long, end: 5)
+        precondition(t.text.count <= Transcript.limit)
+    }
 }

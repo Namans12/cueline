@@ -96,9 +96,9 @@ import PresenterCore
     static func speechCheck() async {
         let (all, current) = await languages(stored: nil)
         var line = "system=\(systemLocale.identifier) default=\(current.identifier) onDeviceLanguages=\(all.count)"
-        if #available(macOS 26, *), SpeechTranscriber.isAvailable {
-            let t = SpeechTranscriber(locale: current, transcriptionOptions: [], reportingOptions: [.volatileResults], attributeOptions: [])
-            line = "backend=SpeechAnalyzer " + line + " model=\(await AssetInventory.status(forModules: [t]))"
+        if #available(macOS 26, *) {
+            let t = DictationTranscriber(locale: current, preset: .progressiveLongDictation)
+            line = "backend=SpeechAnalyzer(DictationTranscriber) " + line + " model=\(await AssetInventory.status(forModules: [t]))"
         } else {
             line = "backend=SFSpeechRecognizer(on-device only) " + line
         }

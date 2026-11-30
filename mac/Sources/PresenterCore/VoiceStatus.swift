@@ -1,7 +1,7 @@
 import Foundation
 
 /// The voice mode's state, as the strip shows it. Every failure switches the strip back to steady pace.
-public enum VoiceStatus: Equatable, Sendable {
+public enum VoiceStatus: Error, Equatable, Sendable {
     case off
     case gettingReady
     case listening

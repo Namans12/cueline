@@ -36,3 +36,45 @@ public enum Throttle {
         return max(0, lastSent + interval - now)
     }
 }
+
+/// Finalized text plus the latest volatile result, as the recogniser revises it. A final result often covers only
+/// the front of what the last volatile result covered: the volatile words after it stay until the next volatile
+/// result replaces them, so the transcript never loses its last words (which could step the follower back).
+public struct RunningTranscript: Sendable {
+    /// Part of a volatile result: its text (with any leading space) and when its audio starts, in seconds.
+    public struct Piece: Equatable, Sendable {
+        public var text: String
+        public var start: Double?
+        public init(_ text: String, _ start: Double?) { self.text = text; self.start = start }
+    }
+
+    private var finalText = ""
+    private var pieces: [Piece] = []
+    private var volatileEnd = 0.0
+
+    public init() {}
+
+    public var text: String { Transcript.running(final: finalText, volatile: pieces.map { $0.text }.joined()) }
+
+    /// A volatile result replaces the previous one. `end`: where its audio ends.
+    public mutating func volatile(_ pieces: [Piece], end: Double) {
+        self.pieces = pieces
+        volatileEnd = end
+    }
+
+    /// A final result is added. Volatile words starting at or after its end stay; when the volatile result ends
+    /// at or before it, all of it goes. Without word times, a longer volatile result stays whole until replaced.
+    public mutating func final(_ text: String, end: Double) {
+        finalText = Transcript.running(final: finalText, volatile: text, limit: 1000)
+        if volatileEnd <= end { pieces = []; return }
+        if pieces.allSatisfy({ $0.start != nil }) {
+            pieces = pieces.filter { $0.start! >= end - 1e-6 }
+        }
+    }
+
+    public mutating func clear() {
+        finalText = ""
+        pieces = []
+        volatileEnd = 0
+    }
+}

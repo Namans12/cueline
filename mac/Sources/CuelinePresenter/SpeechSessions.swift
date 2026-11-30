@@ -50,18 +50,20 @@ final class AnalyzerFeeder: @unchecked Sendable {
     func finish() { input.finish() }
 }
 
-/// macOS 26 and later: SpeechAnalyzer with SpeechTranscriber, which only ever runs on this Mac.
+/// macOS 26 and later: SpeechAnalyzer with DictationTranscriber, which only ever runs on this Mac. Measured on
+/// macOS 27 with a recorded read of the sample, it updates every 0.2 to 0.3 s; SpeechTranscriber came in bursts
+/// about once a second (every four seconds without fastResults).
 @available(macOS 26, *)
 @MainActor final class AnalyzerSession: SpeechSession {
     private let emit: (String) -> Void
     private let reset: () -> Void
     private let failed: (VoiceStatus) -> Void
-    private var transcriber: SpeechTranscriber?
+    private var transcriber: DictationTranscriber?
     private var format: AVAudioFormat?
     private var analyzer: SpeechAnalyzer?
     private var feeder: AnalyzerFeeder?
     private var results: Task<Void, Never>?
-    private var finalText = "", volatileText = ""
+    private var transcript = RunningTranscript()
     private var ignoreBefore = CMTime.zero      // results from audio before this were heard before a clear
     private var language = ""
 
@@ -71,11 +73,11 @@ final class AnalyzerFeeder: @unchecked Sendable {
 
     func prepare(locale: Locale, status: @escaping (VoiceStatus) -> Void) async throws {
         language = Speech.languageName(locale)
-        guard let l = await SpeechTranscriber.supportedLocale(equivalentTo: locale) else { throw VoiceStatus.noOnDeviceModel(language) }
-        // Volatile results as words are heard; fastResults makes them arrive about every second instead of
-        // every four seconds (measured on macOS 27 with a recorded read of the sample).
-        let t = SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
-                                  attributeOptions: [])
+        guard let l = await DictationTranscriber.supportedLocale(equivalentTo: locale) else { throw VoiceStatus.noOnDeviceModel(language) }
+        // Volatile results as words are heard, each word with its audio time (so a final result can keep the
+        // volatile words after it).
+        let t = DictationTranscriber(locale: l, contentHints: [], transcriptionOptions: [.punctuation],
+                                     reportingOptions: [.volatileResults], attributeOptions: [.audioTimeRange])
         switch await AssetInventory.status(forModules: [t]) {
         case .unsupported: throw VoiceStatus.noOnDeviceModel(language)
         case .installed: break
@@ -109,9 +111,7 @@ final class AnalyzerFeeder: @unchecked Sendable {
         self.analyzer = analyzer
         results = Task { [weak self] in
             do {
-                for try await r in t.results {
-                    self?.take(String(r.text.characters), from: r.range.start, final: r.isFinal)
-                }
+                for try await r in t.results { self?.take(r) }
             } catch is CancellationError {
             } catch {
                 speechLog.error("results: \(error.localizedDescription, privacy: .public)")
@@ -124,19 +124,35 @@ final class AnalyzerFeeder: @unchecked Sendable {
         sink.set { feeder.feed($0) }
     }
 
-    private func take(_ text: String, from start: CMTime, final: Bool) {
-        guard CMTimeCompare(start, ignoreBefore) >= 0 else { return }
-        if final {
-            finalText = Transcript.running(final: finalText, volatile: text, limit: 1000)
-            volatileText = ""
+    private func take(_ r: DictationTranscriber.Result) {
+        guard CMTimeCompare(r.range.start, ignoreBefore) >= 0 else { return }
+        let end = r.range.end.seconds
+        if r.isFinal {
+            transcript.final(String(r.text.characters), end: end)
         } else {
-            volatileText = text
+            transcript.volatile(Self.pieces(r.text, from: r.range.start.seconds), end: end)
         }
-        emit(Transcript.running(final: finalText, volatile: volatileText))
+        emit(transcript.text)
+    }
+
+    /// The result's text split where its word times start; text without a time joins the piece before it.
+    private static func pieces(_ text: AttributedString, from start: Double) -> [RunningTranscript.Piece] {
+        var out: [RunningTranscript.Piece] = []
+        for run in text.runs {
+            let s = String(text[run.range].characters)
+            if let t = run.attributes[AttributeScopes.SpeechAttributes.TimeRangeAttribute.self] {
+                out.append(.init(s, t.start.seconds))
+            } else if out.isEmpty {
+                out.append(.init(s, start))
+            } else {
+                out[out.count - 1].text += s
+            }
+        }
+        return out
     }
 
     func clear() {
-        finalText = ""; volatileText = ""
+        transcript.clear()
         let now = feeder?.fed ?? .zero
         ignoreBefore = now
         reset()
@@ -212,13 +228,14 @@ final class AnalyzerFeeder: @unchecked Sendable {
         })
     }
 
-    /// The result block runs on the recogniser's queue: it copies out what it needs and hops to the main actor.
+    /// The result block runs on the recogniser's queue: it copies out what it needs and hops to the main queue,
+    /// which keeps partial results in order.
     nonisolated private static func handler(_ id: Int, _ deliver: @escaping @MainActor (Int, String?, Bool) -> Void)
         -> @Sendable (SFSpeechRecognitionResult?, (any Error)?) -> Void {
         { result, error in
             let text = result?.bestTranscription.formattedString
             let done = error != nil || result?.isFinal == true
-            Task { @MainActor in deliver(id, text, done) }
+            DispatchQueue.main.async { MainActor.assumeIsolated { deliver(id, text, done) } }
         }
     }
 

@@ -1,11 +1,10 @@
+import AppKit
 import AVFoundation
 import Speech
 import os
 import PresenterCore
 
 let speechLog = Logger(subsystem: "app.cueline.presenter", category: "speech")
-
-extension VoiceStatus: Error {}
 
 /// Where the audio thread sends microphone buffers. Read under a lock because the session swaps it.
 final class AudioSink: @unchecked Sendable {
@@ -35,7 +34,7 @@ final class AudioSink: @unchecked Sendable {
     var onReset: () -> Void = {}
     var onStatus: (VoiceStatus) -> Void = { _ in }
 
-    private var engine = AVAudioEngine()
+    private var engine: AVAudioEngine?        // a new one each time the microphone starts
     private let sink = AudioSink()
     private var session: SpeechSession?
     private var generation = 0          // bumped by stop, so an older start that is still waiting gives up
@@ -43,6 +42,7 @@ final class AudioSink: @unchecked Sendable {
     private var paused = false
     private var tapInstalled = false
     private var configObserver: NSObjectProtocol?
+    private var wakeObserver: NSObjectProtocol?
 
     private var pending: String?
     private var lastSent = ""
@@ -55,7 +55,7 @@ final class AudioSink: @unchecked Sendable {
 
     /// Languages this Mac can recognise on-device (some may need Apple's download on first use).
     static func onDeviceLocales() async -> [Locale] {
-        if #available(macOS 26, *), SpeechTranscriber.isAvailable { return await SpeechTranscriber.supportedLocales }
+        if #available(macOS 26, *) { return await DictationTranscriber.supportedLocales }
         return SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }
     }
 
@@ -77,7 +77,7 @@ final class AudioSink: @unchecked Sendable {
             self.fail(st, gen)
         }
         let s: SpeechSession
-        if #available(macOS 26, *), SpeechTranscriber.isAvailable {
+        if #available(macOS 26, *) {
             s = AnalyzerSession(emit: emit, reset: reset, failed: failed)
         } else {
             s = LegacySession(emit: emit, reset: reset, failed: failed)
@@ -96,6 +96,12 @@ final class AudioSink: @unchecked Sendable {
             speechLog.error("start failed: \(error.localizedDescription, privacy: .public)")
             return fail(.interrupted, gen)
         }
+        if wakeObserver == nil {
+            wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
+                                                                             object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restartAudio("the Mac woke") }
+            }
+        }
         onStatus(.listening)
     }
 
@@ -107,7 +113,7 @@ final class AudioSink: @unchecked Sendable {
         session = nil
         pending = nil
         lastSent = ""
-        if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
+        if let o = wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(o); wakeObserver = nil }
     }
 
     /// Pausing stops the microphone; resuming starts it again.
@@ -132,40 +138,48 @@ final class AudioSink: @unchecked Sendable {
 
     // MARK: audio
 
+    /// Starts a fresh engine every time: after a route change (AirPods switching to call mode, a microphone
+    /// plugged in) an old engine's formats can be stale, and a tap with a stale format crashes. The tap takes
+    /// whatever format the input gives (format nil); the session converts it.
     private func startAudio() throws {
-        let node = engine.inputNode
-        let format = node.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw VoiceStatus.cannotListen }
-        if !tapInstalled { Self.installTap(node, format, sink); tapInstalled = true }
-        engine.prepare()
-        do { try engine.start() } catch {
+        let e = AVAudioEngine()
+        engine = e
+        let node = e.inputNode
+        let hardware = node.inputFormat(forBus: 0)
+        guard hardware.sampleRate > 0, hardware.channelCount > 0 else { throw VoiceStatus.cannotListen }
+        Self.installTap(node, sink)
+        tapInstalled = true
+        configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
+                                                                object: e, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.restartAudio("the audio input changed") }
+        }
+        e.prepare()
+        do { try e.start() } catch {
             speechLog.error("audio engine: \(error.localizedDescription, privacy: .public)")
             throw VoiceStatus.cannotListen
-        }
-        if configObserver == nil {
-            // A microphone plugged in or out stops the engine: start it again with the new input.
-            configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
-                                                                    object: engine, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.audioChanged() }
-            }
         }
     }
 
     private func stopAudio() {
-        engine.stop()
-        if tapInstalled { engine.inputNode.removeTap(onBus: 0); tapInstalled = false }
+        if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
+        guard let e = engine else { return }
+        e.stop()
+        if tapInstalled { e.inputNode.removeTap(onBus: 0); tapInstalled = false }
+        engine = nil
     }
 
-    private func audioChanged() {
-        guard running, !paused else { return }
-        speechLog.info("audio configuration changed; restarting the microphone")
+    /// The input changed or the Mac woke: listen again with a new engine. Words from before never count.
+    private func restartAudio(_ why: String) {
+        guard running, !paused, session != nil else { return }
+        speechLog.info("restarting the microphone: \(why, privacy: .public)")
         stopAudio()
+        session?.clear()
         do { try startAudio() } catch { fail(.cannotListen, generation) }
     }
 
     /// The tap block runs on the audio thread, so it is made outside the main actor.
-    nonisolated private static func installTap(_ node: AVAudioInputNode, _ format: AVAudioFormat, _ sink: AudioSink) {
-        node.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in sink.send(buffer) }
+    nonisolated private static func installTap(_ node: AVAudioInputNode, _ sink: AudioSink) {
+        node.installTap(onBus: 0, bufferSize: 2048, format: nil) { buffer, _ in sink.send(buffer) }
     }
 
     // MARK: permissions (asked on first use; the callbacks come on other threads)
