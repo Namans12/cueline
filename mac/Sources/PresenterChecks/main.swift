@@ -230,3 +230,12 @@ check("stored frame is validated") {
     precondition(Geometry.validFrame([100, 700, 700, 200], screens: screens) != nil)   // top exactly on the edge
     precondition(Geometry.validFrame([100, 750, 700, 200], screens: screens) == nil)   // top above the screen
 }
+
+check("visible lines snap from a dragged height") {
+    for n in 2...5 { precondition(Geometry.visibleLines(forHeight: Geometry.height(visible: n, textSize: 28), textSize: 28) == n) }
+    precondition(Geometry.visibleLines(forHeight: 10, textSize: 28) == 2)
+    precondition(Geometry.visibleLines(forHeight: 5000, textSize: 28) == 5)
+    let mid = (Geometry.height(visible: 3, textSize: 36) + Geometry.height(visible: 4, textSize: 36)) / 2
+    precondition(Geometry.visibleLines(forHeight: mid - 1, textSize: 36) == 3)
+    precondition(Geometry.visibleLines(forHeight: mid + 1, textSize: 36) == 4)
+}

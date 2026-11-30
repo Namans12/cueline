@@ -6,6 +6,11 @@ public enum Geometry {
         Double(visible) * textSize * 1.28 + Double(visible) * textSize * 0.6 + 44
     }
 
+    /// The number of visible lines (2 to 5) whose strip height is closest to a dragged height.
+    public static func visibleLines(forHeight h: Double, textSize: Double) -> Int {
+        (2...5).min { abs(height(visible: $0, textSize: textSize) - h) < abs(height(visible: $1, textSize: textSize) - h) } ?? 3
+    }
+
     /// Frame in AppKit screen coordinates (origin bottom-left).
     public static func defaultFrame(in visible: CGRect, width: Double = 760, height: Double) -> CGRect {
         let w = min(width, Double(visible.width) - 32)

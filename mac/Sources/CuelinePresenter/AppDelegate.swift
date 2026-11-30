@@ -39,8 +39,16 @@ import PresenterCore
     private func buildPanel() {
         panel = StripPanel(frame: initialFrame())
         panel.delegate = self
-        let content = NSView(frame: NSRect(origin: .zero, size: panel.frame.size))
+        let content = controller.container
+        content.frame = NSRect(origin: .zero, size: panel.frame.size)
         content.autoresizingMask = [.width, .height]
+        controller.webView.textSize = { [weak self] in self?.settings.textSize ?? 28 }
+        controller.webView.onVisibleLines = { [weak self] n in
+            guard let self else { return }
+            var s = self.settings
+            s.visible = n
+            self.apply(s)
+        }
         controller.webView.frame = content.bounds
         content.addSubview(controller.webView)
         panel.contentView = content
