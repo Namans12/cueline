@@ -49,4 +49,18 @@ func lookChecks() {
         s.lookOpacity = 0.5
         precondition(s.opacity == 0.5 && s.paperOpacity == 0.4)
     }
+
+    check("a look change is any change of the look or either look's opacity") {
+        let a = PresenterSettings()
+        var b = a
+        precondition(!b.lookDiffers(from: a))
+        b.textSize = 40; b.factor = 1.2
+        precondition(!b.lookDiffers(from: a), "text size and pace are not the look")
+        b = a; b.paperOpacity = 0.5
+        precondition(b.lookDiffers(from: a), "Cueline paper's opacity is part of the look")
+        b = a; b.opacity = 0.5
+        precondition(b.lookDiffers(from: a))
+        b = a; b.theme = "glass"
+        precondition(b.lookDiffers(from: a))
+    }
 }

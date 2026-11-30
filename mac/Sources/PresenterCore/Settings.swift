@@ -108,6 +108,11 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
 
     /// Glass's real blur behind the page: full at the default opacity (0.85) and above, fading in proportion below
     /// it, so a see-through Glass strip shows the screen behind.
+    /// True when the look (which look, or either look's opacity) differs, so the strip's shadow must be redrawn.
+    public func lookDiffers(from o: PresenterSettings) -> Bool {
+        theme != o.theme || opacity != o.opacity || paperOpacity != o.paperOpacity
+    }
+
     public var glassBlurAlpha: Double { min(1, max(0, opacity) / 0.85) }
 
     public func save(_ d: UserDefaults) {

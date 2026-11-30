@@ -112,14 +112,21 @@ import PresenterCore
         settings = new
         settings.save(.standard)
         if old.textSize != new.textSize { applyLayout() }
-        if old.theme != new.theme || old.opacity != new.opacity { applyLook() }
+        let lookChanged = new.lookDiffers(from: old)
+        if lookChanged { applyLook() }
         if old.speechLocale != new.speechLocale { voice.languageChanged() }
-        configurePage()
+        configurePage(redrawShadow: lookChanged)
     }
 
-    private func configurePage() {
-        controller.send("configure", ["theme": settings.theme, "textSize": settings.textSize, "opacity": settings.opacity,
-                                      "paperOpacity": settings.paperOpacity, "defaultWpm": settings.defaultWpm])
+    /// Sends the settings to the page. `redrawShadow`: the look changed, so once the page has applied it (its
+    /// call has run, then one more turn of the run loop for it to draw) the panel's shadow is made again from it.
+    private func configurePage(redrawShadow: Bool = false) {
+        let cfg: [String: Any] = ["theme": settings.theme, "textSize": settings.textSize, "opacity": settings.opacity,
+                                  "paperOpacity": settings.paperOpacity, "defaultWpm": settings.defaultWpm]
+        guard redrawShadow else { controller.send("configure", cfg); return }
+        controller.send(then: { [weak self] in
+            DispatchQueue.main.async { self?.panel.invalidateShadow() }
+        }, "configure", cfg)
     }
 
     /// The height is the user's; it only grows when the text size needs more room than the strip has.
@@ -137,14 +144,13 @@ import PresenterCore
     private func applyLook() {
         controller.glass.isHidden = settings.theme != "glass"
         controller.glass.alphaValue = CGFloat(settings.glassBlurAlpha)
-        panel.invalidateShadow()   // the shadow follows the new look's shape and opacity
     }
 
     // MARK: messages from the page
 
     private func pageReady() {
         // The page's first "loaded" is the built-in sample; our script comes after it.
-        configurePage()
+        configurePage(redrawShadow: true)
         voice.pageStarted()
         if let s = settings.lastScript {
             phase = .restoring
