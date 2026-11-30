@@ -169,3 +169,18 @@ check("default frame is centred and 8 pt from the top") {
     let g = Geometry.defaultFrame(in: narrow, width: 760, height: 200)
     precondition(g.width == 468 && g.minX >= 0 && g.maxX <= 500)
 }
+
+check("bridge call survives NaN and infinity") {
+    precondition(Bridge.call("setFactor", [Double.nan]) == "presenter.setFactor(null)")
+    precondition(Bridge.call("x", [Double.infinity, ["a": -Double.infinity]]) == "presenter.x(null,{\"a\":null})")
+}
+
+check("stored frame is validated") {
+    let screens = [CGRect(x: 0, y: 0, width: 1440, height: 900)]
+    precondition(Geometry.validFrame([100, 100, 700, 200], screens: screens) != nil)
+    precondition(Geometry.validFrame(nil, screens: screens) == nil)
+    precondition(Geometry.validFrame([1, 2, 3], screens: screens) == nil)
+    precondition(Geometry.validFrame([.nan, 0, 700, 200], screens: screens) == nil)
+    precondition(Geometry.validFrame([5000, 5000, 700, 200], screens: screens) == nil)
+    precondition(Geometry.validFrame([0, 0, 0, 200], screens: screens) == nil)
+}

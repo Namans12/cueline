@@ -137,3 +137,7 @@ GitHub Actions runs the same on every push (`.github/workflows/test.yml`). No de
 ## License
 
 MIT
+
+## Presenting on a Mac
+
+A small Mac menu bar app shows your script in a strip that stays out of screen shares and never steals focus from your slides. See [mac/README.md](mac/README.md).
