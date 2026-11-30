@@ -1,6 +1,6 @@
 # Cueline Presenter (Mac): design
 
-Date: 30 Nov 2026. Status: approved by the user on 30 Nov 2026, with the proposed default keys and the name "Cueline Presenter".
+Date: 30 Nov 2026. Status: approved by the user on 30 Nov 2026, with the proposed default keys and the name "Cueline Presenter". Updated 1 Dec 2026 to match what was built and signed off; the sections "As built" and "Known limits" below are the current word where they differ from earlier text.
 
 ## Why
 
@@ -21,10 +21,11 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 
 ```
   ┌──────────────── (just under the camera) ─────────────────┐
+  │ ≡ Cueline  Talk · Intro          (Steady · 100%)  2 / 23 │  top bar
   │   Every codebase is built on decisions.                  │  past, dimmed
-  │ ▶ A patch can pass review and still break one.           │  current, lit as spoken
+  │   A patch can pass review and still break one.           │  current, lit as spoken
   │   Patch Precedent checks it against the ADR behind it.   │  next
-  │                                 ● Voice · ⌃⌥Space pause  │  status
+  │ ───────────                                            ◢ │  progress, grip
   └──────────────────────────────────────────────────────────┘
 ```
 
@@ -33,13 +34,13 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 - The strip is always excluded from screen capture (`sharingType = .none`). There is no setting to turn this off.
 - The strip floats above every window, including a full-screen PowerPoint slideshow and full-screen Teams, and shows on every Space.
 - The strip never takes focus. Clicking it, dragging it or pressing the app's keys leaves PowerPoint or Teams as the active app.
-- Scripts in Cueline's formats load by Open, by drag-and-drop onto the strip, or by paste: Cueline Markdown, plain text, `.srt`, `.vtt`, JSON. They are read by Cueline's own `src/parse.js`, so both apps read a script the same way.
+- Scripts in Cueline's formats load by Open, by drag-and-drop onto the strip, or by paste: Cueline Markdown, plain text, `.srt`, `.vtt`, JSON. They are read by Cueline's own `src/parse.js`, so both apps read a script the same way. Word (`.docx`, `.doc`) and `.rtf` files are converted to plain text on the Mac by Swift, one paragraph per line, then read the same way.
 - Section headings and `>` notes show dimmed and are never followed by voice. `{say: ...}` text is what the voice mode listens for; the written text is what is shown.
 - Video times in a script are ignored: there is no video while presenting. Every line is timed from its word count at the current pace (`wpm` from the script or the app's setting; `{wpm: n}` on a heading and `{pause: n}` still apply).
 - Steady pace and word-for-word voice following, both with pause and resume.
 - Global keys for: pause/resume, back one line, forward one line, slower, faster, show/hide the strip.
-- A menu bar icon for: Open script, Paste script, recent scripts, mode (Steady / Follow my voice), pace, show/hide the strip, settings, quit.
-- Settings: text size, number of lines shown (2 to 5), strip opacity, default pace, the keys.
+- A menu bar icon for: Open script, Paste script, recent scripts, Copy AI Prompt, mode (Steady / Follow my voice), pace, show/hide the strip, settings, quit.
+- Settings: the full control panel (see "As built"): the script, playback, the look, text size, the speech language and the keys.
 - The app remembers the strip's position and size, the last script, the line reached in it, and the settings.
 
 ## Non-goals
@@ -47,7 +48,7 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 - Windows or Linux.
 - Recording audio or video, or anything to do with Cueline's video sync, takes or exports.
 - Editing scripts inside the app (paste replaces; editing happens in Cueline or a text editor).
-- `.docx` scripts in the first version (Cueline loads JSZip from a CDN for those; this app makes no network requests).
+- Any network use for scripts (Cueline's web app loads JSZip from a CDN for `.docx`; this app converts Word files with macOS instead and makes no network requests).
 - App Store, notarisation or distribution to others. It is built and run on the user's Mac.
 
 ## Anti-goals (a failure even if it works)
@@ -68,8 +69,8 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 
 **Where:** in the Cueline repository, in a new `mac/` folder, so the strip page can use Cueline's `src/parse.js` and styles directly instead of a copy that drifts. Cueline's web app files are not changed, except that `parse.js` may gain extra exports (for example its timing function) if every existing test still passes. (My call: same repo, to keep one parser.)
 
-**Swift side (`mac/`)**, built with Swift Package Manager from the command line plus a script (`mac/build.sh`) that assembles and ad-hoc signs `Cueline Presenter.app`. No Xcode project; the Mac has the Swift toolchain but not Xcode.
-- The window: an `NSPanel`, borderless and non-activating, `sharingType = .none`, a window level above full-screen apps, collection behaviour that joins all Spaces and full-screen spaces, movable by dragging, resizable, with a translucent dark background.
+**Swift side (`mac/`)**, built with Swift Package Manager from the command line plus a script (`mac/build.sh`) that assembles and ad-hoc signs `Cueline.app` (the app is named Cueline). No Xcode project; the Mac has the Swift toolchain but not Xcode.
+- The window: an `NSPanel`, borderless and non-activating, `sharingType = .none`, a window level above full-screen apps, collection behaviour that joins all Spaces and full-screen spaces, movable by dragging, resizable, in one of two looks (see "As built").
 - The content: a `WKWebView` that loads only files bundled in the app. All other navigation and network requests are blocked.
 - Keys: registered with Carbon's `RegisterEventHotKey`, which needs no Accessibility permission.
 - Menu bar: an `NSStatusItem`. The app runs as a menu bar app with no Dock icon (`LSUIElement`). (My call.)
@@ -77,7 +78,7 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 - Permissions: microphone and speech recognition, asked only when the user first turns on the voice mode, with plain usage strings.
 
 **Web side (`mac/web/`)**
-- `strip.html`, `strip.css`, `strip.js`: draws the visible lines in Cueline's style (the `.l` line, its fill gradient, past and next colours, dimmed notes), scrolls so the current line stays at the reading position, and shows a small status (mode, paused, pace).
+- `strip.html`, `strip.css`, `strip.js`: draws the visible lines in Cueline's style (the `.l` line, its fill gradient, past and next colours, dimmed notes), scrolls so the current line stays at the reading position, and shows a small status pill (see "As built").
 - Steady pace runs its clock in the page, like Cueline, so the fill is smooth; Swift sends play, pause, pace and jump commands.
 - `follow.js`: the word matcher (below). It runs in the page so it shares Cueline's word splitting and can be tested with Node like Cueline's other tests. Swift sends it the recogniser's partial transcripts; it decides the position and redraws.
 - Fonts: Inter is bundled with the app (SIL Open Font License) so the strip looks like Cueline with no network. (My call.)
@@ -94,20 +95,40 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 
 ## Calls made after the builder check (mine, open to correction)
 
-- **Pace.** The script's own `wpm` (front matter and `{wpm:}` headings) sets each line's base timing, as in Cueline; the app's default pace applies only when the script sets none. Slower and faster change a speed factor on top (for example 80% to 150%, in 5% steps), so sections keep their relative pace. The strip shows the factor and the current line's effective words per minute. The factor is remembered.
+- **Pace.** The script's own `wpm` (front matter and `{wpm:}` headings) sets each line's base timing, as in Cueline; the app's default pace applies only when the script sets none. Slower and faster change a speed factor on top (for example 80% to 150%, in 5% steps), so sections keep their relative pace. The strip shows the factor as a percent ("Steady · 100%"), with no words per minute. The factor is remembered.
 - **Speech language.** Default: the Mac's system language if on-device recognition supports it, otherwise English (US). Settings has a picker limited to languages with on-device support. Tests are written in English.
 - **Numbers.** `follow.js` normalises simple numbers both ways (digits and words for whole numbers, so "64", "sixty four" and "sixty-four" match) and treats a script token it cannot match (an acronym, a version) as a skippable word, so it never blocks progress. `{say:}` remains the exact fix. Test cases cover both.
-- **Strip size.** (Changed 30 Nov after the user's hands-on test.) The user sets the strip's size by dragging a resize grip drawn inside the strip's bottom-right corner (both width and height, freely) or its left/right edges (width). The strip shows as many lines as fit; text size comes from Settings. The visible-lines setting is replaced by this.
+- **Strip size.** (Changed 30 Nov after the user's hands-on test.) The user sets the strip's size by dragging a resize grip drawn inside the strip's bottom-right corner (both width and height, freely) or its left/right edges (width). The strip shows as many lines as fit; text size comes from Settings. There is no visible-lines setting.
 - **Displays.** The strip starts top centre on the display with the menu bar. A saved position on a display that is gone falls back to that default.
 - **Focus.** Open, Paste and Settings may activate the app (they happen before presenting); when their window closes, the previously active app is reactivated. Only the strip and the keys must never take focus.
 - **Smaller calls:** at the end of the script the strip stops on the last line; switching mode continues from the current line; the last script is remembered as text with its file name, so pasted scripts come back too; `strip.css` copies only Cueline's line rules it needs rather than loading all of `styles.css`.
 
-## Look (decided 30 Nov after the hands-on test)
+## Look (decided 30 Nov after the hands-on test, extended 1 Dec)
 
-- **Cueline paper (default):** Cueline's light look: warm paper background (#FAF7F2), a thin top bar with the Cueline logo mark and the italic orange "Cueline" wordmark (Fraunces, bundled, SIL OFL), the script title and section, a mode pill (orange dot, "Steady · 100%"), a line counter ("2 / 23"); past line pale, current line large with Cueline's fill, next line grey; a thin orange progress line; the grip inside the rounded corner.
-- **Glass (option in Settings):** the same layout on a frosted dark translucent background; the opacity slider sets how see-through it is (never fully transparent).
+- **Cueline paper (default):** Cueline's light look: warm paper background (#FAF7F2), a thin top bar with the Cueline logo mark and the italic orange "Cueline" wordmark (Fraunces, bundled, SIL OFL), the script title and section, a mode pill, a line counter ("2 / 23"); past line pale, current line large with Cueline's fill, next line grey; a thin orange progress line; the grip inside the rounded corner.
+- **Glass:** the same layout on a frosted dark translucent background, with a real macOS blur behind it.
+- **Opacity, per look:** Settings, Look has one Opacity slider, 10% to 100%, that edits the look in use; each look keeps its own value (Cueline paper 97% and Glass 85% by default, so the signed-off looks did not change). The words, pills and progress line stay fully opaque; only the background and its border fade.
+- **Halo below 60%:** below 60% opacity the words get a soft halo in the look's background colour, so they stay readable over a busy screen.
+- **Glass blur follows opacity:** Glass's real blur is full at 85% and above and fades with the opacity below it, so a see-through Glass strip shows the screen behind.
 - Reference image: the preview shown to the user on 30 Nov (A Glass / C Cueline paper).
 - **Drop level finding:** windows at `.screenSaver` level never receive drags; level 499 (just under the dragging window level) does in a plain test window.
+
+## As built (signed off 1 Dec 2026)
+
+- **The pill** shows "Steady · 100%" while steady pace runs (the pace factor as a percent), "Voice · Listening" in Follow my voice, and "Paused" when paused. It shows no words per minute. Clicking it pauses or resumes. A status (for example a voice failure) replaces the pill text for a while: pausing or resuming clears it, and a voice failure clears itself after about 8 seconds.
+- **Size:** free resize by the grip in the bottom-right corner (width and height, top edge fixed) or the left and right edges (width). There is no visible-lines setting; the strip shows as many lines as fit and never cuts the current line.
+- **Settings is the full control panel:** everything in the menu is there too (open or paste a script, Copy AI Prompt, recent scripts, mode, pace, pause, show or hide the strip), plus the look, opacity, text size, speech language and keys, and it stays in step with the keys and the pill. The Settings window, like the Open panel, opens above the strip and is hidden from screen capture too. Clicking the strip's logo or wordmark opens it.
+- **Open from Settings** goes straight back to the strip: Settings closes, the Open panel shows above the strip, and afterwards focus returns to the app that was in front before Settings opened, with the new script on the strip.
+- **Copy AI Prompt** is one click: it copies a fixed prompt (no form to fill in) that turns the user's script, slides, notes or draft into a Cueline presenting script, and the strip says it was copied.
+- **Voice moves on at a line's end:** when the user says a line's last word, the next line shows at once with no word lit, ready to read. This includes a last word that is a symbol or is hard to recognise: reaching the second-to-last word and then saying one more word finishes the line.
+- **Recovery:** if the strip's web content stops, the app loads the page again and brings back the look and the script at its line; if it keeps stopping, the strip is hidden and the log says why. The strip never shows a context menu.
+
+## Known limits
+
+- Three words that echo the start of the next line move the strip one line ahead.
+- A five-word re-read of the previous line steps the strip back one line.
+- A percent said differently mid-line (for example "twenty percent" for "20%") makes the strip catch up a couple of words later.
+- While the menu bar menu is open, the strip sits just below it (so the menu is never hidden behind the strip); it goes back to its usual level when the menu closes.
 
 ## Milestones
 
