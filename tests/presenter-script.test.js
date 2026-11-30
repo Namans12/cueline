@@ -35,8 +35,9 @@ t('subtitles and json convert', () => {
   assert.match(S.toCuelineText('a.srt', '1\n00:00:01,000 --> 00:00:02,000\nHi there\n'), /Hi there/);
   assert.match(S.toCuelineText('a.json', '{"lines":[{"text":"Hi"}]}'), /Hi/);
 });
-t('word files are refused', () => {
-  assert.throws(() => S.toCuelineText('a.docx', ''), /Word files are not supported here/);
+t('word and rtf files arrive as plain text from Swift and load as Cueline text', () => {
+  for (const f of ['a.docx', 'a.doc', 'a.rtf']) assert.strictEqual(S.toCuelineText(f, '# Intro\nHello there.'), '# Intro\nHello there.');
+  assert.deepStrictEqual(S.load('talk.docx', '# Intro\nHello there.\nSecond line.\n').lines.map(l => l.text), ['Hello there.', 'Second line.']);
 });
 t('empty script', () => {
   assert.throws(() => S.load('a.md', '# Only a heading\n> a note\n'), /no lines to read/);

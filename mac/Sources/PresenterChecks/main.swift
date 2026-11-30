@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import PresenterCore
 
 func check(_ name: String, _ body: () throws -> Void) {
@@ -6,8 +6,7 @@ func check(_ name: String, _ body: () throws -> Void) {
     print("ok \(name)")
 }
 
-let wordMessage = "Word files are not supported here. Save it as .md or .txt, or open it in Cueline."
-let typesMessage = "Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts."
+let typesMessage = "Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts."
 
 func tempFile(_ name: String, _ data: Data) throws -> URL {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -156,12 +155,29 @@ check("combos need Control or Command") {
     precondition(s.combo(for: .back) == KeyCombo("ctrl+opt+up")!)  // a stored Shift-only key falls back
 }
 
-check("docx and doc are refused") {
-    for ext in ["docx", "doc"] {
-        let url = try tempFile("talk.\(ext)", Data([1, 2, 3]))
-        do { _ = try ScriptFile.read(url); preconditionFailure("should throw") }
-        catch { precondition(message(of: error) == wordMessage, message(of: error)) }
+check("word and rtf files are read as text, one paragraph per line") {
+    let doc = NSAttributedString(string: "# Intro\nHello there, café.\nSecond line.\n\nThird {say: three}.")
+    let kinds: [(String, NSAttributedString.DocumentType)] = [("docx", .officeOpenXML), ("doc", .docFormat), ("rtf", .rtf)]
+    for (ext, type) in kinds {
+        let data = try doc.data(from: NSRange(location: 0, length: doc.length), documentAttributes: [.documentType: type])
+        let r = try ScriptFile.read(try tempFile("talk.\(ext)", data))
+        precondition(r.name == "talk.\(ext)")
+        let lines = r.text.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        precondition(lines.starts(with: ["# Intro", "Hello there, café.", "Second line.", "", "Third {say: three}."]), "\(ext): \(lines)")
+        precondition(!r.text.contains("\r") && !r.text.contains("\u{2028}") && !r.text.contains("\u{2029}"), ext)
     }
+}
+
+check("a broken word file says it could not be read") {
+    for ext in ["docx", "doc", "rtf"] {
+        let url = try tempFile("bad.\(ext)", Data([1, 2, 3]))
+        do { _ = try ScriptFile.read(url); preconditionFailure("should throw") }
+        catch { precondition(message(of: error) == "That file could not be read. Try saving it as .docx or .txt.", message(of: error)) }
+    }
+}
+
+check("the open panel and drops allow the same types") {
+    precondition(ScriptFile.allowed == ["md", "markdown", "txt", "docx", "doc", "rtf", "srt", "vtt", "json"])
 }
 
 check("pdf is refused with the allowed types message") {

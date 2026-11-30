@@ -18,8 +18,9 @@
     '',
   ].join('\n');
 
-  const DROP_TYPES = ['md', 'markdown', 'txt', 'srt', 'vtt', 'json'];
-  const TYPES_MESSAGE = 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.';
+  // Must match ScriptFile.allowed in Swift, which reads every file (Word and RTF files are converted to text there).
+  const DROP_TYPES = ['md', 'markdown', 'txt', 'docx', 'doc', 'rtf', 'srt', 'vtt', 'json'];
+  const TYPES_MESSAGE = 'Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts.';
   const BEFORE = 1, AFTER = 8;   // lines drawn around the current one; the page clips what does not fit
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,9 +29,7 @@
 
   /** File name -> '' when it can be loaded, else the message to show. */
   function dropCheck(name) {
-    const e = ext(name);
-    if (e === 'docx' || e === 'doc') return P.script.WORD_FILE;
-    return DROP_TYPES.includes(e) ? '' : TYPES_MESSAGE;
+    return DROP_TYPES.includes(ext(name)) ? '' : TYPES_MESSAGE;
   }
 
   /** Font scales tried, in order, for a current line too tall for the strip even on its own. */

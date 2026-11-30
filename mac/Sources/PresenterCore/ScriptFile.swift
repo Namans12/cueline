@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 struct ScriptFileError: LocalizedError {
     let message: String
@@ -6,16 +6,19 @@ struct ScriptFileError: LocalizedError {
 }
 
 public enum ScriptFile {
-    public static let allowed = ["md", "markdown", "txt", "srt", "vtt", "json"]
+    /// What Open and drops accept (the page's dropCheck in strip.js lists the same).
+    public static let allowed = ["md", "markdown", "txt", "docx", "doc", "rtf", "srt", "vtt", "json"]
+    static let typesMessage = "Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts."
+
+    /// Word and RTF files are converted to plain text with AppKit's own readers (no network, nothing installed).
+    private static let documents: [String: NSAttributedString.DocumentType] = [
+        "docx": .officeOpenXML, "doc": .docFormat, "rtf": .rtf,
+    ]
 
     public static func read(_ url: URL) throws -> (name: String, text: String) {
         let ext = url.pathExtension.lowercased()
-        if ext == "docx" || ext == "doc" {
-            throw ScriptFileError(message: "Word files are not supported here. Save it as .md or .txt, or open it in Cueline.")
-        }
-        guard allowed.contains(ext) else {
-            throw ScriptFileError(message: "Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.")
-        }
+        guard allowed.contains(ext) else { throw ScriptFileError(message: typesMessage) }
+        if let type = documents[ext] { return (url.lastPathComponent, try document(url, type)) }
         let data = try Data(contentsOf: url)
         let hasUTF16BOM = data.count >= 2 && ((data[0] == 0xFF && data[1] == 0xFE) || (data[0] == 0xFE && data[1] == 0xFF))
         var text: String?
@@ -31,5 +34,23 @@ public enum ScriptFile {
         }
         if t.hasPrefix("\u{FEFF}") { t.removeFirst() }
         return (url.lastPathComponent, t)
+    }
+
+    /// A Word or RTF document's text with one paragraph per line: line and paragraph separators and carriage
+    /// returns become newlines, and attachments (pictures) are dropped.
+    private static func document(_ url: URL, _ type: NSAttributedString.DocumentType) throws -> String {
+        let s: NSAttributedString
+        do {
+            s = try NSAttributedString(url: url, options: [.documentType: type], documentAttributes: nil)
+        } catch {
+            throw ScriptFileError(message: "That file could not be read. Try saving it as .docx or .txt.")
+        }
+        return s.string
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+            .replacingOccurrences(of: "\u{2028}", with: "\n")
+            .replacingOccurrences(of: "\u{2029}", with: "\n")
+            .replacingOccurrences(of: "\u{000C}", with: "\n")
+            .replacingOccurrences(of: "\u{FFFC}", with: "")
     }
 }

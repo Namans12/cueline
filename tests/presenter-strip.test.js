@@ -102,7 +102,7 @@ t('controller loads, plays and posts positions', () => {
 });
 t('a bad load keeps the old script', () => {
   const msgs = []; const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0 });
-  c.load('a.md', 'Hello there.\nSecond line.\n'); assert.strictEqual(c.load('b.docx', ''), false);
+  c.load('a.md', 'Hello there.\nSecond line.\n'); assert.strictEqual(c.load('b.md', ''), false);
   assert.strictEqual(msgs.at(-1).type, 'error'); c.forward(); // still works on the old script
   assert.strictEqual(msgs.at(-1).type, 'position'); assert.strictEqual(msgs.at(-1).line, 1);
 });
@@ -175,15 +175,13 @@ t('title falls back to the file name', () => {
   m.c.load('b.md', '---\ntitle: Launch\n---\nA b.\n'); assert.match(m.html(), /class="title">· Launch</);
 });
 t('a load error with no script posts the error and nothing else works', () => {
-  const m = mk(); m.c.load('b.docx', ''); assert.strictEqual(m.msgs.length, 1); assert.strictEqual(m.msgs[0].type, 'error');
+  const m = mk(); m.c.load('b.md', ''); assert.strictEqual(m.msgs.length, 1); assert.strictEqual(m.msgs[0].type, 'error');
   m.c.play(); m.c.forward(); m.c.faster(); m.c.tick(); assert.strictEqual(m.msgs.length, 1);
 });
 
 t('dropCheck allows script files and explains the rest', () => {
-  for (const f of ['a.md', 'b.MARKDOWN', 'c.txt', 'd.srt', 'e.vtt', 'f.json']) assert.strictEqual(P.dropCheck(f), '', f);
-  assert.strictEqual(P.dropCheck('talk.docx'), 'Word files are not supported here. Save it as .md or .txt, or open it in Cueline.');
-  assert.strictEqual(P.dropCheck('talk.doc'), P.dropCheck('talk.docx'));
-  for (const f of ['deck.pdf', 'noext', 'a.md.zip', '']) assert.strictEqual(P.dropCheck(f), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.', f);
+  for (const f of ['a.md', 'b.MARKDOWN', 'c.txt', 'd.srt', 'e.vtt', 'f.json', 'g.docx', 'h.DOC', 'i.rtf']) assert.strictEqual(P.dropCheck(f), '', f);
+  for (const f of ['deck.pdf', 'noext', 'a.md.zip', 'x.pages', '']) assert.strictEqual(P.dropCheck(f), 'Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts.', f);
 });
 t('a drop of a script file asks Swift to read it, without reading it in the page', () => {
   const m = mk(); m.c.load('a.md', five); const before = m.msgs.length;
@@ -199,9 +197,8 @@ t('a drop with no file name still asks Swift, which checks the file itself', () 
 t('a refused drop shows its message in the pill and posts nothing', () => {
   const m = mk(); m.c.load('a.md', five); const before = m.msgs.length;
   assert.strictEqual(m.c.requestDrop('deck.pdf'), false);
-  assert.strictEqual(m.msgs.length, before); assert.strictEqual(pill(m.html()), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.');
-  assert.strictEqual(m.c.requestDrop('talk.docx'), false);
-  assert.strictEqual(m.msgs.length, before); assert.match(pill(m.html()), /^Word files are not supported here/);
+  assert.strictEqual(m.msgs.length, before); assert.strictEqual(pill(m.html()), 'Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts.');
+  assert.strictEqual(m.c.requestDrop('talk.docx'), true); assert.deepStrictEqual(m.msgs.at(-1), { type: 'dropRequest', name: 'talk.docx' });
 });
 t('a drop request works before any script has loaded', () => {
   const m = mk(); assert.strictEqual(m.c.requestDrop('talk.md'), true);

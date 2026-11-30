@@ -6,15 +6,13 @@
 
   const GAP = 0.35;
   const WORD = /[\p{L}\p{N}'’#@$%&+]+/gu;
-  const WORD_FILE = 'Word files are not supported here. Save it as .md or .txt, or open it in Cueline.';
 
   /** Lower-cased words, with the curly apostrophe folded to a straight one. */
   const tokens = s => (String(s).match(WORD) || []).map(w => w.toLowerCase().replace(/’/g, "'"));
 
-  /** File name and text -> Cueline text (SRT/VTT and JSON are converted, Word files refused). */
+  /** File name and text -> Cueline text (SRT/VTT and JSON are converted; Word and RTF text comes from Swift as is). */
   function toCuelineText(name, text) {
     const ext = (String(name).split('.').pop() || '').toLowerCase();
-    if (ext === 'docx' || ext === 'doc') throw new Error(WORD_FILE);
     if (ext === 'srt' || ext === 'vtt' || /^WEBVTT/.test(text)) return CP.subtitlesToCueline(text);
     if (ext === 'json') return CP.jsonToCueline(text);
     return text;
@@ -45,5 +43,5 @@
   /** Seconds to say a line at its rate times factor. Script times are ignored. */
   const duration = (line, factor) => CP.words(line.say || line.text) / (line.wpm * factor / 60) + 0.25;
 
-  P.script = { toCuelineText, load, tokens, duration, GAP, WORD_FILE };
+  P.script = { toCuelineText, load, tokens, duration, GAP };
 })();
