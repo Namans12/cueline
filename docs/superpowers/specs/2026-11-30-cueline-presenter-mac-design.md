@@ -1,6 +1,6 @@
 # Cueline Presenter (Mac): design
 
-Date: 30 Nov 2026. Status: draft for approval.
+Date: 30 Nov 2026. Status: approved by the user on 30 Nov 2026, with the proposed default keys and the name "Cueline Presenter".
 
 ## Why
 
