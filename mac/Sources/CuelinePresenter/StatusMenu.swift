@@ -9,6 +9,7 @@ import PresenterCore
         var voiceMode: () -> Bool
         var open: () -> Void
         var paste: () -> Void
+        var writeScript: () -> Void
         var loadRecent: (LastScript) -> Void
         var perform: (Action) -> Void
         var showSettings: () -> Void
@@ -71,6 +72,7 @@ import PresenterCore
         }
         recent.submenu = sub
         menu.addItem(recent)
+        menu.addItem(action("Write a Script with AI…", #selector(writeScript)))
         menu.addItem(.separator())
 
         let voice = hooks.voiceMode()
@@ -118,6 +120,7 @@ import PresenterCore
 
     @objc private func openScript() { hooks.open() }
     @objc private func pasteScript() { hooks.paste() }
+    @objc private func writeScript() { hooks.writeScript() }
     @objc private func showSettings() { hooks.showSettings() }
     @objc private func quit() { hooks.quit() }
     @objc private func openRecent(_ sender: NSMenuItem) {

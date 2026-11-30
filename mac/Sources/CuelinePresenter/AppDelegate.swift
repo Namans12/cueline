@@ -9,6 +9,7 @@ import PresenterCore
     private var hotKeys: HotKeys!
     private var statusMenu: StatusMenu!
     private var settingsWindow: SettingsWindow?
+    private var promptWindow: ScriptPromptWindow?
     private var previousApp: NSRunningApplication?
 
     private enum Phase { case waitingForSample, restoring, live }
@@ -57,6 +58,7 @@ import PresenterCore
         controller.onMessage = { [weak self] in self?.handle($0) }
         controller.onReadError = { [weak self] in self?.controller.send("setStatus", $0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
+        NSApp.mainMenu = makeKeyMenu()   // never shown; gives the windows Command-C, V, X, A, Z and W
         hotKeys = HotKeys { [weak self] in self?.perform($0) }
         refused = hotKeys.register(keyCombos())
         statusMenu = StatusMenu(hooks: .init(
@@ -65,6 +67,7 @@ import PresenterCore
             voiceMode: { [weak self] in self?.pageMode == "voice" },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
+            writeScript: { [weak self] in self?.showScriptPrompt() },
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
             perform: { [weak self] in self?.perform($0) },
             showSettings: { [weak self] in self?.showSettings() },
@@ -92,6 +95,12 @@ import PresenterCore
     private func rememberFrontmost() {
         let f = NSWorkspace.shared.frontmostApplication
         previousApp = (f?.processIdentifier == ProcessInfo.processInfo.processIdentifier) ? previousApp : f
+    }
+
+    /// When one of our windows closes: back to the app that was in front, unless another of ours is still open.
+    private func windowClosed(_ closing: NSWindow) {
+        let open = [settingsWindow?.window, promptWindow?.window].contains { $0 != nil && $0 !== closing && $0!.isVisible }
+        if !open { returnToPrevious() }
     }
 
     private func returnToPrevious() {
@@ -130,9 +139,19 @@ import PresenterCore
                 return self.refused
             },
             pauseKeys: { [weak self] in self?.hotKeys.unregisterAll() },
-            onClose: { [weak self] in self?.returnToPrevious() }))
+            onClose: { [weak self] in if let self, let w = self.settingsWindow { self.windowClosed(w.window) } }))
         settingsWindow = w
         w.showRefused(refused)
+        NSApp.activate()
+        w.window.makeKeyAndOrderFront(nil)
+    }
+
+    private func showScriptPrompt() {
+        rememberFrontmost()
+        let w = promptWindow ?? ScriptPromptWindow(onClose: { [weak self] in
+            if let self, let w = self.promptWindow { self.windowClosed(w.window) }
+        })
+        promptWindow = w
         NSApp.activate()
         w.window.makeKeyAndOrderFront(nil)
     }
