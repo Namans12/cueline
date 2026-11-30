@@ -39,7 +39,8 @@ public struct KeyCombo: Equatable, Codable, Sendable {
             default: return nil
             }
         }
-        guard flags.contains(true) else { return nil }
+        // Control or Command is required: Shift or Option alone would take ordinary typing from every app.
+        guard flags[0] || flags[3] else { return nil }
 
         if let (code, label) = Self.named[key] {
             keyCode = code; keyLabel = label

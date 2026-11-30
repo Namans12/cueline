@@ -143,7 +143,10 @@ import PresenterCore
         let combo = KeyCombo(keyCode: UInt32(e.keyCode), ctrl: m.contains(.control), opt: m.contains(.option),
                              shift: m.contains(.shift), cmd: m.contains(.command))
         guard let c = combo else {
-            takenLabels[a]?.stringValue = "Needs Control, Option, Shift or Command plus a letter, number, arrow, Space or F key."
+            let m = e.modifierFlags
+            takenLabels[a]?.stringValue = (m.contains(.control) || m.contains(.command))
+                ? "That key can't be used. Try a letter, number, arrow, Space or F key."
+                : "Use Control or Command with this key"
             return true
         }
         var cur = hooks.get()
@@ -162,6 +165,8 @@ import PresenterCore
         let s = hooks.get()
         for a in Action.allCases { keyButtons[a]?.title = s.combo(for: a).display }
     }
+
+    func windowDidResignKey(_ n: Notification) { stopRecording() }   // never leave the global keys off
 
     func windowWillClose(_ n: Notification) {
         stopRecording()

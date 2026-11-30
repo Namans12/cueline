@@ -8,6 +8,12 @@ import PresenterCore
     var onDrop: ((URL) -> Void)?
     private let edge: CGFloat = 8
 
+    override init(frame: NSRect, configuration: WKWebViewConfiguration) {
+        super.init(frame: frame, configuration: configuration)
+        registerForDraggedTypes([.fileURL])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
     override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
@@ -42,6 +48,8 @@ import PresenterCore
         onDrop?(u)
         return true
     }
+    override func draggingExited(_ sender: NSDraggingInfo?) {}
+    override func draggingEnded(_ sender: NSDraggingInfo) {}
     override func concludeDragOperation(_ sender: NSDraggingInfo?) {}
 }
 

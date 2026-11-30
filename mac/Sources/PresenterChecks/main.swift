@@ -131,10 +131,22 @@ check("keys are stored as a plain dictionary and unknown actions are ignored") {
 
 check("combo from a pressed key") {
     precondition(KeyCombo(keyCode: 49, ctrl: true, opt: true, shift: false, cmd: false) == KeyCombo("ctrl+opt+space"))
-    precondition(KeyCombo(keyCode: 4, ctrl: false, opt: true, shift: true, cmd: false)?.string == "opt+shift+h")
+    precondition(KeyCombo(keyCode: 4, ctrl: true, opt: false, shift: true, cmd: false)?.string == "ctrl+shift+h")
     precondition(KeyCombo(keyCode: 96, ctrl: true, opt: false, shift: false, cmd: false)?.string == "ctrl+f5")
     precondition(KeyCombo(keyCode: 49, ctrl: false, opt: false, shift: false, cmd: false) == nil)
     precondition(KeyCombo(keyCode: 53, ctrl: true, opt: false, shift: false, cmd: false) == nil)
+}
+
+check("combos need Control or Command") {
+    for m in ["shift", "opt", "opt+shift"] { precondition(KeyCombo("\(m)+p") == nil, m) }
+    precondition(KeyCombo("ctrl+p") != nil && KeyCombo("cmd+p") != nil && KeyCombo("ctrl+shift+p") != nil)
+    precondition(KeyCombo(keyCode: 35, ctrl: false, opt: false, shift: true, cmd: false) == nil)
+    precondition(KeyCombo(keyCode: 35, ctrl: false, opt: true, shift: false, cmd: false) == nil)
+    precondition(KeyCombo(keyCode: 35, ctrl: false, opt: true, shift: true, cmd: false) == nil)
+    precondition(KeyCombo(keyCode: 35, ctrl: false, opt: true, shift: false, cmd: true) != nil)
+    var s = PresenterSettings()
+    s.keys[.back] = "shift+p"
+    precondition(s.combo(for: .back) == KeyCombo("ctrl+opt+up")!)  // a stored Shift-only key falls back
 }
 
 check("docx and doc are refused") {
