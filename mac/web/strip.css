@@ -13,5 +13,5 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 .l .w { color: var(--unread); }
 .l .w.said { color: var(--ink); }
 .l .w.now { color: var(--bright); }
-.status { position: absolute; right: 14px; bottom: 8px; font: 600 12px Inter, -apple-system, system-ui, sans-serif; color: var(--ink3); }
+.status { position: absolute; right: 36px; bottom: 8px; font: 600 12px Inter, -apple-system, system-ui, sans-serif; color: var(--ink3); }
 .note.scene { font-style: normal; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: calc(var(--font) * .34); }

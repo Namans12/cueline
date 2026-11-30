@@ -26,7 +26,7 @@ private func droppedFile(_ s: NSDraggingInfo) -> URL? {
     }
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         let u = droppedFile(sender)
-        dropLog.info("draggingUpdated file=\(u?.lastPathComponent ?? "none", privacy: .public)")
+        dropLog.debug("draggingUpdated file=\(u?.lastPathComponent ?? "none", privacy: .public)")
         return u == nil ? [] : .copy
     }
     override func draggingExited(_ sender: NSDraggingInfo?) { dropLog.info("draggingExited") }
@@ -47,10 +47,7 @@ private func droppedFile(_ s: NSDraggingInfo) -> URL? {
 /// The strip's page view. It takes every mouse event itself (the strip has nothing clickable): a drag
 /// moves the panel, and the left, right and bottom edges resize it. It is never a drop target.
 @MainActor final class StripWebView: WKWebView {
-    var textSize: () -> Double = { 28 }
-    var onVisibleLines: (Int) -> Void = { _ in }
     private let edge: CGFloat = 8
-    private enum Zone { case none, side(left: Bool), bottom }
 
     override func registerForDraggedTypes(_ types: [NSPasteboard.PasteboardType]) {}   // WebKit must not take drops
     func dropAllDragRegistrations() {
@@ -70,18 +67,16 @@ private func droppedFile(_ s: NSDraggingInfo) -> URL? {
                                        owner: self, userInfo: nil))
     }
 
-    private func zone(_ p: NSPoint) -> Zone {
-        if p.y <= edge { return .bottom }
-        if p.x <= edge { return .side(left: true) }
-        if p.x >= bounds.width - edge { return .side(left: false) }
-        return .none
+    /// Zones are tested in window coordinates (no flipped-coordinate conversion).
+    private func onSideEdge(_ e: NSEvent) -> Bool? {   // true = left edge, false = right edge, nil = neither
+        guard let w = window, let c = w.contentView else { return nil }
+        let x = e.locationInWindow.x
+        if x <= edge { return true }
+        if x >= c.bounds.width - edge { return false }
+        return nil
     }
     private func updateCursor(_ event: NSEvent) {
-        switch zone(convert(event.locationInWindow, from: nil)) {
-        case .bottom: NSCursor.resizeUpDown.set()
-        case .side: NSCursor.resizeLeftRight.set()
-        case .none: NSCursor.arrow.set()
-        }
+        if onSideEdge(event) != nil { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
     }
     override func mouseMoved(with event: NSEvent) { updateCursor(event) }
     override func mouseEntered(with event: NSEvent) { updateCursor(event) }
@@ -89,11 +84,7 @@ private func droppedFile(_ s: NSDraggingInfo) -> URL? {
 
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
-        switch zone(convert(event.locationInWindow, from: nil)) {
-        case .none: w.performDrag(with: event)
-        case .side(let left): resizeWidth(w, fromLeft: left)
-        case .bottom: resizeLines(w)
-        }
+        if let left = onSideEdge(event) { resizeWidth(w, fromLeft: left) } else { w.performDrag(with: event) }
     }
 
     private func resizeWidth(_ w: NSWindow, fromLeft: Bool) {
@@ -108,16 +99,47 @@ private func droppedFile(_ s: NSDraggingInfo) -> URL? {
             w.setFrame(r, display: true)
         }
     }
+}
 
-    /// Dragging the bottom edge snaps between 2 and 5 visible lines; the top edge stays fixed.
-    private func resizeLines(_ w: NSWindow) {
-        let start = NSEvent.mouseLocation, h0 = w.frame.height
+/// A small grip in the bottom-right corner. Dragging it changes the width and, snapped to 2 to 5 visible
+/// lines, the height; the top edge stays fixed.
+@MainActor final class ResizeGripView: NSView {
+    var textSize: () -> Double = { 28 }
+    var onVisibleLines: (Int) -> Void = { _ in }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        toolTip = "Drag to resize"
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor(white: 1, alpha: 0.45).setStroke()
+        let path = NSBezierPath()
+        path.lineWidth = 1.5
+        for d in [5.0, 9.0, 13.0] {
+            path.move(to: NSPoint(x: bounds.maxX - 2, y: bounds.minY + d))
+            path.line(to: NSPoint(x: bounds.maxX - d, y: bounds.minY + 2))
+        }
+        path.stroke()
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let w = window else { return }
+        let start = NSEvent.mouseLocation, f0 = w.frame
+        let maxW = w.screen?.visibleFrame.width ?? 10000
         var last = -1
         while let e = w.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
             if e.type == .leftMouseUp { break }
-            let want = h0 + (start.y - NSEvent.mouseLocation.y)
-            let n = Geometry.visibleLines(forHeight: Double(want), textSize: textSize())
-            if n != last { last = n; onVisibleLines(n) }
+            let m = NSEvent.mouseLocation
+            let n = Geometry.visibleLines(forHeight: Double(f0.height + (start.y - m.y)), textSize: textSize())
+            if n != last { last = n; onVisibleLines(n) }   // resizes the height, top edge fixed
+            var r = w.frame
+            r.size.width = min(maxW, max(360, f0.width + (m.x - start.x)))
+            w.setFrame(r, display: true)
         }
     }
 }
@@ -125,6 +147,7 @@ private func droppedFile(_ s: NSDraggingInfo) -> URL? {
 @MainActor final class StripController: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let webView: StripWebView
     let container = StripContainerView(frame: .zero)
+    let grip = ResizeGripView(frame: NSRect(x: 0, y: 0, width: 16, height: 16))
     var onMessage: ([String: Any]) -> Void = { _ in }
     var onScript: (String, String) -> Void = { _, _ in }
     var onDropError: (String) -> Void = { _ in }

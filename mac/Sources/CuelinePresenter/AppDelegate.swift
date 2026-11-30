@@ -42,8 +42,8 @@ import PresenterCore
         let content = controller.container
         content.frame = NSRect(origin: .zero, size: panel.frame.size)
         content.autoresizingMask = [.width, .height]
-        controller.webView.textSize = { [weak self] in self?.settings.textSize ?? 28 }
-        controller.webView.onVisibleLines = { [weak self] n in
+        controller.grip.textSize = { [weak self] in self?.settings.textSize ?? 28 }
+        controller.grip.onVisibleLines = { [weak self] n in
             guard let self else { return }
             var s = self.settings
             s.visible = n
@@ -51,6 +51,9 @@ import PresenterCore
         }
         controller.webView.frame = content.bounds
         content.addSubview(controller.webView)
+        controller.grip.frame = NSRect(x: content.bounds.width - 16, y: 0, width: 16, height: 16)
+        controller.grip.autoresizingMask = [.minXMargin, .maxYMargin]
+        content.addSubview(controller.grip)   // above the web view
         panel.contentView = content
     }
 
@@ -223,6 +226,6 @@ import PresenterCore
 
     func selfCheck() {
         let b = panel.collectionBehavior.rawValue
-        print("sharingType=\(panel.sharingType == .none ? "none" : "other") canBecomeKey=\(panel.canBecomeKey) canBecomeMain=\(panel.canBecomeMain) level=\(panel.level.rawValue) behavior=\(b) nonactivating=\(panel.styleMask.contains(.nonactivatingPanel))")
+        print("sharingType=\(panel.sharingType == .none ? "none" : "other") canBecomeKey=\(panel.canBecomeKey) canBecomeMain=\(panel.canBecomeMain) level=\(panel.level.rawValue) draggingWindowLevel=\(CGWindowLevelForKey(.draggingWindow)) behavior=\(b) nonactivating=\(panel.styleMask.contains(.nonactivatingPanel))")
     }
 }
