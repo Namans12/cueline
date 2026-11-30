@@ -100,14 +100,14 @@ import PresenterCore
         settings = new
         settings.save(.standard)
         if old.textSize != new.textSize { applyLayout() }
-        if old.theme != new.theme { applyLook() }
+        if old.theme != new.theme || old.opacity != new.opacity { applyLook() }
         if old.speechLocale != new.speechLocale { voice.languageChanged() }
         configurePage()
     }
 
     private func configurePage() {
-        controller.send("configure", ["theme": settings.theme, "textSize": settings.textSize,
-                                      "opacity": settings.opacity, "defaultWpm": settings.defaultWpm])
+        controller.send("configure", ["theme": settings.theme, "textSize": settings.textSize, "opacity": settings.opacity,
+                                      "paperOpacity": settings.paperOpacity, "defaultWpm": settings.defaultWpm])
     }
 
     /// The height is the user's; it only grows when the text size needs more room than the strip has.
@@ -121,7 +121,11 @@ import PresenterCore
         }
     }
 
-    private func applyLook() { controller.glass.isHidden = settings.theme != "glass" }
+    /// Glass's real blur fades with its opacity below the default, so a see-through strip shows the screen behind.
+    private func applyLook() {
+        controller.glass.isHidden = settings.theme != "glass"
+        controller.glass.alphaValue = CGFloat(settings.glassBlurAlpha)
+    }
 
     // MARK: messages from the page
 

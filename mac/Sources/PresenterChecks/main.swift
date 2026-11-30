@@ -82,7 +82,7 @@ check("settings clamp") {
     let l = PresenterSettings.load(d)
     precondition(l.visible == 5)
     precondition(l.factor == 1.5)
-    precondition(l.opacity == 0.3)
+    precondition(l.opacity == 0.1 && l.paperOpacity == 0.97)
     s.textSize = 99
     s.defaultWpm = 999
     s.save(d)
@@ -301,3 +301,5 @@ check("script prompt has no dashes and no form fields") {
 voiceChecks()
 
 panelChecks()
+
+lookChecks()

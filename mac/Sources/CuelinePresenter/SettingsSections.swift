@@ -91,8 +91,8 @@ extension SettingsWindow {
         look.target = self
         look.action = #selector(lookChosen(_:))
         row("Look", look)
-        row("Opacity", slider("opacity", 30, 100, s.opacity * 100, format: { "\(Int($0.rounded()))%" }) { v, st in st.opacity = v.rounded() / 100 })
-        sliders["opacity"]?.isEnabled = s.theme == "glass"   // Cueline paper is always solid
+        // The background of the look in use (each look keeps its own value); the words always stay solid.
+        row("Opacity", slider("opacity", 10, 100, s.lookOpacity * 100, format: { "\(Int($0.rounded()))%" }) { v, st in st.lookOpacity = v.rounded() / 100 })
         row("Text size", slider("size", 18, 48, s.textSize, format: { "\(Int($0.rounded())) pt" }) { v, st in st.textSize = v.rounded() })
     }
 
@@ -121,7 +121,10 @@ extension SettingsWindow {
         var cur = hooks.get()
         cur.theme = p.indexOfSelectedItem == 1 ? "glass" : "paper"
         hooks.set(cur)
-        sliders["opacity"]?.isEnabled = cur.theme == "glass"
+        if let o = sliders["opacity"] {   // the slider moves to the new look's own value
+            o.doubleValue = cur.lookOpacity * 100
+            sliderMoved(o)
+        }
     }
 
     // MARK: Speech

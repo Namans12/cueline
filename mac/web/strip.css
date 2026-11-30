@@ -4,13 +4,15 @@
 /* Registered so the steady fill can animate in voice mode (a plain custom property would jump) */
 @property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
 
-/* Cueline paper (default) */
-:root { --font: 28px; --opacity: .85; --radius: 16px; --bg: rgba(250, 247, 242, .97); --border: #E7E0D3;
+/* Cueline paper (default). Each look's background and border fade with its opacity setting (strip.js lookStyle);
+   the words, pills and progress line stay opaque. */
+:root { --font: 28px; --opacity: .85; --paper-alpha: .97; --glass-border: .14; --paper-border: 1; --radius: 16px;
+  --bg: rgba(250, 247, 242, var(--paper-alpha)); --border: rgba(231, 224, 211, var(--paper-border)); --halo: rgb(250, 247, 242);
   --ink: #1B1F2A; --unread: #8C919B; --past: #C4C7CE; --next: #8C919B; --note: #9A9EA8; --bar: #6A6F7C;
   --word: #B4472A; --bright: #E36B47; --pill: #F3EEE4; --pill-border: #E7E0D3; --pill-ink: #4A4F5C;
   --mark: #1B1F2A; --track: #EDE6DA; --grip: #6A6F7C; --blur: none; }
-/* Glass: dark and see-through; the opacity setting applies here only */
-:root[data-theme="glass"] { --radius: 18px; --bg: rgba(20, 22, 28, var(--opacity)); --border: rgba(255, 255, 255, .14);
+/* Glass: dark and see-through */
+:root[data-theme="glass"] { --radius: 18px; --bg: rgba(20, 22, 28, var(--opacity)); --border: rgba(255, 255, 255, var(--glass-border)); --halo: rgb(20, 22, 28);
   --ink: #F4F1EA; --unread: rgba(255, 255, 255, .6); --past: rgba(255, 255, 255, .34); --next: rgba(255, 255, 255, .6);
   --note: rgba(255, 255, 255, .45); --bar: rgba(255, 255, 255, .6); --word: #F08C6A; --bright: #F08C6A;
   --pill: rgba(255, 255, 255, .1); --pill-border: transparent; --pill-ink: rgba(255, 255, 255, .85);
@@ -24,6 +26,9 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 #card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 #strip { height: 100%; display: flex; flex-direction: column; padding: 11px 22px 13px; }
+/* Below 60% opacity: a soft halo in the look's background colour around the words, so they read over any screen.
+   A filter, not text-shadow, so it also follows the steady fill's gradient text. */
+.halo .lines, .halo .bar { filter: drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo)); }
 
 /* Top bar */
 .bar { flex: none; height: 24px; display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 600 11.5px/1 Inter, -apple-system, system-ui, sans-serif; color: var(--bar); white-space: nowrap; }

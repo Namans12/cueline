@@ -1,0 +1,51 @@
+import Foundation
+import PresenterCore
+
+/// Checks for the see-through looks.
+func lookChecks() {
+    check("Cueline paper has its own opacity, 0.97 by default, also from old settings without it") {
+        precondition(PresenterSettings().paperOpacity == 0.97 && PresenterSettings().opacity == 0.85)
+        let old = #"{"visible":4,"textSize":30,"opacity":0.6,"theme":"glass"}"#
+        let s = try JSONDecoder().decode(PresenterSettings.self, from: Data(old.utf8))
+        precondition(s.paperOpacity == 0.97 && s.opacity == 0.6)
+        let round = try JSONDecoder().decode(PresenterSettings.self, from: JSONEncoder().encode(s))
+        precondition(round == s, "paperOpacity is saved")
+    }
+
+    check("both opacities clamp to 10% to 100%") {
+        let suite = "cueline.checks.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: suite)!
+        defer { d.removePersistentDomain(forName: suite) }
+        var s = PresenterSettings()
+        s.opacity = 0.05; s.paperOpacity = 0.01
+        s.save(d)
+        var l = PresenterSettings.load(d)
+        precondition(l.opacity == 0.1 && l.paperOpacity == 0.1)
+        s.opacity = 0.1; s.paperOpacity = 0.15
+        s.save(d)
+        l = PresenterSettings.load(d)
+        precondition(l.opacity == 0.1 && l.paperOpacity == 0.15, "10% itself is kept")
+        s.opacity = 2; s.paperOpacity = 1.5
+        s.save(d)
+        l = PresenterSettings.load(d)
+        precondition(l.opacity == 1 && l.paperOpacity == 1)
+    }
+
+    check("the Opacity slider edits the look in use; the other look keeps its value") {
+        var s = PresenterSettings()
+        precondition(s.lookOpacity == 0.97, "paper by default")
+        s.lookOpacity = 0.4
+        precondition(s.paperOpacity == 0.4 && s.opacity == 0.85)
+        s.theme = "glass"
+        precondition(s.lookOpacity == 0.85)
+        s.lookOpacity = 0.5
+        precondition(s.opacity == 0.5 && s.paperOpacity == 0.4)
+    }
+
+    check("Glass's blur is full at its default and above, and fades below it") {
+        var s = PresenterSettings()
+        precondition(s.glassBlurAlpha == 1)
+        s.opacity = 1; precondition(s.glassBlurAlpha == 1)
+        s.opacity = 0.425; precondition(abs(s.glassBlurAlpha - 0.5) < 1e-9)
+    }
+}

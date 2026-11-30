@@ -178,10 +178,33 @@ t('restore sets line and factor', () => {
 t('configure passes text size, opacity and theme to the style hook', () => {
   const m = mk(); m.c.load('a.md', five);
   m.c.configure({ textSize: 40, opacity: 0.5, theme: 'glass' });
-  assert.deepStrictEqual(m.styles.at(-1), { textSize: 40, opacity: 0.5, theme: 'glass' });
+  const st = m.styles.at(-1);
+  assert.strictEqual(st.textSize, 40); assert.strictEqual(st.theme, 'glass'); assert.strictEqual(st.vars['--opacity'], 0.5);
   m.c.configure({ theme: 'paper' }); assert.strictEqual(m.styles.at(-1).theme, 'paper');
   m.c.configure({ theme: 'neon' }); assert.strictEqual(m.styles.at(-1).theme, undefined);
   assert.strictEqual(kinds(m.html()).length, 5);   // line count is not a setting any more
+});
+t('see-through: paper at a low opacity sets its background alpha and turns the halo on; at 0.97 it does not', () => {
+  const m = mk(); m.c.load('a.md', five);
+  m.c.configure({ theme: 'paper', opacity: 0.85, paperOpacity: 0.3 });
+  let st = m.styles.at(-1);
+  assert.strictEqual(st.vars['--paper-alpha'], 0.3); assert.strictEqual(st.halo, true);
+  assert.ok(st.vars['--paper-border'] < 0.35 && st.vars['--paper-border'] > 0.25, 'the border fades with it');
+  m.c.configure({ theme: 'paper', paperOpacity: 0.97 });
+  st = m.styles.at(-1);
+  assert.strictEqual(st.vars['--paper-alpha'], 0.97); assert.strictEqual(st.halo, false); assert.strictEqual(st.vars['--paper-border'], 1);
+  m.c.configure({}); assert.strictEqual(m.styles.at(-1).halo, false);   // a resize keeps the look
+});
+t('see-through: each look keeps its own value; glass at its default is unchanged, the halo comes below 60%', () => {
+  const m = mk(); m.c.load('a.md', five);
+  m.c.configure({ theme: 'glass', opacity: 0.85, paperOpacity: 0.2 });
+  let st = m.styles.at(-1);
+  assert.strictEqual(st.halo, false); assert.strictEqual(st.vars['--opacity'], 0.85); assert.strictEqual(st.vars['--glass-border'], 0.14);
+  m.c.configure({ theme: 'glass', opacity: 0.6 }); assert.strictEqual(m.styles.at(-1).halo, false);
+  m.c.configure({ theme: 'glass', opacity: 0.59 }); assert.strictEqual(m.styles.at(-1).halo, true);
+  m.c.configure({ theme: 'paper' }); st = m.styles.at(-1);
+  assert.strictEqual(st.halo, true); assert.strictEqual(st.vars['--paper-alpha'], 0.2);   // paper's own value
+  m.c.configure({ theme: 'paper', paperOpacity: 0.05 }); assert.strictEqual(m.styles.at(-1).vars['--paper-alpha'], 0.1);   // 10% at least
 });
 t('configure defaultWpm applies to the next load', () => {
   const m = mk(); m.c.configure({ defaultWpm: 100 }); m.c.load('a.md', 'A b.\n'); m.c.play(); m.c.tick();

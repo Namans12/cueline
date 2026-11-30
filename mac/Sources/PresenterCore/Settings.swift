@@ -16,7 +16,10 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public var theme = "paper"
     public static let themes = ["paper", "glass"]
     public var textSize = 28.0
+    /// Each look's background opacity, 10% to 100%: Glass uses `opacity`, Cueline paper `paperOpacity`.
     public var opacity = 0.85
+    public var paperOpacity = 0.97
+    public static let opacityRange = 0.1...1.0
     public var defaultWpm = 150
     public var factor = 1.0
     public var keys: [Action: String] = PresenterSettings.defaultKeys
@@ -35,7 +38,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, defaultWpm, factor, keys, speechLocale, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -44,6 +47,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         theme = (try? c.decodeIfPresent(String.self, forKey: .theme)) ?? theme
         textSize = try c.decodeIfPresent(Double.self, forKey: .textSize) ?? textSize
         opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
+        paperOpacity = try c.decodeIfPresent(Double.self, forKey: .paperOpacity) ?? paperOpacity
         defaultWpm = try c.decodeIfPresent(Int.self, forKey: .defaultWpm) ?? defaultWpm
         factor = try c.decodeIfPresent(Double.self, forKey: .factor) ?? factor
         if let k = try? c.decodeIfPresent([String: String].self, forKey: .keys) {
@@ -61,6 +65,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encode(theme, forKey: .theme)
         try c.encode(textSize, forKey: .textSize)
         try c.encode(opacity, forKey: .opacity)
+        try c.encode(paperOpacity, forKey: .paperOpacity)
         try c.encode(defaultWpm, forKey: .defaultWpm)
         try c.encode(factor, forKey: .factor)
         var k: [String: String] = [:]
@@ -83,12 +88,27 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         else { return PresenterSettings() }
         s.visible = min(5, max(2, s.visible))
         s.factor = min(1.5, max(0.8, s.factor))
-        s.opacity = min(1.0, max(0.3, s.opacity))
+        s.opacity = clampOpacity(s.opacity)
+        s.paperOpacity = clampOpacity(s.paperOpacity)
         s.textSize = min(48, max(18, s.textSize))
         s.defaultWpm = min(200, max(100, s.defaultWpm))
         if !themes.contains(s.theme) { s.theme = "paper" }
         return s
     }
+
+    public static func clampOpacity(_ v: Double) -> Double {
+        v.isFinite ? min(opacityRange.upperBound, max(opacityRange.lowerBound, v)) : 1
+    }
+
+    /// The opacity of the look in use; setting it changes only that look's value.
+    public var lookOpacity: Double {
+        get { theme == "glass" ? opacity : paperOpacity }
+        set { if theme == "glass" { opacity = newValue } else { paperOpacity = newValue } }
+    }
+
+    /// Glass's real blur behind the page: full at the default opacity and above, fading in proportion below it,
+    /// so a see-through Glass strip shows the screen behind.
+    public var glassBlurAlpha: Double { min(1, opacity / 0.85) }
 
     public func save(_ d: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.storageKey) }

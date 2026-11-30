@@ -87,6 +87,24 @@
 
   const ACTS = ['toggle', 'settings'];
 
+  // See-through looks: each look's background opacity (10% to 100%); the words, pills and progress line stay opaque.
+  // At or above its default a look is exactly as before; below it the border fades in proportion; below 60% the
+  // words get a soft halo in the look's background colour so they stay readable over a busy screen.
+  const LOOK_DEFAULT = { paper: 0.97, glass: 0.85 };
+  const HALO_BELOW = 0.6;
+  const alpha = v => Math.min(1, Math.max(0.1, Number(v)));
+  const r3 = v => Math.round(v * 1000) / 1000;
+
+  /** { theme, opacity (Glass), paperOpacity } -> the CSS variables and whether the halo is on. */
+  function lookStyle({ theme, opacity, paperOpacity }) {
+    const vars = {
+      '--opacity': opacity, '--paper-alpha': paperOpacity,
+      '--glass-border': r3(0.14 * Math.min(1, opacity / LOOK_DEFAULT.glass)),
+      '--paper-border': r3(Math.min(1, paperOpacity / LOOK_DEFAULT.paper)),
+    };
+    return { vars, halo: (theme === 'glass' ? opacity : paperOpacity) < HALO_BELOW };
+  }
+
   /** The element under a click (or null) -> what the click does: 'toggle', 'settings' or ''. */
   function clickAct(el) {
     for (let n = el; n; n = n.parentElement) {
@@ -111,6 +129,7 @@
     let factor = 1, defaultWpm = 150;
     let override = '';             // status text from Swift (or a refused drop); replaces the pill text while set
     let lastPos = '', lastHtml = null;
+    const look = { theme: 'paper', opacity: LOOK_DEFAULT.glass, paperOpacity: LOOK_DEFAULT.paper };
 
     const playing = () => (mode === 'steady' ? !!steady && steady.playing() : listening);
 
@@ -184,7 +203,9 @@
       configure(o = {}) {
         if (o.defaultWpm != null) defaultWpm = o.defaultWpm;
         const theme = o.theme === 'paper' || o.theme === 'glass' ? o.theme : undefined;
-        if (style) style({ textSize: o.textSize, opacity: o.opacity, theme });
+        if (theme) look.theme = theme;
+        for (const k of ['opacity', 'paperOpacity']) if (o[k] != null && Number.isFinite(Number(o[k]))) look[k] = alpha(o[k]);
+        if (style) style(Object.assign({ textSize: o.textSize, theme }, lookStyle(look)));
         lastHtml = null; sync();
       },
       restore({ line, factor: f } = {}) {
@@ -251,6 +272,7 @@
   P.createController = createController;
   P.dropCheck = dropCheck;
   P.clickAct = clickAct;
+  P.lookStyle = lookStyle;
   P.fitPlan = fitPlan;
   P.FIT_SCALES = FIT_SCALES;
   P.SAMPLE = SAMPLE;

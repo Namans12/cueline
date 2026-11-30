@@ -107,13 +107,14 @@
       hit: function (x, y) { return document.elementFromPoint(x, y); },
       style: function (v) {
         if (v.textSize != null) root.style.setProperty('--font', v.textSize + 'px');
-        if (v.opacity != null) root.style.setProperty('--opacity', v.opacity);
+        Object.keys(v.vars || {}).forEach(function (k) { root.style.setProperty(k, v.vars[k]); });
         if (v.theme) root.setAttribute('data-theme', v.theme);
+        root.classList.toggle('halo', !!v.halo);
       },
     });
     window.presenter = c;
     (function loop() { c.tick(); requestAnimationFrame(loop); })();
-    // A preview in a browser may ask for a look and a line, e.g. #theme=glass&line=2&play (the app never sets a hash),
+    // A preview in a browser may ask for a look, its opacity and a line, e.g. #theme=glass&opacity=0.3&line=2&play (the app never sets a hash),
     // or for the voice mode and what was heard, e.g. #voice&heard=your%20script%20floats%20here.
     var q = new URLSearchParams(location.hash.slice(1));
     fetch('sample.md').then(function (r) { if (!r.ok) throw 0; return r.text(); })
@@ -121,6 +122,7 @@
       .then(function (text) {
         c.load('sample.md', text);
         if (q.get('theme')) c.configure({ theme: q.get('theme') });
+        if (q.get('opacity')) c.configure({ opacity: Number(q.get('opacity')), paperOpacity: Number(q.get('opacity')) });
         if (q.get('line')) c.restore({ line: Number(q.get('line')) });
         if (q.has('play')) c.play();
         if (q.has('voice')) c.setMode('voice');
