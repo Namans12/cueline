@@ -205,7 +205,7 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     func loadDropped(pageName: String) {
         let urls = NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self],
                                                          options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        dropLog.info("dropRequest page name=\(pageName, privacy: .public) drag pasteboard files=\(urls.map { $0.path }.joined(separator: " | "), privacy: .public)")
+        dropLog.info("dropRequest page name=\(pageName, privacy: .public) drag pasteboard files=\(urls.map { $0.lastPathComponent }.joined(separator: " | "), privacy: .public)")
         guard let url = urls.first else {
             dropLog.info("dropRequest: no file URL on the drag pasteboard")
             onReadError(Self.dropUnreadable)

@@ -203,6 +203,14 @@ import PresenterCore
         case "dropRequest":
             // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
             controller.loadDropped(pageName: m["name"] as? String ?? "")
+        case "position":
+            guard trustPositions else { return }
+            if let line = m["line"] as? Int, var s = settings.lastScript {
+                s.line = line
+                settings.lastScript = s
+            }
+            if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
+            settings.save(.standard)
         case "log":
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")
         case "error":
