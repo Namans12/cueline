@@ -31,8 +31,10 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pill { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border); color: var(--pill-ink); overflow: hidden; text-overflow: ellipsis; }
 .pill.count { flex: none; }
-.dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #F08C6A; }
-.pill.paused .dot { opacity: .45; }
+/* Play or pause glyph: what a click on the pill does (play while paused, pause while playing) */
+.pp { flex: none; width: 8px; height: 9px; background: var(--bright); }
+.pp.play { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.pp.pause { background: none; border-left: 2.75px solid var(--bright); border-right: 2.75px solid var(--bright); }
 
 /* Lines: the page shows as many as fit (see fit() in strip.html) */
 .lines { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }

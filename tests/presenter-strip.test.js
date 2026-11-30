@@ -11,7 +11,8 @@ const assert = require('assert');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
 // Pieces of the rendered strip.
-const pill = h => (h.match(/class="pill mode[^"]*"><i class="dot"><\/i>([^<]*)</) || [])[1];
+const pill = h => (h.match(/class="pill mode[^"]*"[^>]*><i class="pp [a-z]+"><\/i>([^<]*)</) || [])[1];
+const glyph = h => (h.match(/class="pill mode[^"]*"[^>]*><i class="pp ([a-z]+)">/) || [])[1];
 const count = h => (h.match(/class="pill count">([^<]*)</) || [])[1];
 const prog = h => Number((h.match(/class="prog"><i style="width:([\d.]+)%/) || [])[1]);
 const kinds = h => h.match(/class="l [a-z]+"/g) || [];
@@ -51,6 +52,44 @@ t('top bar shows the title and the current section', () => {
 });
 t('the mode pill shows the text it is given', () => {
   assert.strictEqual(pill(P.renderStrip(view({ pill: 'Steady · 100%' }))), 'Steady · 100%');
+});
+
+t('the pill toggles and the logo and wordmark open Settings, by data-act', () => {
+  const h = P.renderStrip(view({ pill: 'Paused', paused: true }));
+  assert.match(h, /<span class="pill mode paused" data-act="toggle">/);
+  assert.match(h, /<span class="logo" data-act="settings">/);
+  assert.match(h, /<span class="word" data-act="settings">Cueline<\/span>/);
+  assert.doesNotMatch(h, /class="title"[^>]*data-act/); assert.doesNotMatch(h, /class="pill count"[^>]*data-act/);
+});
+t('the pill shows play while paused and pause while playing', () => {
+  assert.strictEqual(glyph(P.renderStrip(view({ pill: 'Paused', paused: true }))), 'play');
+  assert.strictEqual(glyph(P.renderStrip(view({ pill: 'Steady · 100%', paused: false }))), 'pause');
+});
+// A fake DOM element: its own data-act (or none) and its parent.
+const elem = (act, parent = null) => ({ getAttribute: k => (k === 'data-act' ? act : null), parentElement: parent });
+t('clickAct finds the data-act of the element or the nearest parent that has one', () => {
+  assert.strictEqual(P.clickAct(elem('toggle')), 'toggle');
+  assert.strictEqual(P.clickAct(elem(null, elem(null, elem('settings')))), 'settings');
+  assert.strictEqual(P.clickAct(elem(null, elem(null))), '');
+  assert.strictEqual(P.clickAct(null), '');
+  assert.strictEqual(P.clickAct(elem('reload')), '');   // only the known acts
+});
+t('clickAt toggles on the pill, asks for Settings on the logo and ignores the rest', () => {
+  let target = null; const msgs = [];
+  const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, hit: (x, y) => target && target(x, y) });
+  c.load('a.md', 'A b.\nC d.\n'); const at = [];
+  target = (x, y) => { at.push([x, y]); return elem(null, elem('toggle')); };
+  c.clickAt(12, 30); assert.deepStrictEqual(at, [[12, 30]]); assert.strictEqual(msgs.at(-1).playing, true);
+  c.clickAt(12, 30); assert.strictEqual(msgs.at(-1).playing, false);
+  target = () => elem('settings'); c.clickAt(5, 5); assert.deepStrictEqual(msgs.at(-1), { type: 'openSettings' });
+  const n = msgs.length; target = () => elem(null); c.clickAt(300, 80); target = () => null; c.clickAt(-1, -1);
+  assert.strictEqual(msgs.length, n);
+});
+t('clickAt works without a hit hook and before a script loads', () => {
+  const msgs = []; const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0 });
+  c.clickAt(1, 1); assert.deepStrictEqual(msgs, []);
+  const d = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, hit: () => elem('settings') });
+  d.clickAt(1, 1); assert.deepStrictEqual(msgs, [{ type: 'openSettings' }]);
 });
 
 t('controller loads, plays and posts positions', () => {

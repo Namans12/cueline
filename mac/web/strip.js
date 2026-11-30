@@ -9,7 +9,7 @@
     '---',
     'title: Sample script',
     '---',
-    '# Welcome to Cueline Presenter',
+    '# Welcome to Cueline',
     'Your script floats here while you talk, so you never lose your place.',
     '> Press play, or let your voice lead.',
     'Lines you have said fade out, and the next ones wait just below.',
@@ -72,15 +72,31 @@
     const section = lines[current].scene;
     const where = ['', title, section].filter((x, k) => k === 0 || x).map(esc).join(' · ').trim();
     const done = Math.round((current + p) / lines.length * 1000) / 10;
-    return '<div class="bar"><span class="logo"><i></i><i></i><i></i></span><span class="word">Cueline</span>'
+    return '<div class="bar"><span class="logo" data-act="settings"><i></i><i></i><i></i></span>'
+      + '<span class="word" data-act="settings">Cueline</span>'
       + `<span class="title">${where}</span>`
-      + `<span class="pill mode${paused ? ' paused' : ''}"><i class="dot"></i>${esc(pill)}</span>`
+      + `<span class="pill mode${paused ? ' paused' : ''}" data-act="toggle"><i class="pp ${paused ? 'play' : 'pause'}"></i>${esc(pill)}</span>`
       + `<span class="pill count">${current + 1} / ${lines.length}</span></div>`
       + `<div class="lines">${out}</div>`
       + `<div class="prog"><i style="width:${done}%"></i></div>`;
   }
 
-  function createController({ render, post, now, style }) {
+  const ACTS = ['toggle', 'settings'];
+
+  /** The element under a click (or null) -> what the click does: 'toggle', 'settings' or ''. */
+  function clickAct(el) {
+    for (let n = el; n; n = n.parentElement) {
+      const a = n.getAttribute && n.getAttribute('data-act');
+      if (a) return ACTS.includes(a) ? a : '';
+    }
+    return '';
+  }
+
+  /**
+   * `hit(x, y)`: the element at a point in page pixels (document.elementFromPoint in the page). The strip's web
+   * view takes every mouse event for moving the panel, so Swift reports clicks through `clickAt`.
+   */
+  function createController({ render, post, now, style, hit }) {
     let script = null;             // { title, lines, warnings }
     let steady = null;
     let follower = null;           // voice mode: follows the transcript word for word
@@ -188,6 +204,12 @@
         sync();
       },
       toggle() { if (playing()) api.pause(); else api.play(); },
+      /** A click Swift saw at (x, y) in page pixels: the pill pauses or resumes, the logo asks for Settings. */
+      clickAt(x, y) {
+        const act = clickAct(hit ? hit(x, y) : null);
+        if (act === 'toggle') api.toggle();
+        else if (act === 'settings') post({ type: 'openSettings' });
+      },
       back() { goto(cur - 1); },
       forward() { goto(cur + 1); },
       slower() { step(-0.05); },
@@ -218,6 +240,7 @@
   P.renderStrip = renderStrip;
   P.createController = createController;
   P.dropCheck = dropCheck;
+  P.clickAct = clickAct;
   P.fitPlan = fitPlan;
   P.FIT_SCALES = FIT_SCALES;
   P.SAMPLE = SAMPLE;

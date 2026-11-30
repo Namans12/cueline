@@ -5,14 +5,16 @@ import PresenterCore
 
 let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
 
-/// The strip's page view. It takes every mouse event itself (the strip has nothing clickable): a drag moves
-/// the panel, the left and right edges resize its width, and the grip the page draws in the bottom-right corner
-/// resizes width and height freely with the top edge fixed. File drops are left to WebKit and the page.
+/// The strip's page view. It takes every mouse event itself, so the page never sees one: a drag moves the panel,
+/// a click (released within 3 pt) is passed to the page as `onClick` in page pixels, the left and right edges
+/// resize its width, and the grip the page draws in the bottom-right corner resizes width and height freely with
+/// the top edge fixed. File drops are left to WebKit and the page.
 @MainActor final class StripWebView: WKWebView {
     private let edge: CGFloat = 8
     private let grip: CGFloat = 24   // bottom-right square around the page's grip (strip.css .grip: 13 pt, 7 pt in)
     var textSize: () -> Double = { 28 }
     var onResizeEnded: () -> Void = {}
+    var onClick: (CGPoint) -> Void = { _ in }
     private(set) var isResizing = false
 
     private enum Zone { case left, right, grip, body }
@@ -67,7 +69,36 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
         let z = zone(event)
-        if z == .body { w.performDrag(with: event) } else { resize(w, z) }
+        guard z == .body else { resize(w, z); return }
+        switch clickOrDrag(w, event) {
+        case .click(let p): onClick(p)
+        case .drag(let e): w.performDrag(with: e)
+        case .done: break
+        }
+    }
+
+    private enum Press { case click(CGPoint), drag(NSEvent), done }
+
+    /// Follows the press without activating anything. Released within 3 pt of where it went down (and within
+    /// 0.6 s) it is a click, reported in page pixels (origin top-left). Moved further, or held, it moves the panel.
+    private func clickOrDrag(_ w: NSWindow, _ down: NSEvent) -> Press {
+        let start = down.locationInWindow, slop: CGFloat = 3
+        let deadline = Date(timeIntervalSinceNow: 0.6)
+        while let e = NSApp.nextEvent(matching: [.leftMouseDragged, .leftMouseUp], until: deadline, inMode: .eventTracking, dequeue: true) {
+            let dx = e.locationInWindow.x - start.x, dy = e.locationInWindow.y - start.y
+            let far = hypot(dx, dy) > slop
+            if e.type == .leftMouseUp {
+                if !far {
+                    let p = convert(start, from: nil)
+                    return .click(CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y))
+                }
+                // A flick released before the drag began: move by what it moved.
+                w.setFrameOrigin(NSPoint(x: w.frame.minX + dx, y: w.frame.minY + dy))
+                return .done
+            }
+            if far { return .drag(e) }
+        }
+        return .drag(down)   // held still: a drag that has not moved yet
     }
 
     /// Follows the mouse until it is released. Width: 360 pt to the screen's width. Height (grip only): from
@@ -145,6 +176,7 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
         glass.autoresizingMask = [.width, .height]
         container.addSubview(glass)
         container.addSubview(webView)   // above the glass
+        webView.onClick = { [weak self] p in self?.send("clickAt", Double(p.x), Double(p.y)) }
     }
 
     /// Blocks every URL that does not start with file: (about:blank stays allowed). The navigation policy below

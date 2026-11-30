@@ -116,8 +116,8 @@ import PresenterCore
     }
 
     private func showSettings() {
-        if let w = settingsWindow, w.window.isVisible { w.window.makeKeyAndOrderFront(nil); return }
         rememberFrontmost()
+        if let w = settingsWindow, w.window.isVisible { NSApp.activate(); w.window.makeKeyAndOrderFront(nil); return }
         let w = SettingsWindow(hooks: .init(
             get: { [weak self] in self?.settings ?? PresenterSettings() },
             set: { [weak self] in self?.apply($0) },
@@ -200,6 +200,8 @@ import PresenterCore
                 settings.save(.standard)
                 controller.send("setStatus", "")
             }
+        case "openSettings":
+            showSettings()   // a click on the strip's logo or wordmark
         case "dropRequest":
             // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
             controller.loadDropped(pageName: m["name"] as? String ?? "")

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cueline Presenter</title>
+<title>Cueline</title>
 <link rel="stylesheet" href="strip.css">
 </head>
 <body>
@@ -104,6 +104,7 @@
       render: function (html) { el.innerHTML = html; fit(); },
       post: post,
       now: function () { return performance.now() / 1000; },
+      hit: function (x, y) { return document.elementFromPoint(x, y); },
       style: function (v) {
         if (v.textSize != null) root.style.setProperty('--font', v.textSize + 'px');
         if (v.opacity != null) root.style.setProperty('--opacity', v.opacity);
