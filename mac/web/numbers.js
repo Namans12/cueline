@@ -27,15 +27,16 @@
     return out;
   }
 
-  /** Per token, the alternative token sequences to accept. */
+  /** Per token, the alternative token sequences to accept. A percent ("20%") is also its words and "percent". */
   function expand(tokens) {
     return tokens.map(tok => {
-      const m = /^#?(\d+)$/.exec(tok);
+      const m = /^#?(\d+)(%?)$/.exec(tok);
       if (!m) return [[tok]];
-      const digits = m[1];
-      if (digits.length > 1 && digits[0] === '0') return [[digits]];
+      const digits = m[1], pct = m[2];
+      if (digits.length > 1 && digits[0] === '0') return [[digits + pct]];
       const words = toWords(Number(digits));
-      return words ? [[digits], words] : [[digits]];
+      if (!words) return [[digits + pct]];
+      return [[digits + pct], pct ? [...words, 'percent'] : words];
     });
   }
 

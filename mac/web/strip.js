@@ -227,7 +227,8 @@
       speech(text) {
         if (!script || mode !== 'voice') return;
         if (!listening) { follower.ignore(text); return; }
-        if (follower.hear(text).moved) sync();
+        const was = follower.lineDone();   // a hard last word can finish the line without a move
+        if (follower.hear(text).moved || follower.lineDone() !== was) sync();
       },
       /** Voice mode: the recogniser starts a new transcript, so the next one counts in full. */
       speechReset() { if (follower) follower.reset(); },

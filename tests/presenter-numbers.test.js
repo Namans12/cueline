@@ -20,5 +20,7 @@ t('expand v2', () => assert.deepStrictEqual(N.expand(['v2']), [[['v2']]]));
 t('expand word', () => assert.deepStrictEqual(N.expand(['hello', '7']), [[['hello']], [['7'], ['seven']]]));
 t('over 999999 digits only', () => assert.deepStrictEqual(N.expand(['1000000']), [[['1000000']]]));
 t('leading zeros digits only', () => assert.deepStrictEqual(N.expand(['007']), [[['007']]]));
+t('expand 20%', () => assert.deepStrictEqual(N.expand(['20%']), [[['20%'], ['twenty', 'percent']]]));
+t('expand 007% digits only', () => assert.deepStrictEqual(N.expand(['007%']), [[['007%']]]));
 t('zero alone', () => assert.deepStrictEqual(N.expand(['0']), [[['0'], ['zero']]]));
 console.log(`${n} passed`);

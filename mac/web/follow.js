@@ -10,7 +10,7 @@
   const SCALE = new Set(['hundred', 'thousand']);
   const NUMWORD = new Set();
   for (let i = 0; i < 100; i += i < 20 ? 1 : 10) NUMWORD.add(P.numbers.toWords(i)[0]);
-  const DIGITS = /^#?\d+$/;
+  const NUMBER = /^#?\d+%?$/;   // 64, #64, 20%
   const LETTERS = /^\p{L}+$/u;
 
   /** Text tidied before tokenising: "1,000" -> "1000". (Hyphens already split tokens.) */
@@ -19,22 +19,26 @@
   /**
    * Raw tokens -> canonical tokens [{ t, k, skip }], k = the raw token's index. Apostrophes go; numbers become words
    * (so "64", "#64", "sixty four" and "sixty-four" read the same); "a hundred" -> "one hundred"; the filler "and"
-   * in "one hundred and five" goes. skip: a symbol token (v2, at&t) that may be passed over once.
+   * in "one hundred and five" goes; "20%" -> "twenty percent". skip: a symbol token (v2, at&t) that may be passed over
+   * once. hard: from a symbol or a percent, a word that is often said differently (see `early` in createFollower).
    */
   function canon(raw) {
     const out = [];
     raw.forEach((tok, k) => {
       const w = tok.replace(/'/g, '');
       if (!w) return;
-      if (DIGITS.test(w)) {
-        const alts = P.numbers.expand([w])[0];
-        for (const x of alts[alts.length - 1]) out.push({ t: x, k, skip: false });
-      } else out.push({ t: w, k, skip: !LETTERS.test(w) });
+      if (NUMBER.test(w)) {
+        const alts = P.numbers.expand([w])[0], words = alts[alts.length - 1], pct = w.endsWith('%');
+        for (const x of words) out.push({ t: x, k, skip: pct && words.length === 1, hard: pct });
+      } else {
+        const skip = !LETTERS.test(w);
+        out.push({ t: w, k, skip, hard: skip });
+      }
     });
     const res = [];
     for (let i = 0; i < out.length; i++) {
       const c = out[i], next = out[i + 1], prev = res[res.length - 1];
-      if (c.t === 'a' && next && SCALE.has(next.t)) res.push({ t: 'one', k: c.k, skip: false });
+      if (c.t === 'a' && next && SCALE.has(next.t)) res.push({ t: 'one', k: c.k, skip: false, hard: false });
       else if (c.t === 'and' && prev && SCALE.has(prev.t) && next && NUMWORD.has(next.t)) continue;
       else res.push(c);
     }
@@ -56,16 +60,26 @@
 
   function createFollower(lines, { behind = 4, ahead = 40, agree = 3 } = {}) {
     const { tokens } = P.script;
-    const S = [];       // script tokens: { t, line, w (index in line.shown), skip }
+    const S = [];       // script tokens: { t, line, w (index in line.shown), skip, k (its word in the line) }
     const first = [];   // per line, index in S of its first token (the next line's when it has none)
+    // Per line whose last word is a symbol or a percent ("v2", "20%"), often said differently: the token before that
+    // word, which finishes the line when reached. None when that word is the line's only one.
+    const early = [];
     const isLast = e => e === S.length - 1 || S[e + 1].line !== S[e].line;   // the line's last spoken token
+    const finished = e => isLast(e) || (early[S[e].line] != null && e >= early[S[e].line]);
     lines.forEach((ln, li) => {
       first[li] = S.length;
       const raw = [], word = [];
       // Without {say:}, each token knows its shown word; with it, tokens map to shown words by order, clamped.
       if (ln.say) tokens(prep(ln.say)).forEach((x, k) => { raw.push(x); word.push(Math.min(k, ln.shown.length - 1)); });
       else ln.shown.forEach((s, wi) => tokens(prep(s)).forEach(x => { raw.push(x); word.push(wi); }));
-      for (const c of canon(raw)) S.push({ t: c.t, line: li, w: Math.max(0, word[c.k]), skip: c.skip });
+      for (const c of canon(raw)) S.push({ t: c.t, line: li, w: Math.max(0, word[c.k]), skip: c.skip, hard: c.hard, k: c.k });
+      const end = S.length - 1;
+      if (end > first[li] && S[end].hard) {
+        let g = end;
+        while (g > first[li] && S[g - 1].k === S[end].k) g--;
+        if (g > first[li]) early[li] = g - 1;
+      }
     });
 
     let cur = -1;                   // index in S of the current word
@@ -73,7 +87,7 @@
     let lastText = null, lastH = [];
     let mark = 0;                   // heard tokens before this index of lastH came before a jump or a pause: they do not count
     let H = [];                     // the heard tail being matched
-    let done = false;               // the current line's last spoken token was heard
+    let done = false;               // the current line is finished (see lineDone)
 
     /**
      * How many heard tokens match, walking back from heard index h and script index e. budget: misses allowed
@@ -97,6 +111,22 @@
     }
 
     const result = moved => ({ line: pos.line, word: pos.word, moved });
+
+    /**
+     * With no move, whether the line is finished anyway, its position staying put: on a line ending in a symbol,
+     * the word before it was heard while already there (after a jump); or on the line's second-to-last token,
+     * heard, the speaker went on with words that match nothing from lo to hi (their version of the last word).
+     */
+    function endHeard(last, lo, hi) {
+      if (cur < 0) return false;
+      if (early[S[cur].line] === cur) return same(S[cur].t, H[last]);
+      if (isLast(cur) || !isLast(cur + 1)) return false;
+      let j = last;
+      while (j >= 0 && !same(S[cur].t, H[j])) j--;
+      if (j < 0 || j === last) return false;
+      for (let h = j + 1; h <= last; h++) for (let e = lo; e <= hi; e++) if (same(S[e].t, H[h])) return false;
+      return true;
+    }
     const heardTokens = text => canon(tokens(prep(text))).map(c => c.t);
 
     /**
@@ -144,9 +174,12 @@
           // Most agreement wins; on a tie, the nearest (staying put is nearest of all).
           if (!best || score > best.score || (score === best.score && Math.abs(d) < Math.abs(best.d))) best = { e, d, score };
         }
-        if (!best || best.d === 0) return result(false);
+        if (!best || best.d === 0) {
+          if (!done && endHeard(last, lo, hi)) done = true;
+          return result(false);
+        }
         cur = best.e; pos = { line: S[cur].line, word: S[cur].w }; mark = 0;
-        done = isLast(cur);
+        done = finished(cur);
         return result(true);
       },
       /** To a line's first word. Words heard so far no longer count. */
@@ -169,9 +202,10 @@
       reset() { lastText = null; lastH = []; mark = 0; },
       position() { return { line: pos.line, word: pos.word }; },
       /**
-       * True once the line's last spoken token has been heard (a move onto it, under the usual agreement rules):
-       * the line is finished, so the strip can show the next one. The position itself stays on that token, so
-       * matching goes on across the line break.
+       * True once the line is finished, so the strip can show the next one: its last spoken token was heard (a move
+       * onto it, under the usual agreement rules); or, when that last word is a symbol or a percent, the word before
+       * it; or, from the second-to-last token, words that match nothing (a misheard or reworded last word). The
+       * position itself stays where it is, so matching goes on across the line break.
        */
       lineDone() { return done; },
     };
