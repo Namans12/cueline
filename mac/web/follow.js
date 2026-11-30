@@ -70,7 +70,7 @@
     let cur = -1;                   // index in S of the current word
     let pos = { line: 0, word: 0 };
     let lastText = null, lastH = [];
-    let mark = null;                // heard tokens ending with these came before a jump or a pause: they do not count
+    let mark = 0;                   // heard tokens before this index of lastH came before a jump or a pause: they do not count
     let H = [];                     // the heard tail being matched
 
     /**
@@ -97,17 +97,20 @@
     const result = moved => ({ line: pos.line, word: pos.word, moved });
     const heardTokens = text => canon(tokens(prep(text))).map(c => c.t);
 
-    /** Mark what has been heard so far (all but the last word, which the recogniser may still change). */
-    function setMark() { mark = lastH.length > 1 ? lastH.slice(-4, -1) : null; }
-
-    /** Heard tokens after the mark; all of them when the mark is gone (a new or trimmed transcript). */
-    function afterMark(all) {
-      if (!mark) return all;
-      outer: for (let j = all.length - mark.length; j >= 0; j--) {
-        for (let m = 0; m < mark.length; m++) if (all[j + m] !== mark[m]) continue outer;
-        return all.slice(j + mark.length);
+    /**
+     * Where the marked part ends in the next transcript. Found by the 3 words just before the mark (so a transcript
+     * trimmed from the front keeps it). Fails safe: if the recogniser revised those words, the mark keeps its count,
+     * less what the transcript lost; only a clear restart (empty, or 4+ words shorter) counts in full.
+     */
+    function rebase(next) {
+      if (!mark || !next.length) return 0;
+      const before = lastH.slice(Math.max(0, mark - 3), mark);
+      outer: for (let j = next.length - before.length; j >= 0; j--) {
+        for (let m = 0; m < before.length; m++) if (next[j + m] !== before[m]) continue outer;
+        return j + before.length;
       }
-      return all;
+      if (next.length < lastH.length - 3) return 0;
+      return Math.min(next.length, Math.max(0, mark - (lastH.length - next.length)));
     }
 
     const api = {
@@ -116,8 +119,9 @@
         text = String(text || '');
         if (text === lastText || !S.length) return result(false);
         lastText = text;
-        lastH = heardTokens(text);
-        H = afterMark(lastH).slice(-TAIL);
+        const next = heardTokens(text);
+        mark = rebase(next); lastH = next;
+        H = next.slice(mark).slice(-TAIL);
         const last = H.length - 1;
         if (last < 0) return result(false);
         let best = null;
@@ -127,15 +131,19 @@
           if (!strict) continue;
           const d = e - cur;
           let score = strict;
-          if (d > 0 && strict < agree) {
-            if (walk(last, e, 1, 1, true, Math.max(0, last - 3)) < agree) continue;   // 3 of the last 4
-            score = agree - 0.5;
+          if (d > 0) {
+            // Within this line or into the next: `agree` words (or 3 of the last 4). One more per further line.
+            const need = Math.min(TAIL, agree + Math.max(0, S[e].line - pos.line - 1));
+            if (strict < need) {
+              if (need > agree || walk(last, e, 1, 1, true, Math.max(0, last - 3)) < agree) continue;
+              score = agree - 0.5;
+            }
           } else if (d < 0 && strict < BACK) continue;
           // Most agreement wins; on a tie, the nearest (staying put is nearest of all).
           if (!best || score > best.score || (score === best.score && Math.abs(d) < Math.abs(best.d))) best = { e, d, score };
         }
         if (!best || best.d === 0) return result(false);
-        cur = best.e; pos = { line: S[cur].line, word: S[cur].w }; mark = null;
+        cur = best.e; pos = { line: S[cur].line, word: S[cur].w }; mark = 0;
         return result(true);
       },
       /** To a line's first word. Words heard so far no longer count. */
@@ -143,14 +151,18 @@
         const li = Math.max(0, Math.min(lines.length - 1, Math.trunc(line) || 0));
         cur = first[li] < S.length && S[first[li]].line === li ? first[li] : first[li] - 1;
         pos = { line: li, word: 0 };
-        setMark();
+        mark = lastH.length;
       },
       /** A transcript heard while paused: its words never count. */
       ignore(text) {
         lastText = String(text || '');
         lastH = heardTokens(lastText);
-        setMark();
+        mark = lastH.length;
       },
+      /** From now on only words after the transcript heard so far count. */
+      mark() { mark = lastH.length; },
+      /** Forget the transcript (the recogniser starts a new one): the next one counts in full. */
+      reset() { lastText = null; lastH = []; mark = 0; },
       position() { return { line: pos.line, word: pos.word }; },
     };
     api.jump(0);

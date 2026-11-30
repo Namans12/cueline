@@ -81,8 +81,27 @@ t('skipped sentence', () => {
   const f = P.createFollower(story);
   const { heard } = grow(f, 'every codebase is built on decisions');
   const { out } = grow(f, 'nobody remembers the decision', heard);
-  assert.strictEqual(out[0].line, 0);
+  assert.deepStrictEqual(out.slice(0, 3).map(r => r.line), [0, 0, 0]);   // one line skipped: 4 words, not 3
   assert.deepStrictEqual(at(out.at(-1)), [2, 3]);
+});
+
+t('the further ahead, the more words must agree: one more per line skipped', () => {
+  const f = P.createFollower(story);
+  const { heard } = grow(f, 'every codebase is built on decisions');
+  const { out } = grow(f, 'then a bug comes back', heard);   // line 3: two lines skipped, 5 words
+  assert.deepStrictEqual(out.slice(0, 4).map(r => r.line), [0, 0, 0, 0]);
+  assert.deepStrictEqual(at(out[4]), [3, 4]);
+});
+
+t('ad-libs that echo a later line do not jump ahead', () => {
+  const talk = load(['Today I want to talk about testing.', 'It is one of the most important parts of the job.', 'Most teams skip it.', 'That is a mistake.'].join('\n'));
+  let f = P.createFollower(talk);
+  const { heard } = grow(f, 'today i want to');
+  assert.ok(grow(f, 'uh it is a mistake to skip', heard).out.every(r => r.line === 0 && !r.moved));
+  // Line 6 ends with "the decision behind it", three lines ahead: never reached. (Line 2, just behind, ends with
+  // "remembers the decision behind it": 5 in a row, so stepping back there is the re-reading rule.)
+  f = P.createFollower(story); f.jump(3);
+  assert.ok(grow(f, 'so remember the decision behind it').out.every(r => r.line <= 3));
 });
 
 t('a line beyond ahead is not reached', () => {
@@ -149,6 +168,46 @@ t('jump goes to the first word of a line and sticks', () => {
   f.jump(99); assert.strictEqual(f.position().line, story.length - 1);
 });
 
+// A transcript the recogniser revises, after a jump or a pause, must not undo it.
+const toLine2 = 'every codebase is built on decisions some of them are written down nobody remembers the decision behind';
+t('a revised word after a jump back does not move', () => {
+  const f = P.createFollower(story);
+  const { heard } = grow(f, toLine2);
+  assert.deepStrictEqual(f.position(), { line: 2, word: 4 });
+  f.jump(1);
+  for (const rev of [heard.replace('the decision', 'the decisions'), heard.replace('remembers', 'remember'), heard.replace('behind', 'behinds')]) {
+    assert.deepStrictEqual(f.hear(rev), { line: 1, word: 0, moved: false }, rev);
+  }
+});
+t('a revised word after a jump forward does not move', () => {
+  const f = P.createFollower(story);
+  const { heard } = grow(f, 'every codebase is built on decisions some of them are written down nobody remembers the decision');
+  f.jump(3);
+  assert.deepStrictEqual(f.hear(heard.replace('nobody', 'no body')), { line: 3, word: 0, moved: false });
+  assert.deepStrictEqual(f.hear(heard.replace('decision', 'decisions')), { line: 3, word: 0, moved: false });
+  // New words still count: reading line 3 moves on.
+  assert.deepStrictEqual(at(grow(f, 'then a bug', heard.replace('decision', 'decisions')).out.at(-1)), [3, 2]);
+});
+t('a restarted transcript is followed in full', () => {
+  for (const restart of [['', 'every codebase is'], ['every codebase is']]) {
+    const f = P.createFollower(story);
+    grow(f, 'every codebase is built on decisions some of them');
+    f.jump(0);
+    let r; for (const text of restart) r = f.hear(text);
+    assert.deepStrictEqual(at(r), [0, 2], JSON.stringify(restart));
+  }
+});
+t('mark ignores the transcript so far; reset forgets it', () => {
+  const f = P.createFollower(story);
+  f.hear('every codebase'); f.mark();
+  assert.strictEqual(f.hear('every codebase is').moved, false);   // only "is" is new
+  assert.strictEqual(f.hear('every code base is').moved, false);  // a revision of marked words
+  assert.deepStrictEqual(at(f.hear('every code base is built on')), [0, 4]);
+  const g = P.createFollower(story);
+  g.hear('every codebase'); g.mark(); g.reset();
+  assert.deepStrictEqual(at(g.hear('every codebase is')), [0, 2]);
+});
+
 t('fast enough: 2000-word script, 200-character transcripts', () => {
   const vocab = 'river stone light table green window paper music garden silver morning candle orange travel simple'.split(' ');
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -189,6 +248,8 @@ t('controller voice mode', () => {
   m.c.speech('one two three');
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 1, factor: 1, playing: true, mode: 'voice' });
   assert.match(m.html(), /class="w now">three</);
+  m.c.speech('one two three four');   // the last word of the line fills the line's share of the progress line
+  assert.strictEqual(Number((m.html().match(/class="prog"><i style="width:([\d.]+)%/) || [])[1]), 50);
   m.c.toggle();
   assert.strictEqual(m.msgs.at(-1).playing, false);
   const before = m.msgs.length, html = m.html();
@@ -199,6 +260,18 @@ t('controller voice mode', () => {
   assert.strictEqual(m.msgs.at(-1).line, 1);
   m.c.forward(); assert.strictEqual(m.msgs.at(-1).line, 2); assert.match(m.html(), /class="w now">Five</);
   m.c.back(); m.c.back(); assert.strictEqual(m.msgs.at(-1).line, 0);
+});
+
+t('a revised word heard while paused does not move after resume', () => {
+  const m = mk();
+  m.c.load('a.md', 'Every codebase is built on decisions.\nSome of them are written down.\nNobody remembers the decision behind it.\nThen a bug comes back.\n');
+  m.c.setMode('voice'); m.c.speech('every codebase is built'); m.c.toggle();
+  m.c.speech('every codebase is built so as i said nobody remembers the decision behind');
+  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).line, 0);
+  m.c.speech('every codebase is built so as i said nobody remembers the decisions behind');
+  assert.strictEqual(m.msgs.at(-1).line, 0);
+  m.c.speechReset(); m.c.speech('some of them');   // a new utterance counts in full
+  assert.strictEqual(m.msgs.at(-1).line, 1);
 });
 
 t('voice mode has no steady clock', () => {

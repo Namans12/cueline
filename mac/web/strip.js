@@ -113,7 +113,7 @@
         cur = a.line; progress = a.progress;
       } else if (script) {
         const p = follower.position();
-        cur = p.line; progress = p.word / script.lines[cur].shown.length;
+        cur = p.line; progress = (p.word + 1) / script.lines[cur].shown.length;
       }
       draw();
       if (!script) return;
@@ -199,6 +199,8 @@
         if (!listening) { follower.ignore(text); return; }
         if (follower.hear(text).moved) sync();
       },
+      /** Voice mode: the recogniser starts a new transcript, so the next one counts in full. */
+      speechReset() { if (follower) follower.reset(); },
       setStatus(text) { override = String(text || ''); draw(); },
       /** The current line's effective words per minute (null before a script loads). */
       wpm() { return script ? Math.round(script.lines[cur].wpm * factor) : null; },
