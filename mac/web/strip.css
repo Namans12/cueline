@@ -37,7 +37,7 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 /* Lines: the page shows as many as fit (see fit() in strip.html) */
 .lines { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
 .l { position: relative; font: 600 calc(var(--font) * .78)/1.3 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.005em; }
-.l.cur { font: 700 var(--font)/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; margin: calc(var(--font) * .12) 0 calc(var(--font) * .14); }
+.l.cur { font: 700 calc(var(--font) * var(--cur-scale, 1))/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; margin: calc(var(--font) * .12) 0 calc(var(--font) * .14); }
 .l .t { background: linear-gradient(90deg, var(--ink) 0 var(--p, 0%), var(--unread) var(--p, 0%) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .l.past .t { background: none; color: var(--past); }
 .l.next .t { background: none; color: var(--next); }

@@ -202,11 +202,13 @@ check("bridge call fragments") {
     precondition(Bridge.call("pause", []) == "presenter.pause()")
 }
 
-check("minimum height grows with text size and fits the bar plus two lines") {
+check("minimum height grows with text size and fits the bar plus a two-row current line") {
     precondition(Geometry.minHeight(textSize: 18) < Geometry.minHeight(textSize: 28))
     precondition(Geometry.minHeight(textSize: 28) < Geometry.minHeight(textSize: 48))
     for ts in [18.0, 28, 48] {
-        precondition(Geometry.minHeight(textSize: ts) >= 60 + ts * 2.5, "\(ts)")
+        // strip.css: 67 pt of padding, border, bar and progress line; a current line of two rows
+        // (2 x 1.28) with its margins (0.12 + 0.14) is 2.82 x the text size.
+        precondition(Geometry.minHeight(textSize: ts) >= 67 + ts * 2.82, "\(ts)")
         precondition(Geometry.defaultHeight(textSize: ts) > Geometry.minHeight(textSize: ts), "\(ts)")
     }
 }

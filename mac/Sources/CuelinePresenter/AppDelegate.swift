@@ -236,7 +236,10 @@ import PresenterCore
         settings.frame = [f.minX, f.minY, f.width, f.height]
         settings.save(.standard)
     }
-    func windowDidMove(_ n: Notification) { if phase != .waitingForSample, n.object as? NSPanel === panel { saveFrame() } }
+    func windowDidMove(_ n: Notification) {
+        // A left-edge drag moves the origin too; like resizing, it is saved once when the drag ends.
+        if phase != .waitingForSample, !controller.webView.isResizing, n.object as? NSPanel === panel { saveFrame() }
+    }
     func windowDidResize(_ n: Notification) {
         // While the grip or an edge is being dragged the frame is saved once, when the drag ends.
         if phase != .waitingForSample, !controller.webView.isResizing, n.object as? NSPanel === panel { saveFrame() }

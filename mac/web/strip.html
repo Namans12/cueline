@@ -32,23 +32,32 @@
     if (!f || !c) return;
     var refused = window.Presenter.dropCheck(f.name);
     if (refused) { c.setStatus(refused); return; }
-    f.text().then(function (text) { c.dropFile(f.name, text); },
+    f.arrayBuffer().then(function (buf) { c.dropFile(f.name, window.Presenter.decodeText(new Uint8Array(buf))); },
                   function () { c.setStatus('That file could not be read as text.'); });
   });
 
-  // Never cut the current line: hide what comes before it while it does not fit, and hide following
-  // lines that would only show in part.
+  // Never cut the current line: hide what comes before it while it does not fit, hide following lines that
+  // would show only in part, and if it is still too tall on its own, step its size down (not below 60%).
   function fit() {
-    var box = el.querySelector('.lines');
-    if (!box) return;
-    var cur = box.querySelector('.l.cur'), h = box.clientHeight, kids = box.children, i;
+    var P = window.Presenter, box = el.querySelector('.lines');
+    if (!box || !P) return;
+    var cur = box.querySelector('.l.cur'), kids = Array.prototype.slice.call(box.children), i;
     if (!cur) return;
-    for (i = 0; kids[i] !== cur && cur.offsetTop + cur.offsetHeight > h; i++) kids[i].classList.add('hide');
-    var after = false;
-    for (i = 0; i < kids.length; i++) {
-      if (kids[i] === cur) { after = true; continue; }
-      if (after && kids[i].offsetTop + kids[i].offsetHeight > h) kids[i].classList.add('clip');
+    var at = kids.indexOf(cur), plan;
+    for (var k = 0; k < P.FIT_SCALES.length; k++) {
+      cur.style.setProperty('--cur-scale', P.FIT_SCALES[k]);
+      var before = [];
+      for (i = 0; i < at; i++) before.push(kids[i + 1].offsetTop - kids[i].offsetTop);
+      plan = P.fitPlan({
+        avail: box.clientHeight,
+        before: before,
+        curBottom: cur.offsetTop + cur.offsetHeight,
+        after: kids.slice(at + 1).map(function (n) { return n.offsetTop + n.offsetHeight; }),
+      });
+      if (!plan.shrink) break;
     }
+    for (i = 0; i < plan.hide; i++) kids[i].classList.add('hide');
+    plan.clip.forEach(function (j) { kids[at + 1 + j].classList.add('clip'); });
   }
   window.addEventListener('resize', function () { if (c) c.configure({}); });
 

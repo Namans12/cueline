@@ -32,6 +32,36 @@
     return DROP_TYPES.includes(e) ? '' : TYPES_MESSAGE;
   }
 
+  /** Bytes of a dropped file -> text, decoded like ScriptFile.swift: UTF-16 by its BOM, else strict UTF-8, else Latin-1. */
+  function decodeText(bytes) {
+    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    let t;
+    if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) t = new TextDecoder('utf-16le').decode(b);
+    else if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) t = new TextDecoder('utf-16be').decode(b);
+    else {
+      try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); }
+      catch (e) { t = new TextDecoder('iso-8859-1').decode(b); }
+    }
+    return t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t;
+  }
+
+  /** Font scales tried, in order, for a current line too tall for the strip even on its own. */
+  const FIT_SCALES = [1, 0.9, 0.8, 0.7, 0.6];
+
+  /**
+   * What to hide so the current line is never cut. `before`: the vertical space each element above the current
+   * line takes; `curBottom`: the current line's bottom; `after`: bottoms of what follows (all as laid out with
+   * nothing hidden). Returns how many leading elements to hide, which following ones to hide because they would
+   * show only in part, and whether the current line still does not fit (shrink it and measure again).
+   */
+  function fitPlan({ avail, before, curBottom, after }) {
+    let hide = 0, shift = 0;
+    while (hide < before.length && curBottom - shift > avail) shift += before[hide++];
+    const clip = [];
+    after.forEach((bottom, i) => { if (bottom - shift > avail) clip.push(i); });
+    return { hide, clip, shrink: curBottom - shift > avail };
+  }
+
   /** view -> HTML for the strip: top bar, lines (the line before the current one, then up to 8 after it), progress. */
   function renderStrip(view) {
     const { title, lines, current, progress, word, pill, paused } = view;
@@ -183,5 +213,8 @@
   P.renderStrip = renderStrip;
   P.createController = createController;
   P.dropCheck = dropCheck;
+  P.decodeText = decodeText;
+  P.fitPlan = fitPlan;
+  P.FIT_SCALES = FIT_SCALES;
   P.SAMPLE = SAMPLE;
 })();

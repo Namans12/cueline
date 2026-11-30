@@ -147,4 +147,33 @@ t('a refused drop shows its message in the pill and posts nothing', () => {
   m.c.dropFile('deck.pdf', '%PDF');
   assert.strictEqual(m.msgs.length, before); assert.strictEqual(pill(m.html()), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.');
 });
+
+// fitPlan: spaces of what comes before the current line, the current line's bottom, bottoms of what follows.
+t('fitPlan keeps everything when it fits', () => {
+  assert.deepStrictEqual(P.fitPlan({ avail: 200, before: [30, 20], curBottom: 120, after: [160, 200] }), { hide: 0, clip: [], shrink: false });
+});
+t('fitPlan hides from the top until the current line fits and clips lines that would show in part', () => {
+  assert.deepStrictEqual(P.fitPlan({ avail: 100, before: [30, 20], curBottom: 120, after: [125, 190] }), { hide: 1, clip: [1], shrink: false });
+  assert.deepStrictEqual(P.fitPlan({ avail: 100, before: [30, 20], curBottom: 145, after: [180] }), { hide: 2, clip: [0], shrink: false });
+});
+t('fitPlan asks to shrink the current line when it cannot fit even alone', () => {
+  assert.deepStrictEqual(P.fitPlan({ avail: 100, before: [30], curBottom: 140, after: [170] }), { hide: 1, clip: [0], shrink: true });
+  assert.deepStrictEqual(P.fitPlan({ avail: 100, before: [], curBottom: 101, after: [] }), { hide: 0, clip: [], shrink: true });
+});
+t('current line shrink steps go down to 60% and no further', () => {
+  assert.strictEqual(P.FIT_SCALES[0], 1); assert.strictEqual(Math.min(...P.FIT_SCALES), 0.6);
+  for (let i = 1; i < P.FIT_SCALES.length; i++) assert.ok(P.FIT_SCALES[i] < P.FIT_SCALES[i - 1]);
+});
+
+const bytes = a => new Uint8Array(a);
+t('decodeText reads UTF-8, UTF-16 with a BOM and Latin-1 like ScriptFile', () => {
+  assert.strictEqual(P.decodeText(new TextEncoder().encode('café\nok')), 'café\nok');
+  assert.strictEqual(P.decodeText(bytes([0xEF, 0xBB, 0xBF, 0x68, 0x69])), 'hi');
+  const le = [0xFF, 0xFE]; for (const ch of 'Héllo') le.push(ch.charCodeAt(0), 0);
+  assert.strictEqual(P.decodeText(bytes(le)), 'Héllo');
+  const be = [0xFE, 0xFF]; for (const ch of 'Héllo') be.push(0, ch.charCodeAt(0));
+  assert.strictEqual(P.decodeText(bytes(be)), 'Héllo');
+  assert.strictEqual(P.decodeText(bytes([0x63, 0x61, 0x66, 0xE9])), 'café');
+  assert.strictEqual(P.decodeText(bytes([])), '');
+});
 console.log(`${n} passed`);

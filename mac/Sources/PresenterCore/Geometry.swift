@@ -2,10 +2,12 @@ import Foundation
 import CoreGraphics
 
 public enum Geometry {
-    /// The smallest strip height: the top bar plus two lines at this text size (the page's layout in strip.css:
-    /// about 70 pt of bar, padding and progress line, then the current line and one more).
+    /// The smallest strip height: the top bar plus a current line of two rows at this text size. From strip.css:
+    /// 67 pt of padding (11 + 13), border (2), bar (24 + 6) and progress line (8 + 3), then 2 rows x 1.28 plus
+    /// the current line's margins (0.12 + 0.14) = 2.82 x the text size; rounded up to 70 + 2.9 x for slack.
+    /// Longer lines are fitted by the page (see fit() in strip.html).
     public static func minHeight(textSize: Double) -> Double {
-        (70 + textSize * 2.6).rounded(.up)
+        (70 + textSize * 2.9).rounded(.up)
     }
 
     /// Height of a new strip: the top bar, the past line, the current line and the next one.
