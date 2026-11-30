@@ -41,11 +41,4 @@ func lookChecks() {
         s.lookOpacity = 0.5
         precondition(s.opacity == 0.5 && s.paperOpacity == 0.4)
     }
-
-    check("Glass's blur is full at its default and above, and fades below it") {
-        var s = PresenterSettings()
-        precondition(s.glassBlurAlpha == 1)
-        s.opacity = 1; precondition(s.glassBlurAlpha == 1)
-        s.opacity = 0.425; precondition(abs(s.glassBlurAlpha - 0.5) < 1e-9)
-    }
 }

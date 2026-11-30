@@ -103,7 +103,7 @@ import PresenterCore
         settings = new
         settings.save(.standard)
         if old.textSize != new.textSize { applyLayout() }
-        if old.theme != new.theme || old.opacity != new.opacity { applyLook() }
+        if old.theme != new.theme { applyLook() }
         if old.speechLocale != new.speechLocale { voice.languageChanged() }
         configurePage()
     }
@@ -124,11 +124,7 @@ import PresenterCore
         }
     }
 
-    /// Glass's real blur fades with its opacity below the default, so a see-through strip shows the screen behind.
-    private func applyLook() {
-        controller.glass.isHidden = settings.theme != "glass"
-        controller.glass.alphaValue = CGFloat(settings.glassBlurAlpha)
-    }
+    private func applyLook() { controller.glass.isHidden = settings.theme != "glass" }
 
     // MARK: messages from the page
 
