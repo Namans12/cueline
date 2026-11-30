@@ -89,7 +89,27 @@ extension AppDelegate {
 
     func panelState() -> PanelState {
         PanelState(scriptName: settings.lastScript?.name, voice: voice?.on ?? false, playing: pagePlaying,
-                   factor: pageFactor, stripVisible: panel.isVisible)
+                   factor: pageFactor, stripVisible: panel.isVisible, stripUsable: controller.usable)
+    }
+
+    /// Tells the user, once, that the strip is gone for this run and how to get it back. Above everything and
+    /// hidden from screen shares; focus goes back to the app that was in front when it closes.
+    func showStripFailure() {
+        guard !failureShown else { return }
+        failureShown = true
+        rememberFrontmost()
+        let a = NSAlert()
+        a.alertStyle = .warning
+        a.messageText = StripFailure.title
+        a.informativeText = StripFailure.message
+        a.addButton(withTitle: "OK")
+        a.addButton(withTitle: "Quit Cueline")
+        AppWindows.prepare(a.window)
+        AppWindows.raise(a.window)
+        NSApp.activate()
+        DispatchQueue.main.async { AppWindows.raise(a.window) }   // runs inside the modal loop, once the alert is up
+        if a.runModal() == .alertSecondButtonReturn { NSApp.terminate(nil); return }
+        if !(settingsWindow?.window.isVisible ?? false) { returnToPrevious() }
     }
 
     /// Copies the AI prompt and says so on the strip for about 3 seconds. Any other status set in that time

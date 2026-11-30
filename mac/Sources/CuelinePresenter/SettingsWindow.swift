@@ -137,6 +137,7 @@ import PresenterCore
         for b in paceButtons { b.isEnabled = st.paceEnabled }
         pauseButton.title = st.pauseTitle
         stripButton.title = st.stripTitle
+        stripButton.isEnabled = st.stripUsable
         fillRecents(hooks.get().recents)
     }
 

@@ -121,7 +121,7 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 - **Open from Settings** goes straight back to the strip: Settings closes, the Open panel shows above the strip, and afterwards focus returns to the app that was in front before Settings opened, with the new script on the strip.
 - **Copy AI Prompt** is one click: it copies a fixed prompt (no form to fill in) that turns the user's script, slides, notes or draft into a Cueline presenting script, and the strip says it was copied.
 - **Voice moves on at a line's end:** when the user says a line's last word, the next line shows at once with no word lit, ready to read. This includes a last word that is a symbol or is hard to recognise: reaching the second-to-last word and then saying one more word finishes the line.
-- **Recovery:** if the strip's web content stops, the app loads the page again and brings back the look and the script at its line; if it keeps stopping, the strip is hidden and the log says why. The strip never shows a context menu.
+- **Recovery:** if the strip's web content stops, the app loads the page again and brings back the look and the script at its line; a paused strip stays paused. If it keeps stopping (3 times in a minute), or cannot load at all, the strip is hidden, an alert says once that it stopped working and that quitting and reopening Cueline brings it back (with OK and Quit Cueline), and the menu and Settings show Strip unavailable. The strip never shows a context menu.
 
 ## Known limits
 

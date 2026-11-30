@@ -104,7 +104,9 @@ import PresenterCore
         }
         menu.addItem(.separator())
 
-        menu.addItem(keyed(st.stripTitle, .showHide, s))
+        let strip = keyed(st.stripTitle, .showHide, s)
+        if !st.stripUsable { strip.action = nil }   // disabled: the strip cannot be shown in this run
+        menu.addItem(strip)
         menu.addItem(action("Cueline Settings…", #selector(showSettings)))
         menu.addItem(.separator())
         menu.addItem(action("Quit Cueline", #selector(quit)))

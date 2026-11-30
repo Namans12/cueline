@@ -11,6 +11,8 @@ import PresenterCore
     var previousApp: NSRunningApplication?
     /// Set while Settings closes for Open Script: closing it must not hand focus back yet (see openScriptFromSettings).
     var holdReturn = false
+    /// The "strip stopped working" alert has been shown in this run.
+    var failureShown = false
 
     private var phase = PagePhase.waitingForSample
     /// Counts page starts, so a restore's completion from before a restart cannot trust the new page's sample.
@@ -65,7 +67,11 @@ import PresenterCore
         controller.onReadError = { [weak self] in self?.controller.setStatus($0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
         controller.onTerminated = { [weak self] in self?.pageDied() }
-        controller.onUnusable = { [weak self] in self?.panel.orderOut(nil); self?.settingsWindow?.refresh() }
+        controller.onUnusable = { [weak self] in
+            self?.panel.orderOut(nil)
+            self?.settingsWindow?.refresh()
+            DispatchQueue.main.async { self?.showStripFailure() }   // not from inside WebKit's callback
+        }
         NSApp.mainMenu = makeKeyMenu()   // never shown; gives the windows Command-C, V, X, A, Z and W
         hotKeys = HotKeys { [weak self] in self?.perform($0) }
         refused = hotKeys.register(keyCombos())

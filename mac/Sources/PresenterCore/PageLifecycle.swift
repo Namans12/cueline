@@ -43,3 +43,9 @@ public struct RestartBudget: Sendable {
         return true
     }
 }
+
+/// What the app tells the user, once, when it gives up on the strip.
+public enum StripFailure {
+    public static let title = "The Cueline strip stopped working."
+    public static let message = "Quit and reopen Cueline to bring it back. Your script and its place are saved."
+}

@@ -42,4 +42,16 @@ func panelChecks() {
         p.voice = true
         precondition(p.paceTitle == "Pace: follows your voice", p.paceTitle)
     }
+
+    check("once the strip cannot be shown, the menu and Settings say so and offer nothing") {
+        var p = PanelState(scriptName: nil, voice: false, playing: false, factor: 1, stripVisible: false)
+        precondition(p.stripUsable && p.stripTitle == "Show Strip", "usable by default")
+        p.stripUsable = false
+        precondition(p.stripTitle == "Strip unavailable" && !p.stripUsable)
+        p.stripVisible = true
+        precondition(p.stripTitle == "Strip unavailable", "never Hide Strip for a strip that is gone")
+        let m = StripFailure.message, t = StripFailure.title
+        precondition(m.contains("Quit and reopen Cueline"), m)
+        for d in ["\u{2014}", "\u{2013}"] { precondition(!m.contains(d) && !t.contains(d), "dash in the alert") }
+    }
 }
