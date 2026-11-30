@@ -50,11 +50,12 @@ import PresenterCore
     /// Settings changed the speech language: listen again in the new one.
     func languageChanged() { if on { startSpeech() } }
 
-    /// The page started (at launch, or again after it stopped) and is in steady pace: put voice mode back.
+    /// The page started (at launch, or again after it stopped) and is in steady pace: put voice mode back, paused
+    /// if it was paused, so the microphone stays off until the user resumes.
     func pageStarted() {
         guard on else { return }
         speech.clearTranscript()
-        controller.send("setMode", "voice")
+        controller.send("setMode", "voice", !pagePlaying)
         controller.send("speechReset")
     }
 

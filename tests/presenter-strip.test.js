@@ -175,6 +175,19 @@ t('pausing or resuming clears a Swift status, so a failure message never stays i
   m.c.toggle(); assert.strictEqual(pill(m.html()), 'Steady · 100%');
   m.c.setStatus('Mic off'); m.c.toggle(); assert.strictEqual(pill(m.html()), 'Paused');
 });
+t('voice mode can be entered paused, so a restarted page keeps the microphone off', () => {
+  const m = mk(); m.c.load('a.md', five);
+  m.c.setMode('voice', true);
+  assert.deepStrictEqual(m.msgs.filter(x => x.type === 'position' && x.mode === 'voice').map(x => x.playing), [false]);
+  assert.strictEqual(pill(m.html()), 'Paused');
+  m.c.toggle(); assert.strictEqual(pill(m.html()), 'Voice · Listening');
+  const n = mk(); n.c.load('a.md', five); n.c.setMode('voice');
+  assert.strictEqual(pill(n.html()), 'Voice · Listening', 'listening unless asked to start paused');
+});
+t('a reloaded page restores its script paused in steady pace', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.restore({ line: 2, factor: 1.1 });
+  assert.strictEqual(m.msgs.at(-1).playing, false); assert.strictEqual(pill(m.html()), 'Paused');
+});
 t('restore sets line and factor', () => {
   const m = mk(); m.c.load('a.md', five); m.c.restore({ line: 3, factor: 1.25 });
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 3, factor: 1.25, playing: false, mode: 'steady' });

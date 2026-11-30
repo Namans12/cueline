@@ -213,11 +213,13 @@
         if (f != null) factor = steady.setFactor(f, now());
         goto(line || 0);
       },
-      setMode(m) {
+      /** `paused`: enter voice mode paused (a restarted page whose voice mode was paused), so the mic stays off. */
+      setMode(m, paused) {
         if (m !== 'steady' && m !== 'voice') return;
         if (m === mode) return;
+        if (m === 'voice') listening = !paused;
         if (script) {
-          if (m === 'voice') { steady.pause(now()); listening = true; follower.jump(cur); }
+          if (m === 'voice') { steady.pause(now()); follower.jump(cur); }
           else steady.jump(cur, now());
         }
         mode = m; sync();
