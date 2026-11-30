@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cueline Presenter</title>
+<link rel="stylesheet" href="strip.css">
+</head>
+<body>
+<div id="strip"></div>
+<script>
+(function () {
+  // Load parse.js next to this page (app bundle) or from the repo, then the strip scripts, in order.
+  function add(src) {
+    return new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = ok; s.onerror = function () { fail(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  var root = document.documentElement, el = document.getElementById('strip');
+
+  function start() {
+    var P = window.Presenter;
+    var post = function (m) {
+      var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
+      if (h) h.postMessage(m); else console.log(JSON.stringify(m));
+    };
+    var c = P.createController({
+      render: function (html) { el.innerHTML = html; },
+      post: post,
+      now: function () { return performance.now() / 1000; },
+      style: function (v) {
+        if (v.textSize != null) root.style.setProperty('--font', v.textSize + 'px');
+        if (v.opacity != null) root.style.setProperty('--opacity', v.opacity);
+      },
+    });
+    window.presenter = c;
+    (function loop() { c.tick(); requestAnimationFrame(loop); })();
+    fetch('sample.md').then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .catch(function () { return P.SAMPLE; })
+      .then(function (text) { c.load('sample.md', text); });
+  }
+
+  add('parse.js')
+    .catch(function () {})
+    .then(function () { return window.Cueline ? null : add('../../src/parse.js'); })
+    .then(function () { return add('script.js'); })
+    .then(function () { return add('steady.js'); })
+    .then(function () { return add('strip.js'); })
+    .then(start)
+    .catch(function (e) { el.textContent = e.message; });
+})();
+</script>
+</body>
+</html>
