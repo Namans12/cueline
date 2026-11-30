@@ -1,0 +1,69 @@
+import Foundation
+
+public struct LastScript: Codable, Equatable, Sendable {
+    public var name: String
+    public var text: String
+    public var line: Int
+    public init(name: String, text: String, line: Int) {
+        self.name = name; self.text = text; self.line = line
+    }
+}
+
+public struct PresenterSettings: Codable, Equatable, Sendable {
+    public var visible = 3
+    public var textSize = 28.0
+    public var opacity = 0.85
+    public var defaultWpm = 150
+    public var factor = 1.0
+    public var keys: [Action: String] = PresenterSettings.defaultKeys
+    public var speechLocale: String? = nil
+    public var frame: [Double]? = nil
+    public var lastScript: LastScript? = nil
+
+    public static let defaultKeys: [Action: String] = [
+        .toggle: "ctrl+opt+space", .back: "ctrl+opt+up", .forward: "ctrl+opt+down",
+        .slower: "ctrl+opt+left", .faster: "ctrl+opt+right", .showHide: "ctrl+opt+h",
+    ]
+    static let storageKey = "cueline.presenter.settings"
+
+    public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case visible, textSize, opacity, defaultWpm, factor, keys, speechLocale, frame, lastScript
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        visible = try c.decodeIfPresent(Int.self, forKey: .visible) ?? visible
+        textSize = try c.decodeIfPresent(Double.self, forKey: .textSize) ?? textSize
+        opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
+        defaultWpm = try c.decodeIfPresent(Int.self, forKey: .defaultWpm) ?? defaultWpm
+        factor = try c.decodeIfPresent(Double.self, forKey: .factor) ?? factor
+        if let k = try c.decodeIfPresent([Action: String].self, forKey: .keys) {
+            keys = Self.defaultKeys.merging(k) { _, new in new }
+        }
+        speechLocale = try c.decodeIfPresent(String.self, forKey: .speechLocale)
+        frame = try c.decodeIfPresent([Double].self, forKey: .frame)
+        lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
+    }
+
+    public static func load(_ d: UserDefaults) -> PresenterSettings {
+        guard let data = d.data(forKey: storageKey),
+              var s = try? JSONDecoder().decode(PresenterSettings.self, from: data)
+        else { return PresenterSettings() }
+        s.visible = min(5, max(2, s.visible))
+        s.factor = min(1.5, max(0.8, s.factor))
+        s.opacity = min(1.0, max(0.3, s.opacity))
+        return s
+    }
+
+    public func save(_ d: UserDefaults) {
+        if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.storageKey) }
+    }
+
+    /// The combo for an action; an unparseable stored string falls back to the default.
+    public func combo(for action: Action) -> KeyCombo {
+        if let s = keys[action], let c = KeyCombo(s) { return c }
+        return KeyCombo(Self.defaultKeys[action]!)!
+    }
+}

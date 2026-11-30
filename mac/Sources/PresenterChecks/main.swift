@@ -1,0 +1,171 @@
+import Foundation
+import PresenterCore
+
+func check(_ name: String, _ body: () throws -> Void) {
+    do { try body() } catch { preconditionFailure("\(name) threw \(error)") }
+    print("ok \(name)")
+}
+
+let wordMessage = "Word files are not supported here. Save it as .md or .txt, or open it in Cueline."
+let typesMessage = "Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts."
+
+func tempFile(_ name: String, _ data: Data) throws -> URL {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let url = dir.appendingPathComponent(name)
+    try data.write(to: url)
+    return url
+}
+
+func message(of error: Error) -> String {
+    (error as? LocalizedError)?.errorDescription ?? "\(error)"
+}
+
+check("default keys parse and round-trip") {
+    let defaults = PresenterSettings()
+    for action in Action.allCases {
+        let s = defaults.keys[action]!
+        let combo = KeyCombo(s)
+        precondition(combo != nil, "\(s) did not parse")
+        precondition(combo!.string == s, "\(s) round-trip gave \(combo!.string)")
+    }
+    precondition(defaults.keys[.toggle] == "ctrl+opt+space")
+    precondition(defaults.keys[.showHide] == "ctrl+opt+h")
+}
+
+check("key display") {
+    precondition(KeyCombo("ctrl+opt+space")?.display == "⌃⌥Space")
+    precondition(KeyCombo("ctrl+opt+up")?.display == "⌃⌥↑")
+    precondition(KeyCombo("ctrl+opt+h")?.display == "⌃⌥H")
+}
+
+check("key codes") {
+    precondition(KeyCombo("ctrl+opt+space")?.keyCode == 49)
+    precondition(KeyCombo("ctrl+opt+up")?.keyCode == 126)
+    precondition(KeyCombo("ctrl+opt+down")?.keyCode == 125)
+    precondition(KeyCombo("ctrl+opt+left")?.keyCode == 123)
+    precondition(KeyCombo("ctrl+opt+right")?.keyCode == 124)
+    precondition(KeyCombo("ctrl+opt+h")?.keyCode == 4)
+    precondition(KeyCombo("cmd+shift+f5")?.keyCode == 96)
+}
+
+check("bad key strings are rejected") {
+    precondition(KeyCombo("hyper+q") == nil)
+    precondition(KeyCombo("ctrl+opt") == nil)
+    precondition(KeyCombo("space") == nil)
+    precondition(KeyCombo("") == nil)
+}
+
+check("settings round-trip") {
+    let suite = "cueline.checks.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: suite)!
+    defer { d.removePersistentDomain(forName: suite) }
+    var s = PresenterSettings()
+    s.visible = 4
+    s.textSize = 32
+    s.keys[.faster] = "cmd+shift+f"
+    s.speechLocale = "en-GB"
+    s.frame = [10, 20, 760, 200]
+    s.lastScript = LastScript(name: "a.md", text: "hello", line: 3)
+    s.save(d)
+    precondition(PresenterSettings.load(d) == s)
+}
+
+check("settings clamp") {
+    let suite = "cueline.checks.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: suite)!
+    defer { d.removePersistentDomain(forName: suite) }
+    var s = PresenterSettings()
+    s.visible = 9
+    s.factor = 3
+    s.opacity = 0
+    s.save(d)
+    let l = PresenterSettings.load(d)
+    precondition(l.visible == 5)
+    precondition(l.factor == 1.5)
+    precondition(l.opacity == 0.3)
+    s.visible = 0
+    s.factor = 0.1
+    s.save(d)
+    let l2 = PresenterSettings.load(d)
+    precondition(l2.visible == 2)
+    precondition(l2.factor == 0.8)
+}
+
+check("settings load defaults when empty") {
+    let suite = "cueline.checks.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: suite)!
+    defer { d.removePersistentDomain(forName: suite) }
+    precondition(PresenterSettings.load(d) == PresenterSettings())
+    precondition(PresenterSettings().visible == 3 && PresenterSettings().factor == 1.0)
+}
+
+check("bad key string falls back to default") {
+    var s = PresenterSettings()
+    s.keys[.back] = "hyper+q"
+    precondition(s.combo(for: .back) == KeyCombo("ctrl+opt+up")!)
+    s.keys[.back] = "cmd+b"
+    precondition(s.combo(for: .back) == KeyCombo("cmd+b")!)
+}
+
+check("docx and doc are refused") {
+    for ext in ["docx", "doc"] {
+        let url = try tempFile("talk.\(ext)", Data([1, 2, 3]))
+        do { _ = try ScriptFile.read(url); preconditionFailure("should throw") }
+        catch { precondition(message(of: error) == wordMessage, message(of: error)) }
+    }
+}
+
+check("pdf is refused with the allowed types message") {
+    let url = try tempFile("talk.pdf", Data([1, 2, 3]))
+    do { _ = try ScriptFile.read(url); preconditionFailure("should throw") }
+    catch { precondition(message(of: error) == typesMessage, message(of: error)) }
+}
+
+check("utf-16 with BOM is decoded") {
+    var data = Data([0xFF, 0xFE])
+    data.append("Héllo\nworld".data(using: .utf16LittleEndian)!)
+    let url = try tempFile("u16.txt", data)
+    let r = try ScriptFile.read(url)
+    precondition(r.text == "Héllo\nworld", r.text)
+    precondition(r.name == "u16.txt")
+}
+
+check("utf-8 and latin-1 are decoded") {
+    let a = try ScriptFile.read(try tempFile("a.md", "café".data(using: .utf8)!))
+    precondition(a.text == "café")
+    let b = try ScriptFile.read(try tempFile("b.txt", Data([0x63, 0x61, 0x66, 0xE9])))
+    precondition(b.text == "café", b.text)
+}
+
+check("bridge call is one safe line") {
+    let js = Bridge.call("load", ["a.md", "x\"</script>\n\u{2028}y"])
+    precondition(!js.contains("\n") && !js.contains("\r"))
+    precondition(!js.contains("\u{2028}") && !js.contains("\u{2029}"))
+    precondition(js.hasPrefix("presenter.load(") && js.hasSuffix(")"))
+    let inner = String(js.dropFirst("presenter.load(".count).dropLast())
+    let parsed = try JSONSerialization.jsonObject(with: Data(("[" + inner + "]").utf8)) as! [Any]
+    precondition(parsed[0] as? String == "a.md")
+    precondition(parsed[1] as? String == "x\"</script>\n\u{2028}y")
+}
+
+check("bridge call fragments") {
+    precondition(Bridge.call("setFactor", [1.25]) == "presenter.setFactor(1.25)")
+    precondition(Bridge.call("pause", []) == "presenter.pause()")
+}
+
+check("geometry height") {
+    let h = Geometry.height(visible: 3, textSize: 28)
+    precondition(abs(h - (3 * 28 * 1.28 + 3 * 28 * 0.6 + 44)) < 0.0001)
+}
+
+check("default frame is centred and 8 pt from the top") {
+    let screen = CGRect(x: 100, y: 50, width: 1440, height: 850)
+    let f = Geometry.defaultFrame(in: screen, width: 760, height: 200)
+    precondition(f.midX == screen.midX)
+    precondition(f.maxY == screen.maxY - 8)
+    precondition(f.width == 760 && f.height == 200)
+    let narrow = CGRect(x: 0, y: 0, width: 500, height: 800)
+    let g = Geometry.defaultFrame(in: narrow, width: 760, height: 200)
+    precondition(g.width == 468 && g.minX >= 0 && g.maxX <= 500)
+}
