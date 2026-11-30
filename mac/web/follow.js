@@ -58,6 +58,7 @@
     const { tokens } = P.script;
     const S = [];       // script tokens: { t, line, w (index in line.shown), skip }
     const first = [];   // per line, index in S of its first token (the next line's when it has none)
+    const isLast = e => e === S.length - 1 || S[e + 1].line !== S[e].line;   // the line's last spoken token
     lines.forEach((ln, li) => {
       first[li] = S.length;
       const raw = [], word = [];
@@ -72,6 +73,7 @@
     let lastText = null, lastH = [];
     let mark = 0;                   // heard tokens before this index of lastH came before a jump or a pause: they do not count
     let H = [];                     // the heard tail being matched
+    let done = false;               // the current line's last spoken token was heard
 
     /**
      * How many heard tokens match, walking back from heard index h and script index e. budget: misses allowed
@@ -144,6 +146,7 @@
         }
         if (!best || best.d === 0) return result(false);
         cur = best.e; pos = { line: S[cur].line, word: S[cur].w }; mark = 0;
+        done = isLast(cur);
         return result(true);
       },
       /** To a line's first word. Words heard so far no longer count. */
@@ -152,6 +155,7 @@
         cur = first[li] < S.length && S[first[li]].line === li ? first[li] : first[li] - 1;
         pos = { line: li, word: 0 };
         mark = lastH.length;
+        done = false;
       },
       /** A transcript heard while paused: its words never count. */
       ignore(text) {
@@ -164,6 +168,12 @@
       /** Forget the transcript (the recogniser starts a new one): the next one counts in full. */
       reset() { lastText = null; lastH = []; mark = 0; },
       position() { return { line: pos.line, word: pos.word }; },
+      /**
+       * True once the line's last spoken token has been heard (a move onto it, under the usual agreement rules):
+       * the line is finished, so the strip can show the next one. The position itself stays on that token, so
+       * matching goes on across the line break.
+       */
+      lineDone() { return done; },
     };
     api.jump(0);
     return api;

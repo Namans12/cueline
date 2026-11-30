@@ -101,7 +101,7 @@
       if (h) h.postMessage(m); else console.log(JSON.stringify(m));
     };
     c = P.createController({
-      render: function (html) { el.innerHTML = html; fit(); },
+      render: function (html) { P.paint(el, html, fit); },   // in place, so transitions can run
       post: post,
       now: function () { return performance.now() / 1000; },
       hit: function (x, y) { return document.elementFromPoint(x, y); },
@@ -136,6 +136,7 @@
     .then(function () { return add('numbers.js'); })
     .then(function () { return add('follow.js'); })
     .then(function () { return add('strip.js'); })
+    .then(function () { return add('paint.js'); })
     .then(start)
     .catch(function (e) { el.textContent = e.message; });
 })();

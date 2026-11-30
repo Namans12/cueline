@@ -49,9 +49,14 @@
     return { hide, clip, shrink: curBottom - shift > avail };
   }
 
-  /** view -> HTML for the strip: top bar, lines (the line before the current one, then up to 8 after it), progress. */
+  /**
+   * view -> HTML for the strip: top bar, lines (the line before the current one, then up to 8 after it), progress.
+   * word: null for the steady fill (--p); a number for voice mode's words: those before it said, it lit, so -1
+   * lights none (a finished line moved on) and the word count marks them all said (the last line finished).
+   * Every line and note has a key (data-k) that stays the same across renders, so the page can animate it.
+   */
   function renderStrip(view) {
-    const { title, lines, current, progress, word, pill, paused } = view;
+    const { title, lines, current, progress, word, pill, paused, voice } = view;
     const p = clamp(progress || 0, 0, 1);
     const start = Math.max(0, current - BEFORE);
     let out = '';
@@ -64,14 +69,14 @@
         body = '<span class="t">' + ln.shown.map((w, k) =>
           `<span class="${k < word ? 'w said' : k === word ? 'w now' : 'w'}">${esc(w)}</span>`).join(' ') + '</span>';
       } else body = `<span class="t" style="--p:${Math.round(p * 100)}%">${esc(ln.text)}</span>`;
-      if (ln.scene && (i === start || ln.scene !== lines[i - 1].scene)) out += `<div class="note scene">${esc(ln.scene)}</div>`;
-      if (ln.note) out += `<div class="note">${esc(ln.note)}</div>`;
-      out += `<div class="l ${cls}">${body}</div>`;
+      if (ln.scene && (i === start || ln.scene !== lines[i - 1].scene)) out += `<div data-k="s${i}" class="note scene">${esc(ln.scene)}</div>`;
+      if (ln.note) out += `<div data-k="n${i}" class="note">${esc(ln.note)}</div>`;
+      out += `<div data-k="l${i}" class="l ${cls}">${body}</div>`;
     }
     const section = lines[current].scene;
     const where = ['', title, section].filter((x, k) => k === 0 || x).map(esc).join(' · ').trim();
     const done = Math.round((current + p) / lines.length * 1000) / 10;
-    return '<div class="bar"><span class="logo" data-act="settings"><i></i><i></i><i></i></span>'
+    return `<div class="bar${voice ? ' voice' : ''}"><span class="logo" data-act="settings"><i></i><i></i><i></i></span>`
       + '<span class="word" data-act="settings">Cueline</span>'
       + `<span class="title">${where}</span>`
       + `<span class="pill mode${paused ? ' paused' : ''}" data-act="toggle"><i class="pp ${paused ? 'play' : 'pause'}"></i>${esc(pill)}</span>`
@@ -102,6 +107,7 @@
     let mode = 'steady';
     let listening = true;          // voice mode: listening or paused
     let cur = 0, progress = 0;
+    let word = null;               // voice mode: the lit word of the line shown (see renderStrip)
     let factor = 1, defaultWpm = 150;
     let override = '';             // status text from Swift (or a refused drop); replaces the pill text while set
     let lastPos = '', lastHtml = null;
@@ -116,19 +122,22 @@
 
     function draw() {
       if (!script) return;
-      const word = mode === 'voice' ? follower.position().word : null;
       const html = renderStrip({ title: script.title, lines: script.lines, current: cur, progress, word,
-        pill: pillText(), paused: !playing() });
+        pill: pillText(), paused: !playing(), voice: mode === 'voice' });
       if (html !== lastHtml) { lastHtml = html; render(html); }
     }
 
     function sync() {
       if (script && mode === 'steady') {
         const a = steady.at(now());
-        cur = a.line; progress = a.progress;
+        cur = a.line; progress = a.progress; word = null;
       } else if (script) {
-        const p = follower.position();
-        cur = p.line; progress = (p.word + 1) / script.lines[cur].shown.length;
+        // A finished line moves on at once: the next line shows with no word lit yet, so it is ready to read.
+        // The last line, finished, stays with every word said.
+        const p = follower.position(), n = script.lines[p.line].shown.length;
+        if (!follower.lineDone()) { cur = p.line; word = p.word; progress = (p.word + 1) / n; }
+        else if (p.line < script.lines.length - 1) { cur = p.line + 1; word = -1; progress = 0; }
+        else { cur = p.line; word = n; progress = 1; }
       }
       draw();
       if (!script) return;

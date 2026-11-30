@@ -30,6 +30,17 @@ t('word mode marks said and current words', () => {
   assert.strictEqual((h.match(/class="w said"/g) || []).length, 1); assert.strictEqual((h.match(/class="w now"/g) || []).length, 1);
 });
 
+t('word mode with no word lit yet (a finished line moved on) and with every word said (the last line finished)', () => {
+  const none = P.renderStrip(view({ word: -1 }));
+  assert.doesNotMatch(none, /w said|w now/); assert.strictEqual((none.match(/class="w"/g) || []).length, lines[0].shown.length);
+  const all = P.renderStrip(view({ word: lines[0].shown.length }));
+  assert.strictEqual((all.match(/class="w said"/g) || []).length, lines[0].shown.length); assert.doesNotMatch(all, /w now/);
+});
+t('each line and note carries a stable key, so the page can animate it between renders', () => {
+  const h = P.renderStrip(view({ current: 1 }));
+  assert.match(h, /data-k="l0" class="l past"/); assert.match(h, /data-k="l1" class="l cur"/); assert.match(h, /data-k="l2" class="l next"/);
+  assert.match(h, /data-k="s0" class="note scene"/); assert.match(h, /data-k="n0" class="note"/);
+});
 const many = S.load('m.md', Array.from({ length: 23 }, (_, i) => `Line ${i + 1}.`).join('\n')).lines;
 t('how many lines render is not fixed: from the line before the current one, up to 8 after it', () => {
   assert.strictEqual(kinds(P.renderStrip(view({ lines: many, current: 0 }))).length, 9);
@@ -121,6 +132,12 @@ t('section headings show when the section changes or opens the window', () => {
 });
 const mk = () => { let now = 0; const msgs = [], styles = []; let html = ''; const c = P.createController({ render: h => (html = h), post: m => msgs.push(m), now: () => now, style: v => styles.push(v) }); return { c, msgs, styles, html: () => html, at: v => (now = v) }; };
 const five = 'A b.\nC d.\nE f.\nG h.\nI j.\n';
+t('voice mode marks the bar, so only voice mode animates between words (the steady fill is already continuous)', () => {
+  assert.match(P.renderStrip(view({ word: 0, voice: true })), /^<div class="bar voice">/);
+  assert.match(P.renderStrip(view({})), /^<div class="bar">/);
+  const m = mk(); m.c.load('a.md', five); assert.match(m.html(), /^<div class="bar">/);
+  m.c.setMode('voice'); assert.match(m.html(), /^<div class="bar voice">/);
+});
 t('mode pill: Paused, then Steady with the pace factor', () => {
   const m = mk(); m.c.load('a.md', five);
   assert.strictEqual(pill(m.html()), 'Paused'); assert.match(m.html(), /class="pill mode paused"/);

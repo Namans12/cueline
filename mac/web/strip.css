@@ -1,6 +1,9 @@
 @font-face { font-family: Inter; font-weight: 100 900; font-style: normal; font-display: block; src: url(fonts/InterVariable.woff2) format("woff2"); }
 @font-face { font-family: Fraunces; font-weight: 100 900; font-style: italic; font-display: block; src: url(fonts/Fraunces-Italic.ttf) format("truetype"); }
 
+/* Registered so the steady fill can animate in voice mode (a plain custom property would jump) */
+@property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
 /* Cueline paper (default) */
 :root { --font: 28px; --opacity: .85; --radius: 16px; --bg: rgba(250, 247, 242, .97); --border: #E7E0D3;
   --ink: #1B1F2A; --unread: #8C919B; --past: #C4C7CE; --next: #8C919B; --note: #9A9EA8; --bar: #6A6F7C;
@@ -50,6 +53,14 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 .note.scene { font-style: normal; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: calc(var(--font) * .34); }
 .hide { display: none; }
 .clip { visibility: hidden; }
+
+/* Voice mode moves in steps (a word, a line), so it eases between them; paint.js slides lines that move.
+   Steady mode is left alone: its fill is already continuous. */
+@media (prefers-reduced-motion: no-preference) {
+  .bar.voice ~ .lines .w { transition: color .24s ease-out; }
+  .bar.voice ~ .lines .t { transition: --p .25s ease-out; }
+  .bar.voice ~ .prog i { transition: width .3s ease-out; }
+}
 
 /* Progress line and grip */
 .prog { flex: none; height: 3px; border-radius: 3px; margin-top: 8px; background: var(--track); overflow: hidden; }

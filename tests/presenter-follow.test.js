@@ -225,6 +225,30 @@ t('fast enough: 2000-word script, 200-character transcripts', () => {
   assert.ok(f.position().line > 100, 'reading the whole script moves through it');
 });
 
+// The end of a line: the follower keeps its true position and says when the line's last spoken token was heard.
+t('lineDone: only the last spoken token of a line, heard under the normal rules', () => {
+  const f = P.createFollower(story);
+  assert.strictEqual(f.lineDone(), false);
+  const mid = grow(f, 'every codebase is built on');
+  assert.deepStrictEqual(f.position(), { line: 0, word: 4 }); assert.strictEqual(f.lineDone(), false);
+  const end = grow(f, 'decisions', mid.heard);
+  assert.deepStrictEqual(f.position(), { line: 0, word: 5 }); assert.strictEqual(f.lineDone(), true);
+  grow(f, 'some of', end.heard);
+  assert.deepStrictEqual(f.position(), { line: 1, word: 1 }); assert.strictEqual(f.lineDone(), false);
+  f.jump(2); assert.strictEqual(f.lineDone(), false);
+});
+t('lineDone: one heard word that only echoes the end of a line does not count', () => {
+  const f = P.createFollower(story);
+  f.hear('decisions'); assert.strictEqual(f.lineDone(), false); assert.deepStrictEqual(f.position(), { line: 0, word: 0 });
+});
+t('lineDone: a say line ends on its last spoken token, not its last shown word', () => {
+  const lines = load('Check out PR 64 now. {say: check out pull request sixty four now}\nNext line here.\n');
+  const f = P.createFollower(lines);
+  grow(f, 'check out pull request sixty four');
+  assert.strictEqual(f.lineDone(), false);
+  f.hear('check out pull request sixty four now'); assert.strictEqual(f.lineDone(), true);
+});
+
 // The controller's voice mode.
 const mk = () => { const msgs = []; let html = ''; const c = P.createController({ render: h => (html = h), post: m => msgs.push(m), now: () => 0 }); return { c, msgs, html: () => html }; };
 const abc = 'Hello there friends.\nOne two three four.\nFive six seven eight.\nNine ten eleven twelve.\n';
@@ -248,8 +272,10 @@ t('controller voice mode', () => {
   m.c.speech('one two three');
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 1, factor: 1, playing: true, mode: 'voice' });
   assert.match(m.html(), /class="w now">three</);
-  m.c.speech('one two three four');   // the last word of the line fills the line's share of the progress line
+  m.c.speech('one two three four');   // the last word finishes the line: the next one is ready, nothing lit yet
+  assert.strictEqual(m.msgs.at(-1).line, 2);
   assert.strictEqual(Number((m.html().match(/class="prog"><i style="width:([\d.]+)%/) || [])[1]), 50);
+  assert.match(m.html(), /class="l cur"><span class="t"><span class="w">Five</); assert.doesNotMatch(m.html(), /w now|w said/);
   m.c.toggle();
   assert.strictEqual(m.msgs.at(-1).playing, false);
   const before = m.msgs.length, html = m.html();
@@ -257,9 +283,47 @@ t('controller voice mode', () => {
   assert.strictEqual(m.msgs.length, before); assert.strictEqual(m.html(), html);
   m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, true);
   m.c.speech('one two three four five six seven eight');   // words said while paused do not count
+  assert.strictEqual(m.msgs.at(-1).line, 2); assert.doesNotMatch(m.html(), /w now|w said/);
+  m.c.forward(); assert.strictEqual(m.msgs.at(-1).line, 3); assert.match(m.html(), /class="w now">Nine</);
+  m.c.back(); m.c.back(); m.c.back(); assert.strictEqual(m.msgs.at(-1).line, 0);
+});
+
+const lit = h => ({ said: (h.match(/class="w said"/g) || []).length, now: ((h.match(/class="w now">([^<]*)</) || [])[1]) || null,
+  cur: (h.match(/class="l cur">([\s\S]*?)<\/div>/) || [])[1].replace(/<[^>]+>/g, '') });
+t('voice: the last word of a line shows the next line at once; a middle word does not', () => {
+  const m = mk(); m.c.load('a.md', abc); m.c.setMode('voice');
+  m.c.speech('one two three');
+  assert.strictEqual(m.msgs.at(-1).line, 1); assert.deepStrictEqual(lit(m.html()), { said: 2, now: 'three', cur: 'One two three four.' });
+  m.c.speech('one two three four');
+  assert.strictEqual(m.msgs.at(-1).line, 2); assert.deepStrictEqual(lit(m.html()), { said: 0, now: null, cur: 'Five six seven eight.' });
+  assert.match(m.html(), /class="pill count">3 \/ 4</);
+});
+t('voice: reading the next line after a finished one goes on word by word', () => {
+  const m = mk(); m.c.load('a.md', abc); m.c.setMode('voice');
+  m.c.speech('one two three four');
+  assert.strictEqual(m.msgs.at(-1).line, 2);
+  m.c.speech('one two three four five');
+  assert.strictEqual(m.msgs.at(-1).line, 2); assert.deepStrictEqual(lit(m.html()), { said: 0, now: 'Five', cur: 'Five six seven eight.' });
+  m.c.speech('one two three four five six seven');
+  assert.deepStrictEqual(lit(m.html()), { said: 2, now: 'seven', cur: 'Five six seven eight.' });
+  m.c.speech('one two three four five six seven eight');
+  assert.strictEqual(m.msgs.at(-1).line, 3); assert.deepStrictEqual(lit(m.html()), { said: 0, now: null, cur: 'Nine ten eleven twelve.' });
+});
+t('voice: the last line finished stays, fully lit', () => {
+  const m = mk(); m.c.load('a.md', abc); m.c.setMode('voice'); m.c.forward(); m.c.forward(); m.c.forward();
+  m.c.speech('nine ten eleven');
+  assert.deepStrictEqual(lit(m.html()), { said: 2, now: 'eleven', cur: 'Nine ten eleven twelve.' });
+  m.c.speech('nine ten eleven twelve');
+  assert.strictEqual(m.msgs.at(-1).line, 3); assert.deepStrictEqual(lit(m.html()), { said: 4, now: null, cur: 'Nine ten eleven twelve.' });
+  assert.strictEqual(Number((m.html().match(/class="prog"><i style="width:([\d.]+)%/) || [])[1]), 100);
+});
+t('voice: back after a finished line goes to that line, and an echo of a line end does not finish it', () => {
+  const m = mk(); m.c.load('a.md', abc); m.c.setMode('voice');
+  m.c.speech('hello there friends');
   assert.strictEqual(m.msgs.at(-1).line, 1);
-  m.c.forward(); assert.strictEqual(m.msgs.at(-1).line, 2); assert.match(m.html(), /class="w now">Five</);
-  m.c.back(); m.c.back(); assert.strictEqual(m.msgs.at(-1).line, 0);
+  m.c.back(); assert.strictEqual(m.msgs.at(-1).line, 0); assert.deepStrictEqual(lit(m.html()).now, 'Hello');
+  m.c.speechReset(); m.c.speech('friends');   // one word is not enough agreement
+  assert.strictEqual(m.msgs.at(-1).line, 0);
 });
 
 t('a revised word heard while paused does not move after resume', () => {
