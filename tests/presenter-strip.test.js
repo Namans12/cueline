@@ -8,35 +8,62 @@ const S = window.Presenter.script, P = window.Presenter;
 const assert = require('assert');
 let n = 0; const t = (name, fn) => { fn(); n++; console.log('ok', name); };
 
+// Pieces of the rendered strip.
+const pill = h => (h.match(/class="pill mode[^"]*"><i class="dot"><\/i>([^<]*)</) || [])[1];
+const count = h => (h.match(/class="pill count">([^<]*)</) || [])[1];
+const prog = h => Number((h.match(/class="prog"><i style="width:([\d.]+)%/) || [])[1]);
+const kinds = h => h.match(/class="l [a-z]+"/g) || [];
+const view = (o) => Object.assign({ title: 'Demo', lines, current: 0, progress: 0, word: null, pill: '' }, o);
+
 const lines = S.load('a.md', '# Intro\n> smile\nOne <two> three four.\nFive six.\nSeven eight.\nNine ten.\n', { defaultWpm: 120 }).lines;
-t('renders the visible window with the current line second', () => {
-  const h = P.renderStrip({ lines, current: 2, progress: 0.5, visible: 3, word: null, status: '' });
-  assert.deepStrictEqual((h.match(/class="l [a-z]+"/g)), ['class="l past"', 'class="l cur"', 'class="l next"']);
-  assert.match(h, /--p:50%/); assert.doesNotMatch(h, /One/);
+t('renders the past line, the current line and the following lines', () => {
+  const h = P.renderStrip(view({ current: 1, progress: 0.5 }));
+  assert.deepStrictEqual(kinds(h), ['class="l past"', 'class="l cur"', 'class="l next"', 'class="l next"']);
+  assert.match(h, /--p:50%/); assert.match(h, /One/);
 });
-t('escapes text', () => { assert.match(P.renderStrip({ lines, current: 0, progress: 0, visible: 2, word: null, status: '' }), /&lt;two&gt;/); });
+t('escapes text', () => { assert.match(P.renderStrip(view({})), /&lt;two&gt;/); });
 t('word mode marks said and current words', () => {
-  const h = P.renderStrip({ lines, current: 0, progress: 0, visible: 2, word: 1, status: '' });
+  const h = P.renderStrip(view({ word: 1 }));
   assert.strictEqual((h.match(/class="w said"/g) || []).length, 1); assert.strictEqual((h.match(/class="w now"/g) || []).length, 1);
 });
+
+const many = S.load('m.md', Array.from({ length: 23 }, (_, i) => `Line ${i + 1}.`).join('\n')).lines;
+t('how many lines render is not fixed: from the line before the current one, up to 8 after it', () => {
+  assert.strictEqual(kinds(P.renderStrip(view({ lines: many, current: 0 }))).length, 9);
+  const h = P.renderStrip(view({ lines: many, current: 5 }));
+  assert.strictEqual(kinds(h).length, 10); assert.match(h, /Line 5\./); assert.doesNotMatch(h, /Line 4\./); assert.match(h, /Line 14\./); assert.doesNotMatch(h, /Line 15\./);
+  assert.strictEqual(kinds(P.renderStrip(view({ lines: many, current: 22 }))).length, 2);
+});
+t('counter shows the current line and the total', () => {
+  assert.strictEqual(count(P.renderStrip(view({ lines: many, current: 1 }))), '2 / 23');
+});
+t('progress line is the fraction of the script done', () => {
+  assert.strictEqual(prog(P.renderStrip(view({ lines: many, current: 0, progress: 0 }))), 0);
+  assert.strictEqual(prog(P.renderStrip(view({ lines: many, current: 1, progress: 0.5 }))), Math.round(1.5 / 23 * 1000) / 10);
+  assert.strictEqual(prog(P.renderStrip(view({ lines: many, current: 22, progress: 1 }))), 100);
+});
+t('top bar shows the title and the current section', () => {
+  const h = P.renderStrip(view({ title: 'Talk <1>', current: 0 }));
+  assert.match(h, /class="title">· Talk &lt;1&gt; · Intro</);
+  assert.match(P.renderStrip(view({ title: 'Talk', lines: many })), /class="title">· Talk</);
+});
+t('the mode pill shows the text it is given', () => {
+  assert.strictEqual(pill(P.renderStrip(view({ pill: 'Steady · 100%' }))), 'Steady · 100%');
+});
+
 t('controller loads, plays and posts positions', () => {
   let now = 0; const msgs = []; let html = '';
   const c = P.createController({ render: h => (html = h), post: m => msgs.push(m), now: () => now });
-  c.load('a.md', 'One two three four.\nFive six seven eight.\n');
+  assert.strictEqual(c.load('a.md', 'One two three four.\nFive six seven eight.\n'), true);
   assert.deepStrictEqual(msgs[0].type, 'loaded'); assert.strictEqual(msgs[0].lines, 2);
   c.play(); now = 3; c.tick();
   assert.deepStrictEqual(msgs.at(-1), { type: 'position', line: 1, factor: 1, playing: true, mode: 'steady' });
 });
 t('a bad load keeps the old script', () => {
   const msgs = []; const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0 });
-  c.load('a.md', 'Hello there.\nSecond line.\n'); c.load('b.docx', '');
+  c.load('a.md', 'Hello there.\nSecond line.\n'); assert.strictEqual(c.load('b.docx', ''), false);
   assert.strictEqual(msgs.at(-1).type, 'error'); c.forward(); // still works on the old script
   assert.strictEqual(msgs.at(-1).type, 'position'); assert.strictEqual(msgs.at(-1).line, 1);
-});
-t('status shows mode, factor and wpm', () => {
-  let html = ''; const c = P.createController({ render: h => (html = h), post() {}, now: () => 0 });
-  c.load('a.md', '---\nwpm: 150\n---\nA b.\n'); c.faster(); c.play(); c.tick();
-  assert.match(html, /Steady · 105% · 158 wpm/);
 });
 t('faster and slower step by 0.05 within limits', () => {
   const msgs = []; const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0 });
@@ -47,50 +74,77 @@ t('faster and slower step by 0.05 within limits', () => {
 const sec = S.load('s.md', '# Intro\nOne.\nTwo.\n# Next\nThree.\nFour.\n', { defaultWpm: 120 }).lines;
 const hd = h => (h.match(/class="note scene">[^<]*/g) || []).map(x => x.split('>')[1]);
 t('section headings show when the section changes or opens the window', () => {
-  assert.deepStrictEqual(hd(P.renderStrip({ lines: sec, current: 0, progress: 0, visible: 4, word: null, status: '' })), ['Intro', 'Next']);
-  assert.deepStrictEqual(hd(P.renderStrip({ lines: sec, current: 2, progress: 0, visible: 3, word: null, status: '' })), ['Intro', 'Next']);
-  assert.deepStrictEqual(hd(P.renderStrip({ lines: sec, current: 2, progress: 0, visible: 2, word: null, status: '' })), ['Next']);
+  assert.deepStrictEqual(hd(P.renderStrip(view({ lines: sec, current: 0 }))), ['Intro', 'Next']);
+  assert.deepStrictEqual(hd(P.renderStrip(view({ lines: sec, current: 2 }))), ['Intro', 'Next']);
+  assert.deepStrictEqual(hd(P.renderStrip(view({ lines: sec, current: 3 }))), ['Next']);
 });
 const mk = () => { let now = 0; const msgs = [], styles = []; let html = ''; const c = P.createController({ render: h => (html = h), post: m => msgs.push(m), now: () => now, style: v => styles.push(v) }); return { c, msgs, styles, html: () => html, at: v => (now = v) }; };
 const five = 'A b.\nC d.\nE f.\nG h.\nI j.\n';
-t('paused status, toggle and play/pause', () => {
+t('mode pill: Paused, then Steady with the pace factor', () => {
   const m = mk(); m.c.load('a.md', five);
-  assert.match(m.html(), /class="status">Paused</);
-  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, true); assert.match(m.html(), /Steady · 100% · 150 wpm/);
-  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, false); assert.match(m.html(), /class="status">Paused</);
+  assert.strictEqual(pill(m.html()), 'Paused'); assert.match(m.html(), /class="pill mode paused"/);
+  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, true); assert.strictEqual(pill(m.html()), 'Steady · 100%');
+  m.c.faster(); assert.strictEqual(pill(m.html()), 'Steady · 105%');
+  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, false); assert.strictEqual(pill(m.html()), 'Paused');
 });
 t('voice mode keeps the line and says Listening', () => {
   const m = mk(); m.c.load('a.md', five); m.c.forward(); m.c.forward();
   m.c.setMode('voice');
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 2, factor: 1, playing: true, mode: 'voice' });
-  assert.match(m.html(), /Voice · Listening/);
-  m.c.pause(); assert.match(m.html(), /class="status">Paused</);
+  assert.strictEqual(pill(m.html()), 'Voice · Listening');
+  m.c.pause(); assert.strictEqual(pill(m.html()), 'Paused');
   m.c.setMode('steady'); assert.strictEqual(m.msgs.at(-1).line, 2); assert.strictEqual(m.msgs.at(-1).mode, 'steady');
   m.c.forward(); assert.strictEqual(m.msgs.at(-1).line, 3);
+});
+t('a Swift status replaces the pill text while it is set', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.setStatus('Mic off');
+  assert.strictEqual(pill(m.html()), 'Mic off');
+  m.c.setStatus(''); assert.strictEqual(pill(m.html()), 'Paused');
 });
 t('restore sets line and factor', () => {
   const m = mk(); m.c.load('a.md', five); m.c.restore({ line: 3, factor: 1.25 });
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 3, factor: 1.25, playing: false, mode: 'steady' });
   m.c.restore({ line: 99 }); assert.strictEqual(m.msgs.at(-1).line, 4);
 });
-t('configure clamps visible lines and passes style', () => {
+t('configure passes text size, opacity and theme to the style hook', () => {
   const m = mk(); m.c.load('a.md', five);
-  m.c.configure({ visible: 9, textSize: 40, opacity: 0.5 });
-  assert.strictEqual((m.html().match(/class="l /g) || []).length, 5);
-  assert.deepStrictEqual(m.styles.at(-1), { visible: 5, textSize: 40, opacity: 0.5 });
-  m.c.configure({ visible: 0 }); assert.strictEqual((m.html().match(/class="l /g) || []).length, 2);
+  m.c.configure({ textSize: 40, opacity: 0.5, theme: 'glass' });
+  assert.deepStrictEqual(m.styles.at(-1), { textSize: 40, opacity: 0.5, theme: 'glass' });
+  m.c.configure({ theme: 'paper' }); assert.strictEqual(m.styles.at(-1).theme, 'paper');
+  m.c.configure({ theme: 'neon' }); assert.strictEqual(m.styles.at(-1).theme, undefined);
+  assert.strictEqual(kinds(m.html()).length, 5);   // line count is not a setting any more
 });
 t('configure defaultWpm applies to the next load', () => {
   const m = mk(); m.c.configure({ defaultWpm: 100 }); m.c.load('a.md', 'A b.\n'); m.c.play(); m.c.tick();
-  assert.match(m.html(), /100% · 100 wpm/);
+  assert.strictEqual(m.c.wpm(), 100);
+});
+t('title falls back to the file name', () => {
+  const m = mk(); m.c.load('My talk.md', five); assert.match(m.html(), /class="title">· My talk</);
+  m.c.load('b.md', '---\ntitle: Launch\n---\nA b.\n'); assert.match(m.html(), /class="title">· Launch</);
 });
 t('a load error with no script posts the error and nothing else works', () => {
   const m = mk(); m.c.load('b.docx', ''); assert.strictEqual(m.msgs.length, 1); assert.strictEqual(m.msgs[0].type, 'error');
   m.c.play(); m.c.forward(); m.c.faster(); m.c.tick(); assert.strictEqual(m.msgs.length, 1);
 });
-t('swift status is appended', () => {
-  const m = mk(); m.c.load('a.md', five); m.c.setStatus('Mic off');
-  assert.match(m.html(), /class="status">Paused · Mic off</);
-  m.c.setStatus(''); assert.match(m.html(), /class="status">Paused</);
+
+t('dropCheck allows script files and explains the rest', () => {
+  for (const f of ['a.md', 'b.MARKDOWN', 'c.txt', 'd.srt', 'e.vtt', 'f.json']) assert.strictEqual(P.dropCheck(f), '', f);
+  assert.strictEqual(P.dropCheck('talk.docx'), 'Word files are not supported here. Save it as .md or .txt, or open it in Cueline.');
+  assert.strictEqual(P.dropCheck('talk.doc'), P.dropCheck('talk.docx'));
+  for (const f of ['deck.pdf', 'noext', 'a.md.zip', '']) assert.strictEqual(P.dropCheck(f), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.', f);
+});
+t('a dropped script loads and is posted to Swift only when it loads', () => {
+  const m = mk(); m.c.load('a.md', five);
+  m.c.dropFile('new.md', 'X y.\nZ w.\n');
+  assert.deepStrictEqual(m.msgs.at(-1), { type: 'dropped', name: 'new.md', text: 'X y.\nZ w.\n' });
+  assert.ok(m.msgs.some(x => x.type === 'loaded' && x.lines === 2));
+  const before = m.msgs.length;
+  m.c.dropFile('empty.md', '# Only a heading\n');
+  assert.strictEqual(m.msgs.length, before + 1); assert.strictEqual(m.msgs.at(-1).type, 'error');
+});
+t('a refused drop shows its message in the pill and posts nothing', () => {
+  const m = mk(); m.c.load('a.md', five); const before = m.msgs.length;
+  m.c.dropFile('deck.pdf', '%PDF');
+  assert.strictEqual(m.msgs.length, before); assert.strictEqual(pill(m.html()), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.');
 });
 console.log(`${n} passed`);

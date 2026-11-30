@@ -45,5 +45,5 @@
   /** Seconds to say a line at its rate times factor. Script times are ignored. */
   const duration = (line, factor) => CP.words(line.say || line.text) / (line.wpm * factor / 60) + 0.25;
 
-  P.script = { toCuelineText, load, tokens, duration, GAP };
+  P.script = { toCuelineText, load, tokens, duration, GAP, WORD_FILE };
 })();

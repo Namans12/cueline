@@ -1,17 +1,61 @@
 @font-face { font-family: Inter; font-weight: 100 900; font-style: normal; font-display: block; src: url(fonts/InterVariable.woff2) format("woff2"); }
-:root { --font: 34px; --opacity: .82; --ink: #EEE9E0; --unread: #959AA6; --past: #3B3F4B; --next: #8A90A0; --ink3: #8A8F9C; --bright: #F08C6A; }
+@font-face { font-family: Fraunces; font-weight: 100 900; font-style: italic; font-display: block; src: url(fonts/Fraunces-Italic.ttf) format("truetype"); }
+
+/* Cueline paper (default) */
+:root { --font: 28px; --opacity: .85; --radius: 16px; --bg: rgba(250, 247, 242, .97); --border: #E7E0D3;
+  --ink: #1B1F2A; --unread: #8C919B; --past: #C4C7CE; --next: #8C919B; --note: #9A9EA8; --bar: #6A6F7C;
+  --word: #B4472A; --bright: #E36B47; --pill: #F3EEE4; --pill-border: #E7E0D3; --pill-ink: #4A4F5C;
+  --mark: #1B1F2A; --track: #EDE6DA; --grip: #6A6F7C; --blur: none; }
+/* Glass: dark and see-through; the opacity setting applies here only */
+:root[data-theme="glass"] { --radius: 18px; --bg: rgba(20, 22, 28, var(--opacity)); --border: rgba(255, 255, 255, .14);
+  --ink: #F4F1EA; --unread: rgba(255, 255, 255, .6); --past: rgba(255, 255, 255, .34); --next: rgba(255, 255, 255, .6);
+  --note: rgba(255, 255, 255, .45); --bar: rgba(255, 255, 255, .6); --word: #F08C6A; --bright: #F08C6A;
+  --pill: rgba(255, 255, 255, .1); --pill-border: transparent; --pill-ink: rgba(255, 255, 255, .85);
+  --mark: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --grip: #fff; --blur: blur(26px) saturate(1.5); }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; background: transparent; }
 body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default; }
 ::-webkit-scrollbar { display: none; }
-#strip { height: 100%; padding: calc(var(--font) * .4) calc(var(--font) * .7) 0; overflow: hidden; border-radius: 16px; background: rgba(16, 18, 24, var(--opacity)); position: relative; }
-.l { position: relative; font: 700 var(--font)/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; color: var(--ink3); margin: 0 0 calc(var(--font) * .3); }
-.note { font: 500 calc(var(--font) * .42) Inter, -apple-system, system-ui, sans-serif; color: var(--ink3); font-style: italic; margin: 0 0 4px; }
+
+#card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#strip { height: 100%; display: flex; flex-direction: column; padding: 11px 22px 13px; }
+
+/* Top bar */
+.bar { flex: none; height: 24px; display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 600 11.5px/1 Inter, -apple-system, system-ui, sans-serif; color: var(--bar); white-space: nowrap; }
+.logo { width: 20px; height: 20px; border-radius: 6px; background: var(--mark); display: grid; align-content: center; gap: 2.5px; padding: 0 4.5px; flex: none; }
+.logo i { display: block; height: 2.5px; border-radius: 2px; background: rgba(250, 247, 242, .45); }
+.logo i:nth-child(2) { background: #E36B47; width: 80%; }
+.word { flex: none; font: italic 900 17px/1 Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; letter-spacing: -.02em; color: var(--word); padding-right: .08em; }
+.title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pill { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border); color: var(--pill-ink); overflow: hidden; text-overflow: ellipsis; }
+.pill.count { flex: none; }
+.dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #F08C6A; }
+.pill.paused .dot { opacity: .45; }
+
+/* Lines: the page shows as many as fit (see fit() in strip.html) */
+.lines { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.l { position: relative; font: 600 calc(var(--font) * .78)/1.3 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.005em; }
+.l.cur { font: 700 var(--font)/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; margin: calc(var(--font) * .12) 0 calc(var(--font) * .14); }
 .l .t { background: linear-gradient(90deg, var(--ink) 0 var(--p, 0%), var(--unread) var(--p, 0%) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .l.past .t { background: none; color: var(--past); }
 .l.next .t { background: none; color: var(--next); }
 .l .w { color: var(--unread); }
 .l .w.said { color: var(--ink); }
 .l .w.now { color: var(--bright); }
-.status { position: absolute; right: 36px; bottom: 8px; font: 600 12px Inter, -apple-system, system-ui, sans-serif; color: var(--ink3); }
+.note { font: italic 500 calc(var(--font) * .42)/1.4 Inter, -apple-system, system-ui, sans-serif; color: var(--note); margin: 2px 0; }
 .note.scene { font-style: normal; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: calc(var(--font) * .34); }
+.hide { display: none; }
+.clip { visibility: hidden; }
+
+/* Progress line and grip */
+.prog { flex: none; height: 3px; border-radius: 3px; margin-top: 8px; background: var(--track); overflow: hidden; }
+.prog i { display: block; height: 100%; border-radius: 3px; background: #E36B47; }
+.grip { position: absolute; right: 7px; bottom: 7px; width: 13px; height: 13px; opacity: .55; color: var(--grip);
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.5px) 0 0/4.5px 4.5px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+
+/* A file dragged over the strip */
+.drop { position: absolute; inset: 5px; display: none; place-items: center; border: 2px dashed var(--bright); border-radius: calc(var(--radius) - 4px);
+  background: var(--bg); color: var(--word); font: 700 16px Inter, -apple-system, system-ui, sans-serif; }
+.dragging .drop { display: grid; }

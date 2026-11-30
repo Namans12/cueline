@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="paper">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,9 +7,51 @@
 <link rel="stylesheet" href="strip.css">
 </head>
 <body>
-<div id="strip"></div>
+<div id="card"><div id="strip"></div><div class="grip"></div><div class="drop">Drop to load</div></div>
 <script>
 (function () {
+  var root = document.documentElement, el = document.getElementById('strip');
+  var c = null;
+
+  // Drops are handled here: WebKit must never navigate to a dropped file, so every dragover and drop is taken.
+  var hideTimer = 0;
+  function hint(on) { root.classList.toggle('dragging', on); }
+  document.addEventListener('dragenter', function (e) { e.preventDefault(); hint(true); });
+  document.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    hint(true);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { hint(false); }, 400);
+  });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) hint(false); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault();
+    hint(false);
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!f || !c) return;
+    var refused = window.Presenter.dropCheck(f.name);
+    if (refused) { c.setStatus(refused); return; }
+    f.text().then(function (text) { c.dropFile(f.name, text); },
+                  function () { c.setStatus('That file could not be read as text.'); });
+  });
+
+  // Never cut the current line: hide what comes before it while it does not fit, and hide following
+  // lines that would only show in part.
+  function fit() {
+    var box = el.querySelector('.lines');
+    if (!box) return;
+    var cur = box.querySelector('.l.cur'), h = box.clientHeight, kids = box.children, i;
+    if (!cur) return;
+    for (i = 0; kids[i] !== cur && cur.offsetTop + cur.offsetHeight > h; i++) kids[i].classList.add('hide');
+    var after = false;
+    for (i = 0; i < kids.length; i++) {
+      if (kids[i] === cur) { after = true; continue; }
+      if (after && kids[i].offsetTop + kids[i].offsetHeight > h) kids[i].classList.add('clip');
+    }
+  }
+  window.addEventListener('resize', function () { if (c) c.configure({}); });
+
   // Load parse.js next to this page (app bundle) or from the repo, then the strip scripts, in order.
   function add(src) {
     return new Promise(function (ok, fail) {
@@ -18,7 +60,6 @@
       document.head.appendChild(s);
     });
   }
-  var root = document.documentElement, el = document.getElementById('strip');
 
   function start() {
     var P = window.Presenter;
@@ -26,20 +67,28 @@
       var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
       if (h) h.postMessage(m); else console.log(JSON.stringify(m));
     };
-    var c = P.createController({
-      render: function (html) { el.innerHTML = html; },
+    c = P.createController({
+      render: function (html) { el.innerHTML = html; fit(); },
       post: post,
       now: function () { return performance.now() / 1000; },
       style: function (v) {
         if (v.textSize != null) root.style.setProperty('--font', v.textSize + 'px');
         if (v.opacity != null) root.style.setProperty('--opacity', v.opacity);
+        if (v.theme) root.setAttribute('data-theme', v.theme);
       },
     });
     window.presenter = c;
     (function loop() { c.tick(); requestAnimationFrame(loop); })();
+    // A preview in a browser may ask for a look and a line, e.g. #theme=glass&line=2&play (the app never sets a hash).
+    var q = new URLSearchParams(location.hash.slice(1));
     fetch('sample.md').then(function (r) { if (!r.ok) throw 0; return r.text(); })
       .catch(function () { return P.SAMPLE; })
-      .then(function (text) { c.load('sample.md', text); });
+      .then(function (text) {
+        c.load('sample.md', text);
+        if (q.get('theme')) c.configure({ theme: q.get('theme') });
+        if (q.get('line')) c.restore({ line: Number(q.get('line')) });
+        if (q.has('play')) c.play();
+      });
   }
 
   add('parse.js')

@@ -27,13 +27,13 @@ import PresenterCore
     private func visibleFrames() -> [CGRect] { NSScreen.screens.map { $0.visibleFrame } }
 
     private func initialFrame() -> NSRect {
-        let h = Geometry.height(visible: settings.visible, textSize: settings.textSize)
         if let stored = Geometry.validFrame(settings.frame, screens: visibleFrames()) {
-            // Keep the top edge where the user left it; only the height follows the settings.
+            // The size the user dragged to, never below the minimum for the text size; the top edge stays put.
+            let h = max(Geometry.minHeight(textSize: settings.textSize), stored.height)
             return NSRect(x: stored.minX, y: stored.maxY - h, width: max(360, stored.width), height: h)
         }
         let visibleFrame = (NSScreen.screens.first ?? NSScreen.main)?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        return Geometry.defaultFrame(in: visibleFrame, height: h)
+        return Geometry.defaultFrame(in: visibleFrame, height: Geometry.defaultHeight(textSize: settings.textSize))
     }
 
     private func buildPanel() {
@@ -42,24 +42,18 @@ import PresenterCore
         let content = controller.container
         content.frame = NSRect(origin: .zero, size: panel.frame.size)
         content.autoresizingMask = [.width, .height]
-        controller.grip.textSize = { [weak self] in self?.settings.textSize ?? 28 }
-        controller.grip.onVisibleLines = { [weak self] n in
-            guard let self else { return }
-            var s = self.settings
-            s.visible = n
-            self.apply(s)
-        }
+        controller.glass.frame = content.bounds
         controller.webView.frame = content.bounds
-        content.addSubview(controller.webView)
-        controller.grip.frame = NSRect(x: content.bounds.width - 16, y: 0, width: 16, height: 16)
-        controller.grip.autoresizingMask = [.minXMargin, .maxYMargin]
-        content.addSubview(controller.grip)   // above the web view
+        controller.webView.textSize = { [weak self] in self?.settings.textSize ?? 28 }
+        controller.webView.onResizeEnded = { [weak self] in self?.saveFrame() }
         panel.contentView = content
+        applyLayout()
+        applyLook()
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
         controller.onMessage = { [weak self] in self?.handle($0) }
-        controller.onDropError = { [weak self] in self?.controller.send("setStatus", $0) }
+        controller.onReadError = { [weak self] in self?.controller.send("setStatus", $0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
         hotKeys = HotKeys { [weak self] in self?.perform($0) }
         refused = hotKeys.register(keyCombos())
@@ -140,30 +134,39 @@ import PresenterCore
         w.window.makeKeyAndOrderFront(nil)
     }
 
-    /// Applies changed settings live: new height (top edge fixed) and page configuration.
+    /// Applies changed settings live: the minimum height (top edge fixed), the look and the page configuration.
     private func apply(_ new: PresenterSettings) {
         let old = settings
         settings = new
         settings.save(.standard)
-        if old.visible != new.visible || old.textSize != new.textSize { applyLayout() }
-        controller.send("configure", ["visible": new.visible, "textSize": new.textSize,
-                                      "opacity": new.opacity, "defaultWpm": new.defaultWpm])
+        if old.textSize != new.textSize { applyLayout() }
+        if old.theme != new.theme { applyLook() }
+        configurePage()
     }
 
-    private func applyLayout() {
-        let h = Geometry.height(visible: settings.visible, textSize: settings.textSize)
-        let f = panel.frame
-        panel.minSize = NSSize(width: 360, height: h)
-        panel.maxSize = NSSize(width: 10000, height: h)
-        panel.setFrame(NSRect(x: f.minX, y: f.maxY - h, width: f.width, height: h), display: true)
+    private func configurePage() {
+        controller.send("configure", ["theme": settings.theme, "textSize": settings.textSize,
+                                      "opacity": settings.opacity, "defaultWpm": settings.defaultWpm])
     }
+
+    /// The height is the user's; it only grows when the text size needs more room than the strip has.
+    private func applyLayout() {
+        let minH = Geometry.minHeight(textSize: settings.textSize)
+        panel.minSize = NSSize(width: 360, height: minH)
+        panel.maxSize = NSSize(width: 100_000, height: 100_000)
+        let f = panel.frame
+        if f.height < minH {
+            panel.setFrame(NSRect(x: f.minX, y: f.maxY - minH, width: f.width, height: minH), display: true)
+        }
+    }
+
+    private func applyLook() { controller.glass.isHidden = settings.theme != "glass" }
 
     // MARK: messages from the page
 
     private func pageReady() {
         // The page's first "loaded" is the built-in sample; our script comes after it.
-        controller.send("configure", ["visible": settings.visible, "textSize": settings.textSize,
-                                      "opacity": settings.opacity, "defaultWpm": settings.defaultWpm])
+        configurePage()
         if let s = settings.lastScript {
             phase = .restoring
             pending = s
@@ -197,6 +200,18 @@ import PresenterCore
                 settings.save(.standard)
                 controller.send("setStatus", "")
             }
+        case "dropped":
+            // A file dropped on the page loaded there; remember it exactly as Open does.
+            guard let name = m["name"] as? String, let text = m["text"] as? String else { return }
+            dropLog.info("dropped name=\(name, privacy: .public) chars=\(text.count)")
+            let s = LastScript(name: name, text: text, line: 0)
+            phase = .live
+            pending = nil
+            settings.lastScript = s
+            settings.recents = settings.addingRecent(s)
+            trustPositions = true
+            settings.save(.standard)
+            controller.send("setStatus", "")
         case "position":
             guard trustPositions else { return }
             if let line = m["line"] as? Int, var s = settings.lastScript {
@@ -222,7 +237,10 @@ import PresenterCore
         settings.save(.standard)
     }
     func windowDidMove(_ n: Notification) { if phase != .waitingForSample, n.object as? NSPanel === panel { saveFrame() } }
-    func windowDidResize(_ n: Notification) { if phase != .waitingForSample, n.object as? NSPanel === panel { saveFrame() } }
+    func windowDidResize(_ n: Notification) {
+        // While the grip or an edge is being dragged the frame is saved once, when the drag ends.
+        if phase != .waitingForSample, !controller.webView.isResizing, n.object as? NSPanel === panel { saveFrame() }
+    }
 
     func selfCheck() {
         let b = panel.collectionBehavior.rawValue

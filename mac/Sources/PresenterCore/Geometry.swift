@@ -2,13 +2,15 @@ import Foundation
 import CoreGraphics
 
 public enum Geometry {
-    public static func height(visible: Int, textSize: Double) -> Double {
-        Double(visible) * textSize * 1.28 + Double(visible) * textSize * 0.6 + 44
+    /// The smallest strip height: the top bar plus two lines at this text size (the page's layout in strip.css:
+    /// about 70 pt of bar, padding and progress line, then the current line and one more).
+    public static func minHeight(textSize: Double) -> Double {
+        (70 + textSize * 2.6).rounded(.up)
     }
 
-    /// The number of visible lines (2 to 5) whose strip height is closest to a dragged height.
-    public static func visibleLines(forHeight h: Double, textSize: Double) -> Int {
-        (2...5).min { abs(height(visible: $0, textSize: textSize) - h) < abs(height(visible: $1, textSize: textSize) - h) } ?? 3
+    /// Height of a new strip: the top bar, the past line, the current line and the next one.
+    public static func defaultHeight(textSize: Double) -> Double {
+        (80 + textSize * 3.6).rounded(.up)
     }
 
     /// Frame in AppKit screen coordinates (origin bottom-left).

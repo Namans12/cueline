@@ -15,6 +15,7 @@ import PresenterCore
     private let hooks: Hooks
     let window: NSWindow
     private var valueLabels: [String: NSTextField] = [:]
+    private var sliders: [String: NSSlider] = [:]
     private var keyButtons: [Action: NSButton] = [:]
     private var takenLabels: [Action: NSTextField] = [:]
     private var recording: Action?
@@ -51,6 +52,7 @@ import PresenterCore
         let v = NSTextField(labelWithString: format(value))
         v.widthAnchor.constraint(equalToConstant: 70).isActive = true
         valueLabels[id] = v
+        sliders[id] = s
         let box = NSStackView(views: [s, v])
         box.spacing = 8
         s.target = self
@@ -75,10 +77,17 @@ import PresenterCore
         func row(_ title: String, _ view: NSView, _ extra: NSView? = nil) {
             grid.addRow(with: [label(title), view, extra ?? NSView()])
         }
-        row("Visible lines", slider("lines", 2, 5, Double(s.visible), ticks: 4, format: { "\(Int($0.rounded()))" }) { v, st in st.visible = Int(v.rounded()) })
+        let look = NSPopUpButton(frame: .zero, pullsDown: false)
+        look.addItems(withTitles: ["Cueline paper", "Glass"])
+        look.selectItem(at: s.theme == "glass" ? 1 : 0)
+        look.target = self
+        look.action = #selector(lookChosen(_:))
+        row("Look", look)
         row("Text size", slider("size", 18, 48, s.textSize, format: { "\(Int($0.rounded())) pt" }) { v, st in st.textSize = v.rounded() })
         row("Opacity", slider("opacity", 30, 100, s.opacity * 100, format: { "\(Int($0.rounded()))%" }) { v, st in st.opacity = v.rounded() / 100 })
         row("Default pace", slider("wpm", 100, 200, Double(s.defaultWpm), format: { "\(Int($0.rounded())) wpm" }) { v, st in st.defaultWpm = Int(v.rounded()) })
+
+        sliders["opacity"]?.isEnabled = s.theme == "glass"   // Cueline paper is always solid
 
         let sep = NSBox(); sep.boxType = .separator
         grid.addRow(with: [NSView(), sep, NSView()])
@@ -115,6 +124,13 @@ import PresenterCore
         ])
         window.contentView = content
         window.setContentSize(CGSize(width: grid.fittingSize.width + 40, height: grid.fittingSize.height + 40))
+    }
+
+    @objc private func lookChosen(_ p: NSPopUpButton) {
+        var cur = hooks.get()
+        cur.theme = p.indexOfSelectedItem == 1 ? "glass" : "paper"
+        hooks.set(cur)
+        sliders["opacity"]?.isEnabled = cur.theme == "glass"
     }
 
     /// Called after the owner re-registers keys so refusals show next to the right key.

@@ -10,7 +10,11 @@ public struct LastScript: Codable, Equatable, Sendable {
 }
 
 public struct PresenterSettings: Codable, Equatable, Sendable {
+    /// No longer used (the strip's height is set by dragging); kept so old settings still decode.
     public var visible = 3
+    /// The strip's look: "paper" (Cueline paper, the default) or "glass".
+    public var theme = "paper"
+    public static let themes = ["paper", "glass"]
     public var textSize = 28.0
     public var opacity = 0.85
     public var defaultWpm = 150
@@ -31,12 +35,13 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, textSize, opacity, defaultWpm, factor, keys, speechLocale, frame, lastScript, recents
+        case visible, theme, textSize, opacity, defaultWpm, factor, keys, speechLocale, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         visible = try c.decodeIfPresent(Int.self, forKey: .visible) ?? visible
+        theme = (try? c.decodeIfPresent(String.self, forKey: .theme)) ?? theme
         textSize = try c.decodeIfPresent(Double.self, forKey: .textSize) ?? textSize
         opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
         defaultWpm = try c.decodeIfPresent(Int.self, forKey: .defaultWpm) ?? defaultWpm
@@ -53,6 +58,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(visible, forKey: .visible)
+        try c.encode(theme, forKey: .theme)
         try c.encode(textSize, forKey: .textSize)
         try c.encode(opacity, forKey: .opacity)
         try c.encode(defaultWpm, forKey: .defaultWpm)
@@ -78,6 +84,9 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         s.visible = min(5, max(2, s.visible))
         s.factor = min(1.5, max(0.8, s.factor))
         s.opacity = min(1.0, max(0.3, s.opacity))
+        s.textSize = min(48, max(18, s.textSize))
+        s.defaultWpm = min(200, max(100, s.defaultWpm))
+        if !themes.contains(s.theme) { s.theme = "paper" }
         return s
     }
 

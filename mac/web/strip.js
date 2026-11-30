@@ -1,9 +1,13 @@
-// The Presenter strip: draws a few script lines and runs the steady/voice controller.
-// Needs script.js and steady.js loaded first. The controller never touches the DOM, so Node can test it.
+// The Presenter strip: draws the top bar, the script lines and the progress line, and runs the steady/voice
+// controller. Needs script.js and steady.js loaded first. The controller never touches the DOM, so Node can test it.
 (function () {
   const P = (window.Presenter = window.Presenter || {});
 
+  // Must match mac/web/sample.md (used when that file cannot be fetched).
   const SAMPLE = [
+    '---',
+    'title: Sample script',
+    '---',
     '# Welcome to Cueline Presenter',
     'Your script floats here while you talk, so you never lose your place.',
     '> Press play, or let your voice lead.',
@@ -13,14 +17,28 @@
     '',
   ].join('\n');
 
-  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const DROP_TYPES = ['md', 'markdown', 'txt', 'srt', 'vtt', 'json'];
+  const TYPES_MESSAGE = 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.';
+  const BEFORE = 1, AFTER = 8;   // lines drawn around the current one; the page clips what does not fit
 
-  /** view -> HTML string. The current line sits second from the top when 3 or more lines show. */
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const ext = name => { const m = String(name).match(/\.([^./]+)$/); return m ? m[1].toLowerCase() : ''; };
+
+  /** File name -> '' when it can be loaded, else the message to show. */
+  function dropCheck(name) {
+    const e = ext(name);
+    if (e === 'docx' || e === 'doc') return P.script.WORD_FILE;
+    return DROP_TYPES.includes(e) ? '' : TYPES_MESSAGE;
+  }
+
+  /** view -> HTML for the strip: top bar, lines (the line before the current one, then up to 8 after it), progress. */
   function renderStrip(view) {
-    const { lines, current, progress, visible, word, status } = view;
-    const start = Math.max(0, current - (visible >= 3 ? 1 : 0));
+    const { title, lines, current, progress, word, pill, paused } = view;
+    const p = clamp(progress || 0, 0, 1);
+    const start = Math.max(0, current - BEFORE);
     let out = '';
-    for (let i = start; i < Math.min(lines.length, start + visible); i++) {
+    for (let i = start; i < Math.min(lines.length, current + AFTER + 1); i++) {
       const ln = lines[i];
       const cls = i < current ? 'past' : i === current ? 'cur' : 'next';
       let body;
@@ -28,15 +46,21 @@
       else if (typeof word === 'number') {
         body = '<span class="t">' + ln.shown.map((w, k) =>
           `<span class="${k < word ? 'w said' : k === word ? 'w now' : 'w'}">${esc(w)}</span>`).join(' ') + '</span>';
-      } else body = `<span class="t" style="--p:${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%">${esc(ln.text)}</span>`;
+      } else body = `<span class="t" style="--p:${Math.round(p * 100)}%">${esc(ln.text)}</span>`;
       if (ln.scene && (i === start || ln.scene !== lines[i - 1].scene)) out += `<div class="note scene">${esc(ln.scene)}</div>`;
       if (ln.note) out += `<div class="note">${esc(ln.note)}</div>`;
       out += `<div class="l ${cls}">${body}</div>`;
     }
-    return `${out}<div class="status">${esc(status)}</div>`;
+    const section = lines[current].scene;
+    const where = ['', title, section].filter((x, k) => k === 0 || x).map(esc).join(' · ').trim();
+    const done = Math.round((current + p) / lines.length * 1000) / 10;
+    return '<div class="bar"><span class="logo"><i></i><i></i><i></i></span><span class="word">Cueline</span>'
+      + `<span class="title">${where}</span>`
+      + `<span class="pill mode${paused ? ' paused' : ''}"><i class="dot"></i>${esc(pill)}</span>`
+      + `<span class="pill count">${current + 1} / ${lines.length}</span></div>`
+      + `<div class="lines">${out}</div>`
+      + `<div class="prog"><i style="width:${done}%"></i></div>`;
   }
-
-  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
   function createController({ render, post, now, style }) {
     let script = null;             // { title, lines, warnings }
@@ -44,24 +68,22 @@
     let mode = 'steady';
     let listening = true;          // voice mode: listening or paused
     let cur = 0, progress = 0;
-    let factor = 1, visible = 3, defaultWpm = 150;
-    let swiftStatus = '';
+    let factor = 1, defaultWpm = 150;
+    let override = '';             // status text from Swift (or a refused drop); replaces the pill text while set
     let lastPos = '', lastHtml = null;
 
     const playing = () => (mode === 'steady' ? !!steady && steady.playing() : listening);
 
-    function statusText() {
-      let s;
-      if (!script) s = '';
-      else if (mode === 'voice') s = listening ? 'Voice · Listening' : 'Paused';
-      else if (!steady.playing()) s = 'Paused';
-      else s = `Steady · ${Math.round(factor * 100)}% · ${Math.round(script.lines[cur].wpm * factor)} wpm`;
-      return [s, swiftStatus].filter(Boolean).join(' · ');
+    function pillText() {
+      if (override) return override;
+      if (mode === 'voice') return listening ? 'Voice · Listening' : 'Paused';
+      return steady.playing() ? `Steady · ${Math.round(factor * 100)}%` : 'Paused';
     }
 
     function draw() {
       if (!script) return;
-      const html = renderStrip({ lines: script.lines, current: cur, progress, visible, word: null, status: statusText() });
+      const html = renderStrip({ title: script.title, lines: script.lines, current: cur, progress, word: null,
+        pill: pillText(), paused: !playing() });
       if (html !== lastHtml) { lastHtml = html; render(html); }
     }
 
@@ -87,20 +109,31 @@
     }
 
     const api = {
+      /** Returns true when the script loaded. */
       load(name, text) {
         let s;
         try { s = P.script.load(name, text, { defaultWpm }); }
-        catch (e) { post({ type: 'error', message: e.message || String(e) }); return; }
+        catch (e) { post({ type: 'error', message: e.message || String(e) }); return false; }
+        if (!s.title) s.title = String(name).replace(/\.[^./]+$/, '');
         script = s; cur = 0; progress = 0; lastPos = ''; lastHtml = null;
         steady = P.createSteady(s.lines, { factor });
         factor = steady.factor();
         post({ type: 'loaded', title: s.title, lines: s.lines.length, warnings: s.warnings });
         sync();
+        return true;
+      },
+      /** A file dropped on the page: checked, loaded, then handed to Swift to remember. */
+      dropFile(name, text) {
+        const refused = dropCheck(name);
+        if (refused) { api.setStatus(refused); return; }
+        if (!api.load(name, text)) return;
+        override = ''; lastHtml = null; draw();
+        post({ type: 'dropped', name, text });
       },
       configure(o = {}) {
-        if (o.visible != null) visible = clamp(Math.round(o.visible), 2, 5);
         if (o.defaultWpm != null) defaultWpm = o.defaultWpm;
-        if (style) style({ visible, textSize: o.textSize, opacity: o.opacity });
+        const theme = o.theme === 'paper' || o.theme === 'glass' ? o.theme : undefined;
+        if (style) style({ textSize: o.textSize, opacity: o.opacity, theme });
         lastHtml = null; sync();
       },
       restore({ line, factor: f } = {}) {
@@ -133,7 +166,9 @@
       slower() { step(-0.05); },
       faster() { step(0.05); },
       tick: sync,
-      setStatus(text) { swiftStatus = String(text || ''); draw(); },
+      setStatus(text) { override = String(text || ''); draw(); },
+      /** The current line's effective words per minute (null before a script loads). */
+      wpm() { return script ? Math.round(script.lines[cur].wpm * factor) : null; },
     };
 
     function step(d) {
@@ -147,5 +182,6 @@
 
   P.renderStrip = renderStrip;
   P.createController = createController;
+  P.dropCheck = dropCheck;
   P.SAMPLE = SAMPLE;
 })();

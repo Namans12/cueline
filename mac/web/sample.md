@@ -1,3 +1,6 @@
+---
+title: Sample script
+---
 # Welcome to Cueline Presenter
 Your script floats here while you talk, so you never lose your place.
 > Press play, or let your voice lead.

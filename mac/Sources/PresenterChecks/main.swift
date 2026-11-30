@@ -84,12 +84,19 @@ check("settings clamp") {
     precondition(l.visible == 5)
     precondition(l.factor == 1.5)
     precondition(l.opacity == 0.3)
+    s.textSize = 99
+    s.defaultWpm = 999
+    s.save(d)
+    precondition(PresenterSettings.load(d).textSize == 48 && PresenterSettings.load(d).defaultWpm == 200)
+    s.textSize = 2
+    s.defaultWpm = 5
     s.visible = 0
     s.factor = 0.1
     s.save(d)
     let l2 = PresenterSettings.load(d)
     precondition(l2.visible == 2)
     precondition(l2.factor == 0.8)
+    precondition(l2.textSize == 18 && l2.defaultWpm == 100)
 }
 
 check("settings load defaults when empty") {
@@ -195,9 +202,13 @@ check("bridge call fragments") {
     precondition(Bridge.call("pause", []) == "presenter.pause()")
 }
 
-check("geometry height") {
-    let h = Geometry.height(visible: 3, textSize: 28)
-    precondition(abs(h - (3 * 28 * 1.28 + 3 * 28 * 0.6 + 44)) < 0.0001)
+check("minimum height grows with text size and fits the bar plus two lines") {
+    precondition(Geometry.minHeight(textSize: 18) < Geometry.minHeight(textSize: 28))
+    precondition(Geometry.minHeight(textSize: 28) < Geometry.minHeight(textSize: 48))
+    for ts in [18.0, 28, 48] {
+        precondition(Geometry.minHeight(textSize: ts) >= 60 + ts * 2.5, "\(ts)")
+        precondition(Geometry.defaultHeight(textSize: ts) > Geometry.minHeight(textSize: ts), "\(ts)")
+    }
 }
 
 check("default frame is centred and 8 pt from the top") {
@@ -231,11 +242,19 @@ check("stored frame is validated") {
     precondition(Geometry.validFrame([100, 750, 700, 200], screens: screens) == nil)   // top above the screen
 }
 
-check("visible lines snap from a dragged height") {
-    for n in 2...5 { precondition(Geometry.visibleLines(forHeight: Geometry.height(visible: n, textSize: 28), textSize: 28) == n) }
-    precondition(Geometry.visibleLines(forHeight: 10, textSize: 28) == 2)
-    precondition(Geometry.visibleLines(forHeight: 5000, textSize: 28) == 5)
-    let mid = (Geometry.height(visible: 3, textSize: 36) + Geometry.height(visible: 4, textSize: 36)) / 2
-    precondition(Geometry.visibleLines(forHeight: mid - 1, textSize: 36) == 3)
-    precondition(Geometry.visibleLines(forHeight: mid + 1, textSize: 36) == 4)
+check("theme defaults to paper, including old settings without it") {
+    precondition(PresenterSettings().theme == "paper")
+    let old = #"{"visible":4,"textSize":30,"opacity":0.6}"#
+    let s = try JSONDecoder().decode(PresenterSettings.self, from: Data(old.utf8))
+    precondition(s.theme == "paper" && s.textSize == 30 && s.opacity == 0.6)
+    let suite = "cueline.checks.\(UUID().uuidString)"
+    let d = UserDefaults(suiteName: suite)!
+    defer { d.removePersistentDomain(forName: suite) }
+    var g = PresenterSettings()
+    g.theme = "glass"
+    g.save(d)
+    precondition(PresenterSettings.load(d).theme == "glass")
+    g.theme = "neon"
+    g.save(d)
+    precondition(PresenterSettings.load(d).theme == "paper")
 }

@@ -17,8 +17,7 @@ import PresenterCore
         isOpaque = false
         hasShadow = true
         isReleasedWhenClosed = false
-        minSize = NSSize(width: 360, height: frame.height)
-        maxSize = NSSize(width: 10000, height: frame.height)
+        // Size limits are set by the owner from the text size (see AppDelegate.applyLayout).
     }
 
     override var canBecomeKey: Bool { false }
