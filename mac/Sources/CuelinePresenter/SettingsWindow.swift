@@ -1,0 +1,170 @@
+import AppKit
+import PresenterCore
+
+/// A normal window (it may become key so the key recorder works). It is the only window besides Open that
+/// activates the app; the owner reactivates the previous app from `onClose`.
+@MainActor final class SettingsWindow: NSObject, NSWindowDelegate {
+    struct Hooks {
+        var get: () -> PresenterSettings
+        var set: (PresenterSettings) -> Void
+        var applyKeys: () -> [Action]       // registers the keys, returns the refused actions
+        var pauseKeys: () -> Void           // while recording, global keys must not swallow the press
+        var onClose: () -> Void
+    }
+
+    private let hooks: Hooks
+    let window: NSWindow
+    private var valueLabels: [String: NSTextField] = [:]
+    private var keyButtons: [Action: NSButton] = [:]
+    private var takenLabels: [Action: NSTextField] = [:]
+    private var recording: Action?
+    private var monitor: Any?
+
+    private static let titles: [Action: String] = [
+        .toggle: "Pause or resume", .back: "Back a line", .forward: "Forward a line",
+        .slower: "Slower", .faster: "Faster", .showHide: "Show or hide the strip",
+    ]
+
+    init(hooks: Hooks) {
+        self.hooks = hooks
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 520),
+                          styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        super.init()
+        window.title = "Cueline Presenter Settings"
+        window.isReleasedWhenClosed = false
+        window.delegate = self
+        build()
+        window.center()
+    }
+
+    private func label(_ t: String) -> NSTextField {
+        let l = NSTextField(labelWithString: t)
+        l.alignment = .right
+        return l
+    }
+
+    private func slider(_ id: String, _ lo: Double, _ hi: Double, _ value: Double, ticks: Int = 0,
+                        format: @escaping (Double) -> String, apply: @escaping (Double, inout PresenterSettings) -> Void) -> NSView {
+        let s = NSSlider(value: value, minValue: lo, maxValue: hi, target: nil, action: nil)
+        if ticks > 0 { s.numberOfTickMarks = ticks; s.allowsTickMarkValuesOnly = true }
+        s.widthAnchor.constraint(equalToConstant: 220).isActive = true
+        let v = NSTextField(labelWithString: format(value))
+        v.widthAnchor.constraint(equalToConstant: 70).isActive = true
+        valueLabels[id] = v
+        let box = NSStackView(views: [s, v])
+        box.spacing = 8
+        s.target = self
+        s.action = #selector(sliderMoved(_:))
+        sliderHandlers[ObjectIdentifier(s)] = { [weak self, weak v] raw in
+            guard let self else { return }
+            var cur = self.hooks.get()
+            apply(raw, &cur)
+            self.hooks.set(cur)
+            v?.stringValue = format(raw)
+        }
+        return box
+    }
+    private var sliderHandlers: [ObjectIdentifier: (Double) -> Void] = [:]
+    @objc private func sliderMoved(_ s: NSSlider) { sliderHandlers[ObjectIdentifier(s)]?(s.doubleValue) }
+
+    private func build() {
+        let s = hooks.get()
+        let grid = NSGridView(views: [])
+        grid.rowSpacing = 10
+        grid.columnSpacing = 12
+        func row(_ title: String, _ view: NSView, _ extra: NSView? = nil) {
+            grid.addRow(with: [label(title), view, extra ?? NSView()])
+        }
+        row("Visible lines", slider("lines", 2, 5, Double(s.visible), ticks: 4, format: { "\(Int($0.rounded()))" }) { v, st in st.visible = Int(v.rounded()) })
+        row("Text size", slider("size", 18, 48, s.textSize, format: { "\(Int($0.rounded())) pt" }) { v, st in st.textSize = v.rounded() })
+        row("Opacity", slider("opacity", 30, 100, s.opacity * 100, format: { "\(Int($0.rounded()))%" }) { v, st in st.opacity = v.rounded() / 100 })
+        row("Default pace", slider("wpm", 100, 200, Double(s.defaultWpm), format: { "\(Int($0.rounded())) wpm" }) { v, st in st.defaultWpm = Int(v.rounded()) })
+
+        let sep = NSBox(); sep.boxType = .separator
+        grid.addRow(with: [NSView(), sep, NSView()])
+
+        for a in Action.allCases {
+            let b = NSButton(title: s.combo(for: a).display, target: self, action: #selector(startRecording(_:)))
+            b.bezelStyle = .rounded
+            b.widthAnchor.constraint(equalToConstant: 140).isActive = true
+            b.tag = Action.allCases.firstIndex(of: a)!
+            keyButtons[a] = b
+            let taken = NSTextField(labelWithString: "")
+            taken.textColor = .systemRed
+            takenLabels[a] = taken
+            row(Self.titles[a] ?? a.rawValue, b, taken)
+        }
+
+        let hint = NSTextField(labelWithString: "Click a key, then press the new combination. Escape cancels.")
+        hint.textColor = .secondaryLabelColor
+        grid.addRow(with: [NSView(), hint, NSView()])
+
+        let lang = NSPopUpButton(frame: .zero, pullsDown: false)
+        lang.addItem(withTitle: "Coming soon")
+        lang.isEnabled = false
+        row("Speech language", lang)
+
+        let content = NSView(frame: window.contentRect(forFrameRect: window.frame))
+        grid.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(grid)
+        NSLayoutConstraint.activate([
+            grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 20),
+            grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
+            grid.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
+            grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+        ])
+        window.contentView = content
+        window.setContentSize(CGSize(width: grid.fittingSize.width + 40, height: grid.fittingSize.height + 40))
+    }
+
+    /// Called after the owner re-registers keys so refusals show next to the right key.
+    func showRefused(_ refused: [Action]) {
+        for a in Action.allCases { takenLabels[a]?.stringValue = refused.contains(a) ? "This key is taken by another app" : "" }
+    }
+
+    // MARK: key recorder
+
+    @objc private func startRecording(_ sender: NSButton) {
+        stopRecording()
+        let a = Action.allCases[sender.tag]
+        recording = a
+        sender.title = "Press keys…"
+        hooks.pauseKeys()
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            MainActor.assumeIsolated { self?.captured(e) ?? false } ? nil : e
+        }
+    }
+
+    /// Returns true when the event was consumed.
+    private func captured(_ e: NSEvent) -> Bool {
+        guard let a = recording else { return false }
+        if e.keyCode == 53 { stopRecording(); return true }   // Escape cancels
+        let m = e.modifierFlags
+        let combo = KeyCombo(keyCode: UInt32(e.keyCode), ctrl: m.contains(.control), opt: m.contains(.option),
+                             shift: m.contains(.shift), cmd: m.contains(.command))
+        guard let c = combo else {
+            takenLabels[a]?.stringValue = "Needs Control, Option, Shift or Command plus a letter, number, arrow, Space or F key."
+            return true
+        }
+        var cur = hooks.get()
+        cur.keys[a] = c.string
+        hooks.set(cur)
+        stopRecording()
+        return true
+    }
+
+    private func stopRecording() {
+        if let m = monitor { NSEvent.removeMonitor(m); monitor = nil }
+        if recording != nil {
+            recording = nil
+            showRefused(hooks.applyKeys())   // registers the keys again (with any new combo)
+        }
+        let s = hooks.get()
+        for a in Action.allCases { keyButtons[a]?.title = s.combo(for: a).display }
+    }
+
+    func windowWillClose(_ n: Notification) {
+        stopRecording()
+        hooks.onClose()
+    }
+}

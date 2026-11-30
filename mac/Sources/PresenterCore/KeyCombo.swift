@@ -70,6 +70,23 @@ public struct KeyCombo: Equatable, Codable, Sendable {
         self.string = canonical.joined(separator: "+")
     }
 
+    /// Builds a combo from a pressed key (as the key recorder sees it); nil if the key or modifiers are not usable.
+    public init?(keyCode: UInt32, ctrl: Bool, opt: Bool, shift: Bool, cmd: Bool) {
+        var key: String?
+        if let n = Self.named.first(where: { $0.value.0 == keyCode })?.key { key = n }
+        else if let n = Self.letters.first(where: { $0.value == keyCode })?.key { key = n }
+        else if let n = Self.digits.first(where: { $0.value == keyCode })?.key { key = n }
+        else if let i = Self.functionKeys.firstIndex(of: keyCode) { key = "f\(i + 1)" }
+        guard let k = key else { return nil }
+        var parts: [String] = []
+        if ctrl { parts.append("ctrl") }
+        if opt { parts.append("opt") }
+        if shift { parts.append("shift") }
+        if cmd { parts.append("cmd") }
+        parts.append(k)
+        self.init(parts.joined(separator: "+"))
+    }
+
     public var display: String {
         var s = ""
         if flags[0] { s += "⌃" }

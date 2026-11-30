@@ -14,10 +14,13 @@ public enum Geometry {
         return CGRect(x: x, y: y, width: w, height: height)
     }
 
-    /// A stored frame is used only if it has 4 finite values with positive size and still touches a screen.
-    public static func validFrame(_ stored: [Double]?, screens: [CGRect]) -> CGRect? {
+    /// A stored frame is used only if it has 4 finite values with positive size and its top-centre point
+    /// lies inside some screen's visible area (so the strip can always be grabbed).
+    public static func validFrame(_ stored: [Double]?, screens visibleFrames: [CGRect]) -> CGRect? {
         guard let a = stored, a.count == 4, a.allSatisfy({ $0.isFinite }), a[2] > 0, a[3] > 0 else { return nil }
         let r = CGRect(x: a[0], y: a[1], width: a[2], height: a[3])
-        return screens.contains { $0.intersects(r) } ? r : nil
+        let px = r.midX, py = r.maxY
+        let inside = visibleFrames.contains { px >= $0.minX && px <= $0.maxX && py >= $0.minY && py <= $0.maxY }
+        return inside ? r : nil
     }
 }

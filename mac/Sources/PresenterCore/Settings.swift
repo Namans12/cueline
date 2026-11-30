@@ -19,6 +19,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public var speechLocale: String? = nil
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
+    public var recents: [LastScript] = []
+    public static let maxRecents = 5
 
     public static let defaultKeys: [Action: String] = [
         .toggle: "ctrl+opt+space", .back: "ctrl+opt+up", .forward: "ctrl+opt+down",
@@ -29,7 +31,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, textSize, opacity, defaultWpm, factor, keys, speechLocale, frame, lastScript
+        case visible, textSize, opacity, defaultWpm, factor, keys, speechLocale, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -39,12 +41,34 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         opacity = try c.decodeIfPresent(Double.self, forKey: .opacity) ?? opacity
         defaultWpm = try c.decodeIfPresent(Int.self, forKey: .defaultWpm) ?? defaultWpm
         factor = try c.decodeIfPresent(Double.self, forKey: .factor) ?? factor
-        if let k = try c.decodeIfPresent([Action: String].self, forKey: .keys) {
-            keys = Self.defaultKeys.merging(k) { _, new in new }
+        if let k = try? c.decodeIfPresent([String: String].self, forKey: .keys) {
+            for (name, combo) in k { if let a = Action(rawValue: name) { keys[a] = combo } }  // unknown actions are ignored
         }
         speechLocale = try c.decodeIfPresent(String.self, forKey: .speechLocale)
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
+        recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(visible, forKey: .visible)
+        try c.encode(textSize, forKey: .textSize)
+        try c.encode(opacity, forKey: .opacity)
+        try c.encode(defaultWpm, forKey: .defaultWpm)
+        try c.encode(factor, forKey: .factor)
+        var k: [String: String] = [:]
+        for (a, s) in keys { k[a.rawValue] = s }
+        try c.encode(k, forKey: .keys)
+        try c.encodeIfPresent(speechLocale, forKey: .speechLocale)
+        try c.encodeIfPresent(frame, forKey: .frame)
+        try c.encodeIfPresent(lastScript, forKey: .lastScript)
+        try c.encode(recents, forKey: .recents)
+    }
+
+    /// The recent list with `script` first, any earlier entry of the same name removed, at most 5 kept.
+    public func addingRecent(_ script: LastScript) -> [LastScript] {
+        Array(([script] + recents.filter { $0.name != script.name }).prefix(Self.maxRecents))
     }
 
     public static func load(_ d: UserDefaults) -> PresenterSettings {

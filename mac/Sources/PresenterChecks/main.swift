@@ -108,6 +108,35 @@ check("bad key string falls back to default") {
     precondition(s.combo(for: .back) == KeyCombo("cmd+b")!)
 }
 
+check("recents keep 5 newest, de-duplicated by name") {
+    var s = PresenterSettings()
+    for n in ["a", "b", "c", "d", "e", "f"] { s.recents = s.addingRecent(LastScript(name: n, text: n, line: 0)) }
+    precondition(s.recents.map { $0.name } == ["f", "e", "d", "c", "b"])
+    s.recents = s.addingRecent(LastScript(name: "d", text: "new", line: 2))
+    precondition(s.recents.map { $0.name } == ["d", "f", "e", "c", "b"])
+    precondition(s.recents[0].text == "new")
+}
+
+check("keys are stored as a plain dictionary and unknown actions are ignored") {
+    let json = #"{"visible":4,"textSize":30,"keys":{"toggle":"cmd+b","mystery":"ctrl+x","back":"hyper+q"}}"#
+    let s = try JSONDecoder().decode(PresenterSettings.self, from: Data(json.utf8))
+    precondition(s.visible == 4 && s.textSize == 30)
+    precondition(s.combo(for: .toggle) == KeyCombo("cmd+b")!)
+    precondition(s.combo(for: .back) == KeyCombo("ctrl+opt+up")!)
+    precondition(s.combo(for: .faster) == KeyCombo("ctrl+opt+right")!)
+    let out = try JSONEncoder().encode(s)
+    let obj = try JSONSerialization.jsonObject(with: out) as! [String: Any]
+    precondition((obj["keys"] as? [String: String])?["toggle"] == "cmd+b")
+}
+
+check("combo from a pressed key") {
+    precondition(KeyCombo(keyCode: 49, ctrl: true, opt: true, shift: false, cmd: false) == KeyCombo("ctrl+opt+space"))
+    precondition(KeyCombo(keyCode: 4, ctrl: false, opt: true, shift: true, cmd: false)?.string == "opt+shift+h")
+    precondition(KeyCombo(keyCode: 96, ctrl: true, opt: false, shift: false, cmd: false)?.string == "ctrl+f5")
+    precondition(KeyCombo(keyCode: 49, ctrl: false, opt: false, shift: false, cmd: false) == nil)
+    precondition(KeyCombo(keyCode: 53, ctrl: true, opt: false, shift: false, cmd: false) == nil)
+}
+
 check("docx and doc are refused") {
     for ext in ["docx", "doc"] {
         let url = try tempFile("talk.\(ext)", Data([1, 2, 3]))
@@ -183,4 +212,9 @@ check("stored frame is validated") {
     precondition(Geometry.validFrame([.nan, 0, 700, 200], screens: screens) == nil)
     precondition(Geometry.validFrame([5000, 5000, 700, 200], screens: screens) == nil)
     precondition(Geometry.validFrame([0, 0, 0, 200], screens: screens) == nil)
+    // top-centre must be on a screen: a frame mostly off the left edge with its centre off-screen is refused
+    precondition(Geometry.validFrame([-800, 100, 700, 200], screens: screens) == nil)
+    precondition(Geometry.validFrame([-300, 100, 700, 200], screens: screens) != nil)
+    precondition(Geometry.validFrame([100, 700, 700, 200], screens: screens) != nil)   // top exactly on the edge
+    precondition(Geometry.validFrame([100, 750, 700, 200], screens: screens) == nil)   // top above the screen
 }
