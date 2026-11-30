@@ -97,10 +97,17 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 - **Pace.** The script's own `wpm` (front matter and `{wpm:}` headings) sets each line's base timing, as in Cueline; the app's default pace applies only when the script sets none. Slower and faster change a speed factor on top (for example 80% to 150%, in 5% steps), so sections keep their relative pace. The strip shows the factor and the current line's effective words per minute. The factor is remembered.
 - **Speech language.** Default: the Mac's system language if on-device recognition supports it, otherwise English (US). Settings has a picker limited to languages with on-device support. Tests are written in English.
 - **Numbers.** `follow.js` normalises simple numbers both ways (digits and words for whole numbers, so "64", "sixty four" and "sixty-four" match) and treats a script token it cannot match (an acronym, a version) as a skippable word, so it never blocks progress. `{say:}` remains the exact fix. Test cases cover both.
-- **Strip size.** The line count and text size set the strip's height; dragging an edge changes its width only. Height follows the settings.
+- **Strip size.** (Changed 30 Nov after the user's hands-on test.) The user sets the strip's size by dragging a resize grip drawn inside the strip's bottom-right corner (both width and height, freely) or its left/right edges (width). The strip shows as many lines as fit; text size comes from Settings. The visible-lines setting is replaced by this.
 - **Displays.** The strip starts top centre on the display with the menu bar. A saved position on a display that is gone falls back to that default.
 - **Focus.** Open, Paste and Settings may activate the app (they happen before presenting); when their window closes, the previously active app is reactivated. Only the strip and the keys must never take focus.
 - **Smaller calls:** at the end of the script the strip stops on the last line; switching mode continues from the current line; the last script is remembered as text with its file name, so pasted scripts come back too; `strip.css` copies only Cueline's line rules it needs rather than loading all of `styles.css`.
+
+## Look (decided 30 Nov after the hands-on test)
+
+- **Cueline paper (default):** Cueline's light look: warm paper background (#FAF7F2), a thin top bar with the Cueline logo mark and the italic orange "Cueline" wordmark (Fraunces, bundled, SIL OFL), the script title and section, a mode pill (orange dot, "Steady · 100%"), a line counter ("2 / 23"); past line pale, current line large with Cueline's fill, next line grey; a thin orange progress line; the grip inside the rounded corner.
+- **Glass (option in Settings):** the same layout on a frosted dark translucent background; the opacity slider sets how see-through it is (never fully transparent).
+- Reference image: the preview shown to the user on 30 Nov (A Glass / C Cueline paper).
+- **Drop level finding:** windows at `.screenSaver` level never receive drags; level 499 (just under the dragging window level) does in a plain test window.
 
 ## Milestones
 
