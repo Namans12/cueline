@@ -51,6 +51,19 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     override func cursorUpdate(with event: NSEvent) { updateCursor(event) }
     override func mouseExited(with event: NSEvent) { NSCursor.arrow.set() }
 
+    // Diagnostics only: log whether AppKit routes a drag to the web view at all, then let WebKit handle it.
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let op = super.draggingEntered(sender)
+        let types = sender.draggingPasteboard.types?.map { $0.rawValue }.joined(separator: ",") ?? ""
+        dropLog.info("native draggingEntered op=\(op.rawValue) types=\(types, privacy: .public)")
+        return op
+    }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let ok = super.performDragOperation(sender)
+        dropLog.info("native performDragOperation result=\(ok)")
+        return ok
+    }
+
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
         let z = zone(event)
@@ -127,6 +140,7 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = false
+        webView.isInspectable = true   // Safari's Web Inspector can attach (Develop menu) for diagnostics
         webView.autoresizingMask = [.width, .height]
         glass.autoresizingMask = [.width, .height]
         container.addSubview(glass)
@@ -158,6 +172,7 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     }
 
     func send(_ fn: String, _ args: Any...) {
+        if fn == "setStatus" { dropLog.info("setStatus from Swift: \(String(describing: args.first ?? ""), privacy: .public)") }
         webView.evaluateJavaScript(Bridge.call(fn, args), completionHandler: nil)
     }
 

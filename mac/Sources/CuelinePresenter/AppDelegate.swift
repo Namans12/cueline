@@ -220,8 +220,11 @@ import PresenterCore
             }
             if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
             settings.save(.standard)
+        case "log":
+            dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")
         case "error":
             let msg = m["message"] as? String ?? "Something went wrong with that script."
+            dropLog.info("page error message: \(msg, privacy: .public)")
             if phase == .restoring { phase = .live }   // the stored script failed: no restore, positions stay ignored
             pending = nil
             controller.send("setStatus", msg)

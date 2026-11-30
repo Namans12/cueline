@@ -152,13 +152,14 @@
         sync();
         return true;
       },
-      /** A file dropped on the page: checked, loaded, then handed to Swift to remember. */
+      /** A file dropped on the page: checked, loaded, then handed to Swift to remember. True when it loaded. */
       dropFile(name, text) {
         const refused = dropCheck(name);
-        if (refused) { api.setStatus(refused); return; }
-        if (!api.load(name, text)) return;
+        if (refused) { api.setStatus(refused); return false; }
+        if (!api.load(name, text)) return false;
         override = ''; lastHtml = null; draw();
         post({ type: 'dropped', name, text });
+        return true;
       },
       configure(o = {}) {
         if (o.defaultWpm != null) defaultWpm = o.defaultWpm;
