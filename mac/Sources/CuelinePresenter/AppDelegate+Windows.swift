@@ -15,7 +15,7 @@ extension AppDelegate {
     /// When one of our windows closes: back to the app that was in front, unless another of ours is still open.
     func windowClosed(_ closing: NSWindow) {
         let open = [settingsWindow?.window].contains { $0 != nil && $0 !== closing && $0!.isVisible }
-        if !open { returnToPrevious() }
+        if !open && !holdReturn { returnToPrevious() }
     }
 
     func returnToPrevious() {
@@ -23,8 +23,8 @@ extension AppDelegate {
         previousApp = nil
     }
 
-    func openScript() {
-        rememberFrontmost()
+    func openScript(rememberFront: Bool = true) {
+        if rememberFront { rememberFrontmost() }
         NSApp.activate()
         let open = NSOpenPanel()
         open.allowedContentTypes = ScriptFile.allowed.compactMap { UTType(filenameExtension: $0) }
@@ -35,6 +35,18 @@ extension AppDelegate {
         DispatchQueue.main.async { AppWindows.raise(open) }   // runs inside the modal loop, once the panel is up
         if open.runModal() == .OK, let url = open.url { controller.loadScript(url) }
         returnToPrevious()
+    }
+
+    /// Open Script in Settings goes straight to the strip: Settings closes first, without handing focus back, then
+    /// the Open panel shows above the strip. After it (a file chosen or not) there is one return, to the app that was
+    /// in front before Settings opened, with the new script on the strip. Settings stays closed.
+    func openScriptFromSettings() {
+        let back = previousApp
+        holdReturn = true
+        settingsWindow?.window.close()
+        holdReturn = false
+        previousApp = back
+        openScript(rememberFront: false)
     }
 
     func pasteScript() {
@@ -67,7 +79,7 @@ extension AppDelegate {
             onClose: { [weak self] in if let self, let w = self.settingsWindow { self.windowClosed(w.window) } },
             speechLanguages: { [weak self] in await VoiceMode.languages(stored: self?.settings.speechLocale) },
             state: { [weak self] in self?.panelState() ?? PanelState(scriptName: nil, voice: false, playing: false, factor: 1, stripVisible: true) },
-            open: { [weak self] in self?.openScript() },
+            open: { [weak self] in self?.openScriptFromSettings() },
             paste: { [weak self] in self?.pasteScript() },
             copyPrompt: { [weak self] in self?.copyAIPrompt() },
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },

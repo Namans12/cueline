@@ -9,6 +9,8 @@ import PresenterCore
     private var statusMenu: StatusMenu!
     var settingsWindow: SettingsWindow?
     var previousApp: NSRunningApplication?
+    /// Set while Settings closes for Open Script: closing it must not hand focus back yet (see openScriptFromSettings).
+    var holdReturn = false
 
     private enum Phase { case waitingForSample, restoring, live }
     private var phase = Phase.waitingForSample
