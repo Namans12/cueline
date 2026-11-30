@@ -162,7 +162,7 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
             forIdentifier: "cueline-no-network", encodedContentRuleList: Self.blockRules) { [weak self] list, error in
             MainActor.assumeIsolated {
                 guard let self, let list else {
-                    NSLog("Cueline Presenter: could not install the network block (\(error?.localizedDescription ?? "unknown")); not loading the page")
+                    NSLog("Cueline: could not install the network block (\(error?.localizedDescription ?? "unknown")); not loading the page")
                     return
                 }
                 self.webView.configuration.userContentController.add(list)

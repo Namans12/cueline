@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Cueline Presenter</string>
-  <key>CFBundleDisplayName</key><string>Cueline Presenter</string>
+  <key>CFBundleName</key><string>Cueline</string>
+  <key>CFBundleDisplayName</key><string>Cueline</string>
+  <key>CFBundleIconFile</key><string>Cueline</string>
   <key>CFBundleIdentifier</key><string>app.cueline.presenter</string>
   <key>CFBundleExecutable</key><string>CuelinePresenter</string>
   <key>CFBundlePackageType</key><string>APPL</string>
@@ -12,7 +13,7 @@
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Cueline Presenter listens to follow your script as you read it. Audio never leaves this Mac.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Cueline listens to follow your script as you read it. Audio never leaves this Mac.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Speech is recognised on this Mac to follow your script. Nothing is sent anywhere.</string>
 </dict>
 </plist>

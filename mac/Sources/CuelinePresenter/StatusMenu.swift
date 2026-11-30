@@ -22,9 +22,7 @@ import PresenterCore
         self.hooks = hooks
         super.init()
         if let button = item.button {
-            let image = NSImage(systemSymbolName: "text.alignleft", accessibilityDescription: "Cueline Presenter")
-            image?.isTemplate = true
-            button.image = image
+            button.image = Self.logoMark()
         }
         let menu = NSMenu()
         menu.delegate = self
@@ -32,6 +30,24 @@ import PresenterCore
     }
 
     var exists: Bool { item.button != nil }
+
+    /// Cueline's logo mark (src/styles.css .logo) as an 18 pt template image, so it follows light and dark
+    /// menu bars: a rounded square outline with three bars, the middle one shorter.
+    static func logoMark() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.set()
+            let box = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 1.75, width: 14.5, height: 14.5), xRadius: 4.25, yRadius: 4.25)
+            box.lineWidth = 1.5
+            box.stroke()
+            for (y, w) in [(5.4, 8.0), (8.25, 5.6), (11.1, 6.8)] as [(CGFloat, CGFloat)] {
+                NSBezierPath(roundedRect: NSRect(x: 5, y: y, width: w, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
+            }
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "Cueline"
+        return image
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -76,9 +92,9 @@ import PresenterCore
         menu.addItem(.separator())
 
         menu.addItem(keyed(hooks.stripVisible() ? "Hide Strip" : "Show Strip", .showHide, s))
-        menu.addItem(action("Settings…", #selector(showSettings)))
+        menu.addItem(action("Cueline Settings…", #selector(showSettings)))
         menu.addItem(.separator())
-        menu.addItem(action("Quit Cueline Presenter", #selector(quit)))
+        menu.addItem(action("Quit Cueline", #selector(quit)))
     }
 
     private func action(_ title: String, _ sel: Selector) -> NSMenuItem {
