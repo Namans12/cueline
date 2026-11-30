@@ -232,7 +232,8 @@
         if (mode === 'voice') listening = false; else steady.pause(now());
         sync();
       },
-      toggle() { if (playing()) api.pause(); else api.play(); },
+      /** Pause or resume. A status in the pill (a failure, a refused drop) is cleared, so it never stays. */
+      toggle() { override = ''; if (playing()) api.pause(); else api.play(); },
       /** A click Swift saw at (x, y) in page pixels: the pill pauses or resumes, the logo asks for Settings. */
       clickAt(x, y) {
         const act = clickAct(hit ? hit(x, y) : null);

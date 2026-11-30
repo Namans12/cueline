@@ -84,7 +84,7 @@ import PresenterCore
         if st.isFailure {
             on = false
             controller.send("setMode", "steady")
-            controller.setStatus(st.message)
+            controller.setStatus(st.message, clearAfter: 8)   // also cleared by pausing or resuming
             return
         }
         switch st {

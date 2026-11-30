@@ -170,6 +170,11 @@ t('a Swift status replaces the pill text while it is set', () => {
   assert.strictEqual(pill(m.html()), 'Mic off');
   m.c.setStatus(''); assert.strictEqual(pill(m.html()), 'Paused');
 });
+t('pausing or resuming clears a Swift status, so a failure message never stays in the pill', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.setStatus('Listening stopped.');
+  m.c.toggle(); assert.strictEqual(pill(m.html()), 'Steady · 100%');
+  m.c.setStatus('Mic off'); m.c.toggle(); assert.strictEqual(pill(m.html()), 'Paused');
+});
 t('restore sets line and factor', () => {
   const m = mk(); m.c.load('a.md', five); m.c.restore({ line: 3, factor: 1.25 });
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 3, factor: 1.25, playing: false, mode: 'steady' });
