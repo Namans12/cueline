@@ -41,7 +41,7 @@ extension AppDelegate {
         if let text = NSPasteboard.general.string(forType: .string), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             controller.load(name: "Pasted script.md", text: text)
         } else {
-            controller.send("setStatus", "The clipboard has no text to use as a script.")
+            controller.setStatus("The clipboard has no text to use as a script.")
         }
     }
 
@@ -80,17 +80,13 @@ extension AppDelegate {
                    factor: pageFactor, stripVisible: panel.isVisible)
     }
 
-    /// Copies the AI prompt and says so on the strip for about 3 seconds (unless something else has taken the status line).
+    /// Copies the AI prompt and says so on the strip for about 3 seconds. Any other status set in that time
+    /// replaces the message and cancels the timed clear, so the clear only ever removes the copy message.
     func copyAIPrompt() {
         let board = NSPasteboard.general
         board.clearContents()
         board.setString(ScriptPrompt.build(), forType: .string)
-        let msg = "AI prompt copied. Paste it into your AI agent."
-        controller.send("setStatus", msg)
-        statusClear?.cancel()
-        let clear = DispatchWorkItem { [weak self] in self?.controller.send("setStatus", "") }
-        statusClear = clear
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: clear)
+        controller.setStatus("AI prompt copied. Paste it into your AI agent.", clearAfter: 3)
     }
 
     /// Brings one of our windows to the front, above the strip, on the active Space, with the app active.

@@ -9,7 +9,6 @@ import PresenterCore
     private var statusMenu: StatusMenu!
     var settingsWindow: SettingsWindow?
     var previousApp: NSRunningApplication?
-    var statusClear: DispatchWorkItem?
 
     private enum Phase { case waitingForSample, restoring, live }
     private var phase = Phase.waitingForSample
@@ -59,7 +58,7 @@ import PresenterCore
         voice = VoiceMode(controller: controller, storedLocale: { [weak self] in self?.settings.speechLocale })
         voice.onChange = { [weak self] in self?.settingsWindow?.refresh() }
         controller.onMessage = { [weak self] in self?.handle($0) }
-        controller.onReadError = { [weak self] in self?.controller.send("setStatus", $0) }
+        controller.onReadError = { [weak self] in self?.controller.setStatus($0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
         NSApp.mainMenu = makeKeyMenu()   // never shown; gives the windows Command-C, V, X, A, Z and W
         hotKeys = HotKeys { [weak self] in self?.perform($0) }
@@ -161,7 +160,7 @@ import PresenterCore
                 settings.recents = settings.addingRecent(p)
                 trustPositions = true
                 settings.save(.standard)
-                controller.send("setStatus", "")
+                controller.setStatus("")
                 settingsWindow?.refresh()
             }
         case "openSettings":
@@ -188,7 +187,7 @@ import PresenterCore
             dropLog.info("page error message: \(msg, privacy: .public)")
             if phase == .restoring { phase = .live }   // the stored script failed: no restore, positions stay ignored
             pending = nil
-            controller.send("setStatus", msg)
+            controller.setStatus(msg)
         default: break
         }
     }

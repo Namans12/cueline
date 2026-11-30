@@ -203,6 +203,20 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
         }
     }
 
+    private var statusClear: DispatchWorkItem?
+
+    /// The one way to set the strip's status line. Every call cancels a pending timed clear, so a clear can never
+    /// wipe a newer status; `clearAfter` schedules clearing this message.
+    func setStatus(_ text: String, clearAfter: TimeInterval? = nil) {
+        statusClear?.cancel()
+        statusClear = nil
+        send("setStatus", text)
+        guard let t = clearAfter else { return }
+        let clear = DispatchWorkItem { [weak self] in self?.send("setStatus", ""); self?.statusClear = nil }
+        statusClear = clear
+        DispatchQueue.main.asyncAfter(deadline: .now() + t, execute: clear)
+    }
+
     func send(_ fn: String, _ args: Any...) {
         if fn == "setStatus" { dropLog.info("setStatus from Swift: \(String(describing: args.first ?? ""), privacy: .public)") }
         webView.evaluateJavaScript(Bridge.call(fn, args), completionHandler: nil)

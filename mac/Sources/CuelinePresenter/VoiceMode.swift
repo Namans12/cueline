@@ -40,7 +40,7 @@ import PresenterCore
     func choose(_ voice: Bool) {
         guard voice != on else { return }
         on = voice
-        controller.send("setStatus", "")
+        controller.setStatus("")
         if voice { startSpeech() } else {
             speech.stop()
             controller.send("setMode", "steady")
@@ -76,19 +76,19 @@ import PresenterCore
         if st.isFailure {
             on = false
             controller.send("setMode", "steady")
-            controller.send("setStatus", st.message)
+            controller.setStatus(st.message)
             return
         }
         switch st {
         case .gettingReady:
-            controller.send("setStatus", st.message)
+            controller.setStatus(st.message)
         case .listening:
             // Entering voice mode (setMode starts it listening): old words never count. Started again for a new
             // language while the strip was paused, the microphone stays off until it resumes.
             let stillPaused = pageVoice && !pagePlaying
             controller.send("setMode", "voice")
             controller.send("speechReset")
-            controller.send("setStatus", "")
+            controller.setStatus("")
             if stillPaused { speech.setPaused(true) }
         default: break
         }
