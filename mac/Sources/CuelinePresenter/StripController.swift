@@ -53,6 +53,17 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     override func cursorUpdate(with event: NSEvent) { updateCursor(event) }
     override func mouseExited(with event: NSEvent) { NSCursor.arrow.set() }
 
+    // No context menu, ever: WebKit's (Reload, Inspect Element) would open behind the strip, and Reload would put
+    // the sample back mid-talk. Right and other buttons, Control-click and force click do nothing.
+    override func rightMouseDown(with event: NSEvent) {}
+    override func rightMouseUp(with event: NSEvent) {}
+    override func otherMouseDown(with event: NSEvent) {}
+    override func otherMouseUp(with event: NSEvent) {}
+    override func menu(for event: NSEvent) -> NSMenu? { nil }
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) { menu.removeAllItems() }
+    override func quickLook(with event: NSEvent) {}
+    override func pressureChange(with event: NSEvent) {}
+
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
         let z = zone(event)
