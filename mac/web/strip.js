@@ -32,19 +32,6 @@
     return DROP_TYPES.includes(e) ? '' : TYPES_MESSAGE;
   }
 
-  /** Bytes of a dropped file -> text, decoded like ScriptFile.swift: UTF-16 by its BOM, else strict UTF-8, else Latin-1. */
-  function decodeText(bytes) {
-    const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-    let t;
-    if (b.length >= 2 && b[0] === 0xFF && b[1] === 0xFE) t = new TextDecoder('utf-16le').decode(b);
-    else if (b.length >= 2 && b[0] === 0xFE && b[1] === 0xFF) t = new TextDecoder('utf-16be').decode(b);
-    else {
-      try { t = new TextDecoder('utf-8', { fatal: true }).decode(b); }
-      catch (e) { t = new TextDecoder('iso-8859-1').decode(b); }
-    }
-    return t.charCodeAt(0) === 0xFEFF ? t.slice(1) : t;
-  }
-
   /** Font scales tried, in order, for a current line too tall for the strip even on its own. */
   const FIT_SCALES = [1, 0.9, 0.8, 0.7, 0.6];
 
@@ -152,13 +139,15 @@
         sync();
         return true;
       },
-      /** A file dropped on the page: checked, loaded, then handed to Swift to remember. True when it loaded. */
-      dropFile(name, text) {
-        const refused = dropCheck(name);
+      /**
+       * A file dropped on the page. The page cannot read its bytes in the app, so it only checks the name and asks
+       * Swift to read the file from the drag pasteboard. True when Swift was asked; false when refused here.
+       */
+      requestDrop(name) {
+        const n = name ? String(name) : '';
+        const refused = n ? dropCheck(n) : '';
         if (refused) { api.setStatus(refused); return false; }
-        if (!api.load(name, text)) return false;
-        override = ''; lastHtml = null; draw();
-        post({ type: 'dropped', name, text });
+        post({ type: 'dropRequest', name: n });
         return true;
       },
       configure(o = {}) {
@@ -214,7 +203,6 @@
   P.renderStrip = renderStrip;
   P.createController = createController;
   P.dropCheck = dropCheck;
-  P.decodeText = decodeText;
   P.fitPlan = fitPlan;
   P.FIT_SCALES = FIT_SCALES;
   P.SAMPLE = SAMPLE;

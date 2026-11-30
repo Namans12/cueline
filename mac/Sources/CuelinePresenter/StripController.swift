@@ -187,13 +187,34 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
         send("load", name, text)
     }
 
+    /// Open's path: read the file, load it into the page; `onScript` then records it once the page has loaded it.
     func loadScript(_ url: URL) {
         do {
             let f = try ScriptFile.read(url)
+            dropLog.info("script read ok name=\(f.name, privacy: .public) chars=\(f.text.count)")
             load(name: f.name, text: f.text)
         } catch {
+            dropLog.info("script read failed name=\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
             onReadError(error.localizedDescription)
         }
+    }
+
+    static let dropUnreadable = "Could not read the dropped file. Use Open Script in the menu."
+
+    /// The page took a drop (it cannot read the file's bytes itself): read the file named on the drag pasteboard.
+    func loadDropped(pageName: String) {
+        let urls = NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self],
+                                                         options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        dropLog.info("dropRequest page name=\(pageName, privacy: .public) drag pasteboard files=\(urls.map { $0.path }.joined(separator: " | "), privacy: .public)")
+        guard let url = urls.first else {
+            dropLog.info("dropRequest: no file URL on the drag pasteboard")
+            onReadError(Self.dropUnreadable)
+            return
+        }
+        if !pageName.isEmpty, url.lastPathComponent != pageName {
+            dropLog.info("dropRequest: pasteboard file \(url.lastPathComponent, privacy: .public) differs from the page's \(pageName, privacy: .public)")
+        }
+        loadScript(url)
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {

@@ -200,26 +200,9 @@ import PresenterCore
                 settings.save(.standard)
                 controller.send("setStatus", "")
             }
-        case "dropped":
-            // A file dropped on the page loaded there; remember it exactly as Open does.
-            guard let name = m["name"] as? String, let text = m["text"] as? String else { return }
-            dropLog.info("dropped name=\(name, privacy: .public) chars=\(text.count)")
-            let s = LastScript(name: name, text: text, line: 0)
-            phase = .live
-            pending = nil
-            settings.lastScript = s
-            settings.recents = settings.addingRecent(s)
-            trustPositions = true
-            settings.save(.standard)
-            controller.send("setStatus", "")
-        case "position":
-            guard trustPositions else { return }
-            if let line = m["line"] as? Int, var s = settings.lastScript {
-                s.line = line
-                settings.lastScript = s
-            }
-            if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
-            settings.save(.standard)
+        case "dropRequest":
+            // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
+            controller.loadDropped(pageName: m["name"] as? String ?? "")
         case "log":
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")
         case "error":

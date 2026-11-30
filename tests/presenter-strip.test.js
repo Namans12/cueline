@@ -133,19 +133,27 @@ t('dropCheck allows script files and explains the rest', () => {
   assert.strictEqual(P.dropCheck('talk.doc'), P.dropCheck('talk.docx'));
   for (const f of ['deck.pdf', 'noext', 'a.md.zip', '']) assert.strictEqual(P.dropCheck(f), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.', f);
 });
-t('a dropped script loads and is posted to Swift only when it loads', () => {
+t('a drop of a script file asks Swift to read it, without reading it in the page', () => {
+  const m = mk(); m.c.load('a.md', five); const before = m.msgs.length;
+  assert.strictEqual(m.c.requestDrop('talk.md'), true);
+  assert.strictEqual(m.msgs.length, before + 1); assert.deepStrictEqual(m.msgs.at(-1), { type: 'dropRequest', name: 'talk.md' });
+  assert.strictEqual(pill(m.html()), 'Paused');   // nothing loaded or shown yet
+});
+t('a drop with no file name still asks Swift, which checks the file itself', () => {
   const m = mk(); m.c.load('a.md', five);
-  m.c.dropFile('new.md', 'X y.\nZ w.\n');
-  assert.deepStrictEqual(m.msgs.at(-1), { type: 'dropped', name: 'new.md', text: 'X y.\nZ w.\n' });
-  assert.ok(m.msgs.some(x => x.type === 'loaded' && x.lines === 2));
-  const before = m.msgs.length;
-  m.c.dropFile('empty.md', '# Only a heading\n');
-  assert.strictEqual(m.msgs.length, before + 1); assert.strictEqual(m.msgs.at(-1).type, 'error');
+  assert.strictEqual(m.c.requestDrop(''), true); assert.deepStrictEqual(m.msgs.at(-1), { type: 'dropRequest', name: '' });
+  assert.strictEqual(m.c.requestDrop(undefined), true); assert.deepStrictEqual(m.msgs.at(-1), { type: 'dropRequest', name: '' });
 });
 t('a refused drop shows its message in the pill and posts nothing', () => {
   const m = mk(); m.c.load('a.md', five); const before = m.msgs.length;
-  m.c.dropFile('deck.pdf', '%PDF');
+  assert.strictEqual(m.c.requestDrop('deck.pdf'), false);
   assert.strictEqual(m.msgs.length, before); assert.strictEqual(pill(m.html()), 'Cueline Presenter opens .md, .txt, .srt, .vtt and .json scripts.');
+  assert.strictEqual(m.c.requestDrop('talk.docx'), false);
+  assert.strictEqual(m.msgs.length, before); assert.match(pill(m.html()), /^Word files are not supported here/);
+});
+t('a drop request works before any script has loaded', () => {
+  const m = mk(); assert.strictEqual(m.c.requestDrop('talk.md'), true);
+  assert.deepStrictEqual(m.msgs, [{ type: 'dropRequest', name: 'talk.md' }]);
 });
 
 // fitPlan: spaces of what comes before the current line, the current line's bottom, bottoms of what follows.
@@ -165,15 +173,4 @@ t('current line shrink steps go down to 60% and no further', () => {
   for (let i = 1; i < P.FIT_SCALES.length; i++) assert.ok(P.FIT_SCALES[i] < P.FIT_SCALES[i - 1]);
 });
 
-const bytes = a => new Uint8Array(a);
-t('decodeText reads UTF-8, UTF-16 with a BOM and Latin-1 like ScriptFile', () => {
-  assert.strictEqual(P.decodeText(new TextEncoder().encode('café\nok')), 'café\nok');
-  assert.strictEqual(P.decodeText(bytes([0xEF, 0xBB, 0xBF, 0x68, 0x69])), 'hi');
-  const le = [0xFF, 0xFE]; for (const ch of 'Héllo') le.push(ch.charCodeAt(0), 0);
-  assert.strictEqual(P.decodeText(bytes(le)), 'Héllo');
-  const be = [0xFE, 0xFF]; for (const ch of 'Héllo') be.push(0, ch.charCodeAt(0));
-  assert.strictEqual(P.decodeText(bytes(be)), 'Héllo');
-  assert.strictEqual(P.decodeText(bytes([0x63, 0x61, 0x66, 0xE9])), 'café');
-  assert.strictEqual(P.decodeText(bytes([])), '');
-});
 console.log(`${n} passed`);

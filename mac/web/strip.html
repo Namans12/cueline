@@ -25,7 +25,8 @@
   window.addEventListener('unhandledrejection', function (e) { log('unhandled rejection: ' + why(e.reason)); });
   function types(e) { try { return Array.prototype.join.call((e.dataTransfer && e.dataTransfer.types) || [], ','); } catch (x) { return '?'; } }
 
-  // Drops are handled here: WebKit must never navigate to a dropped file, so every dragover and drop is taken.
+  // Drops: WebKit must never navigate to a dropped file, so every dragover and drop is taken. The page only checks
+  // the name; Swift reads the file from the drag pasteboard (the web process cannot read the dropped bytes).
   var hideTimer = 0, seenEnter = false, seenOver = false;
   function hint(on) { root.classList.toggle('dragging', on); }
   function dragDone() { seenEnter = false; seenOver = false; }
@@ -52,23 +53,10 @@
       var f = files && files[0];
       log('drop received files=' + (files ? files.length : 'none') + ' types=' + types(e)
         + (f ? ' name=' + f.name + ' size=' + f.size + ' type=' + (f.type || '(none)') : ''));
-      if (!f) return;
       if (!c) { log('drop ignored: the page is not ready'); return; }
-      var refused = window.Presenter.dropCheck(f.name);
-      log('dropCheck ' + (refused ? 'refused: ' + refused : 'ok'));
-      if (refused) { c.setStatus(refused); return; }
-      log('arrayBuffer: reading');
-      f.arrayBuffer().then(function (buf) {
-        try {
-          log('arrayBuffer: read ' + buf.byteLength + ' bytes');
-          var text = window.Presenter.decodeText(new Uint8Array(buf));
-          log('decoded ' + text.length + ' characters');
-          log('load ' + (c.dropFile(f.name, text) ? 'succeeded' : 'failed'));
-        } catch (x) { log('drop failed after reading: ' + why(x)); }
-      }, function (x) {
-        log('arrayBuffer failed: ' + why(x));
-        c.setStatus('That file could not be read as text.');
-      }).catch(function (x) { log('drop promise failed: ' + why(x)); });
+      var name = f ? f.name : '';
+      var asked = c.requestDrop(name);
+      log(asked ? 'dropRequest sent name=' + (name || '(none)') : 'drop refused by dropCheck name=' + name);
     } catch (x) { log('drop handler failed: ' + why(x)); }
   });
 
