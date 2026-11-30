@@ -50,6 +50,14 @@ import PresenterCore
     /// Settings changed the speech language: listen again in the new one.
     func languageChanged() { if on { startSpeech() } }
 
+    /// The page started (at launch, or again after it stopped) and is in steady pace: put voice mode back.
+    func pageStarted() {
+        guard on else { return }
+        speech.clearTranscript()
+        controller.send("setMode", "voice")
+        controller.send("speechReset")
+    }
+
     /// A new script in the strip: the transcript starts again, so earlier words never count against it.
     func scriptLoaded() { if on { speech.clearTranscript() } }
 

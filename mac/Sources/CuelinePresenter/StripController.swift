@@ -178,26 +178,47 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
 
     /// Blocks every URL that does not start with file: (about:blank stays allowed). The navigation policy below
     /// does not see subresource loads, so this closes that gap. Compiled before the page is loaded; if it fails
-    /// the page is not loaded at all.
+    /// the page is not loaded at all and the strip stays hidden.
     private static let blockRules = """
     [{"trigger":{"url-filter":".*"},"action":{"type":"block"}},
      {"trigger":{"url-filter":"^file:"},"action":{"type":"ignore-previous-rules"}},
      {"trigger":{"url-filter":"^about:blank"},"action":{"type":"ignore-previous-rules"}}]
     """
 
+    var onTerminated: () -> Void = {}
+    var onUnusable: () -> Void = {}
+    /// False once the page can never be shown (no network block, or no page in the bundle): the panel stays hidden.
+    private(set) var usable = true
+    private var page: (file: URL, root: URL)?
+
     func start() {
-        guard let root = webRoot else { return }
+        guard let root = webRoot else { giveUp("the app has no web folder"); return }
         WKContentRuleListStore.default().compileContentRuleList(
             forIdentifier: "cueline-no-network", encodedContentRuleList: Self.blockRules) { [weak self] list, error in
             MainActor.assumeIsolated {
-                guard let self, let list else {
-                    NSLog("Cueline: could not install the network block (\(error?.localizedDescription ?? "unknown")); not loading the page")
+                guard let self else { return }
+                guard let list else {
+                    self.giveUp("could not install the network block (\(error?.localizedDescription ?? "unknown"))")
                     return
                 }
                 self.webView.configuration.userContentController.add(list)
-                self.webView.loadFileURL(root.appendingPathComponent("strip.html"), allowingReadAccessTo: root)
+                self.page = (root.appendingPathComponent("strip.html"), root)
+                self.reload()
             }
         }
+    }
+
+    /// Loads the page from the start (after its web process died). Does nothing before `start` has loaded it.
+    func reload() {
+        guard usable, let page else { return }
+        webView.loadFileURL(page.file, allowingReadAccessTo: page.root)
+    }
+
+    /// The page cannot be shown: say so in the log and let the owner hide the panel, so no invisible window is left.
+    func giveUp(_ why: String) {
+        usable = false
+        NSLog("Cueline: the strip cannot be shown: \(why)")
+        onUnusable()
     }
 
     private var statusClear: DispatchWorkItem?
@@ -257,6 +278,8 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         if let d = m.body as? [String: Any] { onMessage(d) }
     }
+
+    func webViewWebContentProcessDidTerminate(_ w: WKWebView) { onTerminated() }
 
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction,
                  decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {

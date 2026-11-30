@@ -303,3 +303,5 @@ voiceChecks()
 panelChecks()
 
 lookChecks()
+
+pageChecks()

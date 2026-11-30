@@ -12,8 +12,10 @@ import PresenterCore
     /// Set while Settings closes for Open Script: closing it must not hand focus back yet (see openScriptFromSettings).
     var holdReturn = false
 
-    private enum Phase { case waitingForSample, restoring, live }
-    private var phase = Phase.waitingForSample
+    private var phase = PagePhase.waitingForSample
+    /// Counts page starts, so a restore's completion from before a restart cannot trust the new page's sample.
+    private var generation = 0
+    private var restarts = RestartBudget()
     /// Position messages are ignored until they belong to the script we are tracking: not the built-in sample,
     /// and not the moment between loading the stored script and restoring its line.
     private var trustPositions = false
@@ -62,6 +64,8 @@ import PresenterCore
         controller.onMessage = { [weak self] in self?.handle($0) }
         controller.onReadError = { [weak self] in self?.controller.setStatus($0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
+        controller.onTerminated = { [weak self] in self?.pageDied() }
+        controller.onUnusable = { [weak self] in self?.panel.orderOut(nil); self?.settingsWindow?.refresh() }
         NSApp.mainMenu = makeKeyMenu()   // never shown; gives the windows Command-C, V, X, A, Z and W
         hotKeys = HotKeys { [weak self] in self?.perform($0) }
         refused = hotKeys.register(keyCombos())
@@ -79,7 +83,7 @@ import PresenterCore
             quit: { NSApp.terminate(nil) },
             menuOpen: { [weak self] open in self?.panel.level = open ? AppWindows.stripWhileMenuOpen : AppWindows.stripLevel }))
         controller.start()
-        panel.orderFrontRegardless()
+        if controller.usable { panel.orderFrontRegardless() }
     }
 
     func keyCombos() -> [Action: KeyCombo] {
@@ -92,7 +96,7 @@ import PresenterCore
         switch a {
         case .toggle, .back, .forward, .slower, .faster: controller.send(a.rawValue)
         case .showHide:
-            if panel.isVisible { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+            if panel.isVisible { panel.orderOut(nil) } else if controller.usable { panel.orderFrontRegardless() }
             settingsWindow?.refresh()
         }
     }
@@ -135,6 +139,7 @@ import PresenterCore
     private func pageReady() {
         // The page's first "loaded" is the built-in sample; our script comes after it.
         configurePage()
+        voice.pageStarted()
         if let s = settings.lastScript {
             phase = .restoring
             pending = s
@@ -148,18 +153,24 @@ import PresenterCore
     private func handle(_ m: [String: Any]) {
         switch m["type"] as? String {
         case "loaded":
-            switch phase {
-            case .waitingForSample:
+            switch loadedStep(phase: phase, hasPending: pending != nil) {
+            case .pageReady:
                 pageReady()
-            case .restoring:
+            case .restart:
+                // The page started again by itself and this is its sample: bring the look and the script back.
+                startOver()
+                pageReady()
+            case .finishRestore:
                 phase = .live
                 pending = nil
                 if let s = settings.lastScript {
-                    // Positions posted before the restore runs belong to line 0; trust them only afterwards.
-                    controller.send(then: { [weak self] in self?.trustPositions = true },
+                    // Positions posted before the restore runs belong to line 0; trust them only afterwards, and
+                    // only if the page has not started again since.
+                    let gen = generation
+                    controller.send(then: { [weak self] in if self?.generation == gen { self?.trustPositions = true } },
                                     "restore", ["line": s.line, "factor": settings.factor])
                 }
-            case .live:
+            case .record:
                 voice.scriptLoaded()
                 guard let p = pending else { return }
                 pending = nil
@@ -196,6 +207,28 @@ import PresenterCore
             pending = nil
             controller.setStatus(msg)
         default: break
+        }
+    }
+
+    // MARK: page restarts
+
+    /// Back to waiting for the page's sample: nothing it posts is saved until the stored script is restored.
+    private func startOver() {
+        phase = .waitingForSample
+        trustPositions = false
+        pending = nil
+        generation += 1
+    }
+
+    /// The page's web process died (the strip would be a clear window that still takes clicks): load the page
+    /// again, and `pageReady` restores the look and the script at its line. Dying over and over hides the strip.
+    private func pageDied() {
+        startOver()
+        if restarts.allow(at: ProcessInfo.processInfo.systemUptime) {
+            NSLog("Cueline: the strip's web content stopped; loading it again")
+            controller.reload()
+        } else {
+            controller.giveUp("its web content stopped 3 times within a minute")
         }
     }
 
