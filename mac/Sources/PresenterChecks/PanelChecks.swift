@@ -9,4 +9,21 @@ func panelChecks() {
         precondition(WindowLevels.appWindow(draggingWindow: dragging) == 500)
         precondition(WindowLevels.appWindow(draggingWindow: dragging) > WindowLevels.strip(draggingWindow: dragging))
     }
+
+    check("the control panel shows the playback state the way the menu and the pill do") {
+        var p = PanelState(scriptName: nil, voice: false, playing: false, factor: 1.05, stripVisible: true)
+        precondition(p.scriptTitle == "Sample script", "the built-in sample before any script loads")
+        precondition(p.pauseTitle == "Resume" && p.modeIndex == 0)
+        precondition(p.paceText == "105%" && p.paceEnabled)
+        precondition(p.stripTitle == "Hide Strip")
+        p.playing = true; p.stripVisible = false; p.factor = 0.8; p.scriptName = "Launch talk.md"
+        precondition(p.pauseTitle == "Pause" && p.stripTitle == "Show Strip" && p.paceText == "80%")
+        precondition(p.scriptTitle == "Launch talk.md")
+        p.voice = true
+        precondition(p.modeIndex == 1 && !p.paceEnabled && p.paceText == "Follows your voice", "no pace in voice mode")
+        for t in [p.scriptTitle, p.pauseTitle, p.stripTitle, p.paceText, PanelState.modes.joined()] {
+            for d in ["\u{2014}", "\u{2013}"] { precondition(!t.contains(d), "dash in \(t)") }
+        }
+        precondition(PanelState.modes == ["Steady pace", "Follow my voice"], "the same names as the menu")
+    }
 }

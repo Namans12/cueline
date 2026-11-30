@@ -9,7 +9,9 @@ import PresenterCore
     private let controller: StripController
     private let storedLocale: () -> String?
     /// The user chose Follow my voice and it has not failed since.
-    private(set) var on = false
+    private(set) var on = false { didSet { if on != oldValue { onChange() } } }
+    /// Called when `on` changes (a choice, or a failure that puts the strip back in steady pace).
+    var onChange: () -> Void = {}
     private var pageVoice = false       // the page's mode, from its position messages
     private var pagePlaying = true      // in voice mode: listening, not paused
     private static var known: [Locale]?

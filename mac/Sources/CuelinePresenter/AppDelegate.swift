@@ -1,16 +1,15 @@
 import AppKit
-import UniformTypeIdentifiers
 import PresenterCore
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var settings = PresenterSettings.load(.standard)
     let controller = StripController()
     var panel: StripPanel!
-    private var hotKeys: HotKeys!
+    var hotKeys: HotKeys!
     private var statusMenu: StatusMenu!
-    private var settingsWindow: SettingsWindow?
-    private var promptWindow: ScriptPromptWindow?
-    private var previousApp: NSRunningApplication?
+    var settingsWindow: SettingsWindow?
+    var promptWindow: ScriptPromptWindow?
+    var previousApp: NSRunningApplication?
 
     private enum Phase { case waitingForSample, restoring, live }
     private var phase = Phase.waitingForSample
@@ -18,8 +17,11 @@ import PresenterCore
     /// and not the moment between loading the stored script and restoring its line.
     private var trustPositions = false
     private var pending: LastScript?
-    private var refused: [Action] = []
-    private var voice: VoiceMode!
+    var refused: [Action] = []
+    var voice: VoiceMode!
+    /// The page's latest playback state (every position message, trusted or not), for the Settings panel.
+    var pagePlaying = false
+    lazy var pageFactor = settings.factor
 
     override init() {
         super.init()
@@ -55,6 +57,7 @@ import PresenterCore
 
     func applicationDidFinishLaunching(_ n: Notification) {
         voice = VoiceMode(controller: controller, storedLocale: { [weak self] in self?.settings.speechLocale })
+        voice.onChange = { [weak self] in self?.settingsWindow?.refresh() }
         controller.onMessage = { [weak self] in self?.handle($0) }
         controller.onReadError = { [weak self] in self?.controller.send("setStatus", $0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
@@ -77,7 +80,7 @@ import PresenterCore
         panel.orderFrontRegardless()
     }
 
-    private func keyCombos() -> [Action: KeyCombo] {
+    func keyCombos() -> [Action: KeyCombo] {
         Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0, settings.combo(for: $0)) })
     }
 
@@ -88,90 +91,12 @@ import PresenterCore
         case .toggle, .back, .forward, .slower, .faster: controller.send(a.rawValue)
         case .showHide:
             if panel.isVisible { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+            settingsWindow?.refresh()
         }
-    }
-
-    // MARK: windows that may activate the app
-
-    private func rememberFrontmost() {
-        let f = NSWorkspace.shared.frontmostApplication
-        previousApp = (f?.processIdentifier == ProcessInfo.processInfo.processIdentifier) ? previousApp : f
-    }
-
-    /// When one of our windows closes: back to the app that was in front, unless another of ours is still open.
-    private func windowClosed(_ closing: NSWindow) {
-        let open = [settingsWindow?.window, promptWindow?.window].contains { $0 != nil && $0 !== closing && $0!.isVisible }
-        if !open { returnToPrevious() }
-    }
-
-    private func returnToPrevious() {
-        previousApp?.activate()
-        previousApp = nil
-    }
-
-    private func openScript() {
-        rememberFrontmost()
-        NSApp.activate()
-        let open = NSOpenPanel()
-        open.allowedContentTypes = ScriptFile.allowed.compactMap { UTType(filenameExtension: $0) }
-        open.allowsMultipleSelection = false
-        open.canChooseDirectories = false
-        AppWindows.prepare(open)
-        AppWindows.raise(open)
-        DispatchQueue.main.async { AppWindows.raise(open) }   // runs inside the modal loop, once the panel is up
-        if open.runModal() == .OK, let url = open.url { controller.loadScript(url) }
-        returnToPrevious()
-    }
-
-    private func pasteScript() {
-        if let text = NSPasteboard.general.string(forType: .string), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            controller.load(name: "Pasted script.md", text: text)
-        } else {
-            controller.send("setStatus", "The clipboard has no text to use as a script.")
-        }
-    }
-
-    private func showSettings() {
-        rememberFrontmost()
-        if let w = settingsWindow, w.window.isVisible { show(w.window); return }
-        let w = makeSettingsWindow()
-        settingsWindow = w
-        w.showRefused(refused)
-        show(w.window)
-    }
-
-    private func makeSettingsWindow() -> SettingsWindow {
-        SettingsWindow(hooks: .init(
-            get: { [weak self] in self?.settings ?? PresenterSettings() },
-            set: { [weak self] in self?.apply($0) },
-            applyKeys: { [weak self] in
-                guard let self else { return [] }
-                self.refused = self.hotKeys.register(self.keyCombos())
-                return self.refused
-            },
-            pauseKeys: { [weak self] in self?.hotKeys.unregisterAll() },
-            onClose: { [weak self] in if let self, let w = self.settingsWindow { self.windowClosed(w.window) } },
-            speechLanguages: { [weak self] in await VoiceMode.languages(stored: self?.settings.speechLocale) }))
-    }
-
-    private func showScriptPrompt() {
-        rememberFrontmost()
-        let w = promptWindow ?? ScriptPromptWindow(onClose: { [weak self] in
-            if let self, let w = self.promptWindow { self.windowClosed(w.window) }
-        })
-        promptWindow = w
-        show(w.window)
-    }
-
-    /// Brings one of our windows to the front, above the strip, on the active Space, with the app active.
-    private func show(_ w: NSWindow) {
-        AppWindows.raise(w)
-        NSApp.activate()
-        w.makeKeyAndOrderFront(nil)
     }
 
     /// Applies changed settings live: the minimum height (top edge fixed), the look and the page configuration.
-    private func apply(_ new: PresenterSettings) {
+    func apply(_ new: PresenterSettings) {
         let old = settings
         settings = new
         settings.save(.standard)
@@ -237,6 +162,7 @@ import PresenterCore
                 trustPositions = true
                 settings.save(.standard)
                 controller.send("setStatus", "")
+                settingsWindow?.refresh()
             }
         case "openSettings":
             showSettings()   // a click on the strip's logo or wordmark
@@ -245,6 +171,9 @@ import PresenterCore
             controller.loadDropped(pageName: m["name"] as? String ?? "")
         case "position":
             voice.pagePosition(mode: m["mode"] as? String, playing: m["playing"] as? Bool)
+            if let p = m["playing"] as? Bool { pagePlaying = p }
+            if let f = m["factor"] as? Double, f.isFinite { pageFactor = f }
+            defer { settingsWindow?.refresh() }
             guard trustPositions else { return }
             if let line = m["line"] as? Int, var s = settings.lastScript {
                 s.line = line
@@ -280,16 +209,4 @@ import PresenterCore
         if phase != .waitingForSample, !controller.webView.isResizing, n.object as? NSPanel === panel { saveFrame() }
     }
 
-    func selfCheck() {
-        let b = panel.collectionBehavior.rawValue
-        print("sharingType=\(panel.sharingType == .none ? "none" : "other") canBecomeKey=\(panel.canBecomeKey) canBecomeMain=\(panel.canBecomeMain) level=\(panel.level.rawValue) draggingWindowLevel=\(CGWindowLevelForKey(.draggingWindow)) behavior=\(b) nonactivating=\(panel.styleMask.contains(.nonactivatingPanel))")
-        let info = Bundle.main.infoDictionary ?? [:]
-        let icon = (info["CFBundleIconFile"] as? String).flatMap { Bundle.main.url(forResource: $0, withExtension: "icns") } != nil
-        print(AppWindows.describe("settings", makeSettingsWindow().window))
-        print(AppWindows.describe("prompt", ScriptPromptWindow(onClose: {}).window))
-        let open = NSOpenPanel()
-        AppWindows.prepare(open)
-        print(AppWindows.describe("open", open))
-        print("name=\(info["CFBundleName"] as? String ?? "?") id=\(Bundle.main.bundleIdentifier ?? "?") icon=\(icon) menuIconTemplate=\(StatusMenu.logoMark().isTemplate)")
-    }
 }
