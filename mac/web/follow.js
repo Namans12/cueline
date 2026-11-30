@@ -115,7 +115,8 @@
     /**
      * With no move, whether the line is finished anyway, its position staying put: on a line ending in a symbol,
      * the word before it was heard while already there (after a jump); or on the line's second-to-last token,
-     * heard, the speaker went on with words that match nothing from lo to hi (their version of the last word).
+     * heard, the speaker went on with words that match nothing in this line or from lo to hi (their version of the
+     * last word).
      */
     function endHeard(last, lo, hi) {
       if (cur < 0) return false;
@@ -124,7 +125,9 @@
       let j = last;
       while (j >= 0 && !same(S[cur].t, H[j])) j--;
       if (j < 0 || j === last) return false;
-      for (let h = j + 1; h <= last; h++) for (let e = lo; e <= hi; e++) if (same(S[e].t, H[h])) return false;
+      // Any word of this line counts as a match too (a restart of the sentence is not a guess at the last word).
+      const from = Math.min(lo, first[S[cur].line]);
+      for (let h = j + 1; h <= last; h++) for (let e = from; e <= hi; e++) if (same(S[e].t, H[h])) return false;
       return true;
     }
     const heardTokens = text => canon(tokens(prep(text))).map(c => c.t);
