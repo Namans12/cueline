@@ -24,4 +24,6 @@ public struct PanelState: Equatable, Sendable {
     /// Voice mode moves with the voice, so pace does not apply there.
     public var paceEnabled: Bool { !voice }
     public var paceText: String { voice ? "Follows your voice" : "\(Int((factor * 100).rounded()))%" }
+    /// The menu bar menu's pace line.
+    public var paceTitle: String { voice ? "Pace: follows your voice" : "Pace: \(paceText)" }
 }

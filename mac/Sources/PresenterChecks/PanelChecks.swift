@@ -33,4 +33,13 @@ func panelChecks() {
         }
         precondition(PanelState.modes == ["Steady pace", "Follow my voice"], "the same names as the menu")
     }
+
+    check("the menu's pace line reads like the pill and Settings, from the live pace") {
+        var p = PanelState(scriptName: nil, voice: false, playing: true, factor: 1, stripVisible: true)
+        precondition(p.paceTitle == "Pace: 100%", p.paceTitle)
+        p.factor = 1.15
+        precondition(p.paceTitle == "Pace: 115%", p.paceTitle)
+        p.voice = true
+        precondition(p.paceTitle == "Pace: follows your voice", p.paceTitle)
+    }
 }

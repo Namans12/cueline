@@ -2,7 +2,6 @@ import Foundation
 
 /// The voice mode's state, as the strip shows it. Every failure switches the strip back to steady pace.
 public enum VoiceStatus: Error, Equatable, Sendable {
-    case off
     case gettingReady
     case listening
     case needsMicrophone
@@ -15,11 +14,9 @@ public enum VoiceStatus: Error, Equatable, Sendable {
     case cannotListen
     /// Recognition stopped while listening (the model or the audio failed).
     case interrupted
-    case unsupportedSystem
 
     public var message: String {
         switch self {
-        case .off: return "Not listening"
         case .gettingReady: return "Getting speech ready…"
         case .listening: return "Listening"
         case .needsMicrophone: return "Microphone access is off. Turn it on in System Settings, Privacy, Microphone."
@@ -29,14 +26,13 @@ public enum VoiceStatus: Error, Equatable, Sendable {
             return "Could not get on-device speech for \(lang). macOS needs the internet once to download it."
         case .cannotListen: return "Could not start the microphone. Check Sound in System Settings."
         case .interrupted: return "Listening stopped. Choose Follow my voice to start again."
-        case .unsupportedSystem: return "Following your voice needs a newer macOS."
         }
     }
 
     /// True when the voice mode cannot go on.
     public var isFailure: Bool {
         switch self {
-        case .off, .gettingReady, .listening: return false
+        case .gettingReady, .listening: return false
         default: return true
         }
     }

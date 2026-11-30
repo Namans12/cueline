@@ -6,8 +6,8 @@ import PresenterCore
 @MainActor final class StatusMenu: NSObject, NSMenuDelegate {
     struct Hooks {
         var settings: () -> PresenterSettings
-        var stripVisible: () -> Bool
-        var voiceMode: () -> Bool
+        /// The live state (mode, pace, strip shown), as Settings and the pill show it.
+        var state: () -> PanelState
         var setVoice: (Bool) -> Void
         var open: () -> Void
         var paste: () -> Void
@@ -36,8 +36,6 @@ import PresenterCore
         item.menu = menu
     }
 
-    var exists: Bool { item.button != nil }
-
     /// Cueline's logo mark (src/styles.css .logo) as an 18 pt template image, so it follows light and dark
     /// menu bars: a rounded square outline with three bars, the middle one shorter.
     static func logoMark() -> NSImage {
@@ -61,7 +59,7 @@ import PresenterCore
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        let s = hooks.settings()
+        let s = hooks.settings(), st = hooks.state()
         menu.addItem(action("Open Script…", #selector(openScript)))
         menu.addItem(action("Paste Script", #selector(pasteScript)))
 
@@ -83,7 +81,7 @@ import PresenterCore
         menu.addItem(action(Date() < copiedUntil ? "Copied" : "Copy AI Prompt", #selector(copyPrompt)))
         menu.addItem(.separator())
 
-        let voice = hooks.voiceMode()
+        let voice = st.voice
         let mode = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
         let modes = NSMenu()
         let steady = action("Steady pace", #selector(chooseSteady))
@@ -96,8 +94,7 @@ import PresenterCore
         menu.addItem(mode)
 
         // Voice mode moves with the voice, so pace does not apply: the pace items are disabled there.
-        let pace = NSMenuItem(title: voice ? "Pace: follows your voice" : String(format: "Pace: %.2fx", s.factor),
-                              action: nil, keyEquivalent: "")
+        let pace = NSMenuItem(title: st.paceTitle, action: nil, keyEquivalent: "")
         pace.isEnabled = false
         menu.addItem(pace)
         for (title, a) in [("Slower", Action.slower), ("Faster", .faster)] {
@@ -107,7 +104,7 @@ import PresenterCore
         }
         menu.addItem(.separator())
 
-        menu.addItem(keyed(hooks.stripVisible() ? "Hide Strip" : "Show Strip", .showHide, s))
+        menu.addItem(keyed(st.stripTitle, .showHide, s))
         menu.addItem(action("Cueline Settings…", #selector(showSettings)))
         menu.addItem(.separator())
         menu.addItem(action("Quit Cueline", #selector(quit)))

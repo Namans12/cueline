@@ -8,9 +8,9 @@ func voiceChecks() {
     let ids = { (locs: [Locale]) in locs.map { $0.identifier } }
 
     check("every voice status has a plain message") {
-        let all: [VoiceStatus] = [.off, .gettingReady, .listening, .needsMicrophone, .needsSpeech,
+        let all: [VoiceStatus] = [.gettingReady, .listening, .needsMicrophone, .needsSpeech,
                                   .noOnDeviceModel("English (United States)"), .downloadFailed("English (United States)"),
-                                  .cannotListen, .interrupted, .unsupportedSystem]
+                                  .cannotListen, .interrupted]
         for s in all {
             precondition(!s.message.trimmingCharacters(in: .whitespaces).isEmpty, "\(s) has no message")
             for d in dashChars { precondition(!s.message.contains(d), "\(s) message has an em or en dash") }
@@ -19,13 +19,12 @@ func voiceChecks() {
         precondition(VoiceStatus.needsMicrophone.message == "Microphone access is off. Turn it on in System Settings, Privacy, Microphone.")
         precondition(VoiceStatus.needsSpeech.message == "Speech recognition is off. Turn it on in System Settings, Privacy, Speech Recognition.")
         precondition(VoiceStatus.noOnDeviceModel("French (France)").message == "No on-device speech for French (France) on this Mac.")
-        precondition(VoiceStatus.unsupportedSystem.message == "Following your voice needs a newer macOS.")
         precondition(VoiceStatus.gettingReady.message == "Getting speech ready…")
     }
 
     check("only listening and getting ready keep the voice mode on") {
-        precondition(!VoiceStatus.listening.isFailure && !VoiceStatus.gettingReady.isFailure && !VoiceStatus.off.isFailure)
-        for s in [VoiceStatus.needsMicrophone, .needsSpeech, .noOnDeviceModel("x"), .downloadFailed("x"), .cannotListen, .interrupted, .unsupportedSystem] {
+        precondition(!VoiceStatus.listening.isFailure && !VoiceStatus.gettingReady.isFailure)
+        for s in [VoiceStatus.needsMicrophone, .needsSpeech, .noOnDeviceModel("x"), .downloadFailed("x"), .cannotListen, .interrupted] {
             precondition(s.isFailure, "\(s) should switch back to steady")
         }
     }

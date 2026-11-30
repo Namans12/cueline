@@ -71,8 +71,7 @@ import PresenterCore
         refused = hotKeys.register(keyCombos())
         statusMenu = StatusMenu(hooks: .init(
             settings: { [weak self] in self?.settings ?? PresenterSettings() },
-            stripVisible: { [weak self] in self?.panel.isVisible ?? false },
-            voiceMode: { [weak self] in self?.voice.on ?? false },
+            state: { [weak self] in self?.panelState() ?? PanelState(scriptName: nil, voice: false, playing: false, factor: 1, stripVisible: false) },
             setVoice: { [weak self] in self?.voice.choose($0) },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
