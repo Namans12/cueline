@@ -8,7 +8,7 @@ import PresenterCore
                    backing: .buffered, defer: false)
         sharingType = .none   // never shown in screen shares or recordings; no way to turn this off
         // One below the dragging window level: the window server routes file drags only to windows below it.
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.draggingWindow)) - 1)
+        level = AppWindows.stripLevel
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isMovableByWindowBackground = true
         hidesOnDeactivate = false

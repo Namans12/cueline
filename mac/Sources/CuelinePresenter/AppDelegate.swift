@@ -116,6 +116,9 @@ import PresenterCore
         open.allowedContentTypes = ScriptFile.allowed.compactMap { UTType(filenameExtension: $0) }
         open.allowsMultipleSelection = false
         open.canChooseDirectories = false
+        AppWindows.prepare(open)
+        AppWindows.raise(open)
+        DispatchQueue.main.async { AppWindows.raise(open) }   // runs inside the modal loop, once the panel is up
         if open.runModal() == .OK, let url = open.url { controller.loadScript(url) }
         returnToPrevious()
     }
@@ -130,8 +133,15 @@ import PresenterCore
 
     private func showSettings() {
         rememberFrontmost()
-        if let w = settingsWindow, w.window.isVisible { NSApp.activate(); w.window.makeKeyAndOrderFront(nil); return }
-        let w = SettingsWindow(hooks: .init(
+        if let w = settingsWindow, w.window.isVisible { show(w.window); return }
+        let w = makeSettingsWindow()
+        settingsWindow = w
+        w.showRefused(refused)
+        show(w.window)
+    }
+
+    private func makeSettingsWindow() -> SettingsWindow {
+        SettingsWindow(hooks: .init(
             get: { [weak self] in self?.settings ?? PresenterSettings() },
             set: { [weak self] in self?.apply($0) },
             applyKeys: { [weak self] in
@@ -142,10 +152,6 @@ import PresenterCore
             pauseKeys: { [weak self] in self?.hotKeys.unregisterAll() },
             onClose: { [weak self] in if let self, let w = self.settingsWindow { self.windowClosed(w.window) } },
             speechLanguages: { [weak self] in await VoiceMode.languages(stored: self?.settings.speechLocale) }))
-        settingsWindow = w
-        w.showRefused(refused)
-        NSApp.activate()
-        w.window.makeKeyAndOrderFront(nil)
     }
 
     private func showScriptPrompt() {
@@ -154,8 +160,14 @@ import PresenterCore
             if let self, let w = self.promptWindow { self.windowClosed(w.window) }
         })
         promptWindow = w
+        show(w.window)
+    }
+
+    /// Brings one of our windows to the front, above the strip, on the active Space, with the app active.
+    private func show(_ w: NSWindow) {
+        AppWindows.raise(w)
         NSApp.activate()
-        w.window.makeKeyAndOrderFront(nil)
+        w.makeKeyAndOrderFront(nil)
     }
 
     /// Applies changed settings live: the minimum height (top edge fixed), the look and the page configuration.
@@ -273,6 +285,11 @@ import PresenterCore
         print("sharingType=\(panel.sharingType == .none ? "none" : "other") canBecomeKey=\(panel.canBecomeKey) canBecomeMain=\(panel.canBecomeMain) level=\(panel.level.rawValue) draggingWindowLevel=\(CGWindowLevelForKey(.draggingWindow)) behavior=\(b) nonactivating=\(panel.styleMask.contains(.nonactivatingPanel))")
         let info = Bundle.main.infoDictionary ?? [:]
         let icon = (info["CFBundleIconFile"] as? String).flatMap { Bundle.main.url(forResource: $0, withExtension: "icns") } != nil
+        print(AppWindows.describe("settings", makeSettingsWindow().window))
+        print(AppWindows.describe("prompt", ScriptPromptWindow(onClose: {}).window))
+        let open = NSOpenPanel()
+        AppWindows.prepare(open)
+        print(AppWindows.describe("open", open))
         print("name=\(info["CFBundleName"] as? String ?? "?") id=\(Bundle.main.bundleIdentifier ?? "?") icon=\(icon) menuIconTemplate=\(StatusMenu.logoMark().isTemplate)")
     }
 }

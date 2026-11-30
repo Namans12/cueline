@@ -36,6 +36,7 @@ import PresenterCore
         window.title = "Cueline Settings"
         window.isReleasedWhenClosed = false
         window.delegate = self
+        AppWindows.prepare(window)
         build()
         window.center()
     }

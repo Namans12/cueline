@@ -22,6 +22,7 @@ import PresenterCore
         window.title = "Write a Script with AI"
         window.isReleasedWhenClosed = false
         window.delegate = self
+        AppWindows.prepare(window)
         build()
         window.center()
     }

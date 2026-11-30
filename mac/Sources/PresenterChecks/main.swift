@@ -321,3 +321,5 @@ check("script prompt asks for Cueline's presenting format") {
 }
 
 voiceChecks()
+
+panelChecks()
