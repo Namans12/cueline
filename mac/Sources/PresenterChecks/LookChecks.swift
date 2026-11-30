@@ -31,6 +31,14 @@ func lookChecks() {
         precondition(l.opacity == 1 && l.paperOpacity == 1)
     }
 
+    check("Glass's blur is full at 85% and above, and fades with the opacity below it") {
+        var s = PresenterSettings()
+        precondition(s.glassBlurAlpha == 1, "Glass at 85% looks as before")
+        s.opacity = 1; precondition(s.glassBlurAlpha == 1)
+        s.opacity = 0.425; precondition(abs(s.glassBlurAlpha - 0.5) < 1e-9)
+        s.opacity = 0.1; precondition(s.glassBlurAlpha < 0.12)
+    }
+
     check("the Opacity slider edits the look in use; the other look keeps its value") {
         var s = PresenterSettings()
         precondition(s.lookOpacity == 0.97, "paper by default")
