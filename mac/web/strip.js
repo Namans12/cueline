@@ -29,6 +29,7 @@
         body = '<span class="t">' + ln.shown.map((w, k) =>
           `<span class="${k < word ? 'w said' : k === word ? 'w now' : 'w'}">${esc(w)}</span>`).join(' ') + '</span>';
       } else body = `<span class="t" style="--p:${Math.round(Math.max(0, Math.min(1, progress)) * 100)}%">${esc(ln.text)}</span>`;
+      if (ln.scene && (i === start || ln.scene !== lines[i - 1].scene)) out += `<div class="note scene">${esc(ln.scene)}</div>`;
       if (ln.note) out += `<div class="note">${esc(ln.note)}</div>`;
       out += `<div class="l ${cls}">${body}</div>`;
     }

@@ -43,4 +43,54 @@ t('faster and slower step by 0.05 within limits', () => {
   c.load('a.md', 'A b.\nC d.\n'); c.faster(); assert.strictEqual(msgs.at(-1).factor, 1.05);
   for (let i = 0; i < 30; i++) c.slower(); assert.strictEqual(msgs.at(-1).factor, 0.8);
 });
+
+const sec = S.load('s.md', '# Intro\nOne.\nTwo.\n# Next\nThree.\nFour.\n', { defaultWpm: 120 }).lines;
+const hd = h => (h.match(/class="note scene">[^<]*/g) || []).map(x => x.split('>')[1]);
+t('section headings show when the section changes or opens the window', () => {
+  assert.deepStrictEqual(hd(P.renderStrip({ lines: sec, current: 0, progress: 0, visible: 4, word: null, status: '' })), ['Intro', 'Next']);
+  assert.deepStrictEqual(hd(P.renderStrip({ lines: sec, current: 2, progress: 0, visible: 3, word: null, status: '' })), ['Intro', 'Next']);
+  assert.deepStrictEqual(hd(P.renderStrip({ lines: sec, current: 2, progress: 0, visible: 2, word: null, status: '' })), ['Next']);
+});
+const mk = () => { let now = 0; const msgs = [], styles = []; let html = ''; const c = P.createController({ render: h => (html = h), post: m => msgs.push(m), now: () => now, style: v => styles.push(v) }); return { c, msgs, styles, html: () => html, at: v => (now = v) }; };
+const five = 'A b.\nC d.\nE f.\nG h.\nI j.\n';
+t('paused status, toggle and play/pause', () => {
+  const m = mk(); m.c.load('a.md', five);
+  assert.match(m.html(), /class="status">Paused</);
+  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, true); assert.match(m.html(), /Steady · 100% · 150 wpm/);
+  m.c.toggle(); assert.strictEqual(m.msgs.at(-1).playing, false); assert.match(m.html(), /class="status">Paused</);
+});
+t('voice mode keeps the line and says Listening', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.forward(); m.c.forward();
+  m.c.setMode('voice');
+  assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 2, factor: 1, playing: true, mode: 'voice' });
+  assert.match(m.html(), /Voice · Listening/);
+  m.c.pause(); assert.match(m.html(), /class="status">Paused</);
+  m.c.setMode('steady'); assert.strictEqual(m.msgs.at(-1).line, 2); assert.strictEqual(m.msgs.at(-1).mode, 'steady');
+  m.c.forward(); assert.strictEqual(m.msgs.at(-1).line, 3);
+});
+t('restore sets line and factor', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.restore({ line: 3, factor: 1.25 });
+  assert.deepStrictEqual(m.msgs.at(-1), { type: 'position', line: 3, factor: 1.25, playing: false, mode: 'steady' });
+  m.c.restore({ line: 99 }); assert.strictEqual(m.msgs.at(-1).line, 4);
+});
+t('configure clamps visible lines and passes style', () => {
+  const m = mk(); m.c.load('a.md', five);
+  m.c.configure({ visible: 9, textSize: 40, opacity: 0.5 });
+  assert.strictEqual((m.html().match(/class="l /g) || []).length, 5);
+  assert.deepStrictEqual(m.styles.at(-1), { visible: 5, textSize: 40, opacity: 0.5 });
+  m.c.configure({ visible: 0 }); assert.strictEqual((m.html().match(/class="l /g) || []).length, 2);
+});
+t('configure defaultWpm applies to the next load', () => {
+  const m = mk(); m.c.configure({ defaultWpm: 100 }); m.c.load('a.md', 'A b.\n'); m.c.play(); m.c.tick();
+  assert.match(m.html(), /100% · 100 wpm/);
+});
+t('a load error with no script posts the error and nothing else works', () => {
+  const m = mk(); m.c.load('b.docx', ''); assert.strictEqual(m.msgs.length, 1); assert.strictEqual(m.msgs[0].type, 'error');
+  m.c.play(); m.c.forward(); m.c.faster(); m.c.tick(); assert.strictEqual(m.msgs.length, 1);
+});
+t('swift status is appended', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.setStatus('Mic off');
+  assert.match(m.html(), /class="status">Paused · Mic off</);
+  m.c.setStatus(''); assert.match(m.html(), /class="status">Paused</);
+});
 console.log(`${n} passed`);
