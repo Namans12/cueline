@@ -18,7 +18,7 @@ import PresenterCore
         var state: () -> PanelState
         var open: () -> Void
         var paste: () -> Void
-        var writeScript: () -> Void
+        var copyPrompt: () -> Void
         var loadRecent: (LastScript) -> Void
         var setVoice: (Bool) -> Void
         var perform: (Action) -> Void

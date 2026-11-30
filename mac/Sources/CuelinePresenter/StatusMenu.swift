@@ -10,7 +10,7 @@ import PresenterCore
         var setVoice: (Bool) -> Void
         var open: () -> Void
         var paste: () -> Void
-        var writeScript: () -> Void
+        var copyPrompt: () -> Void
         var loadRecent: (LastScript) -> Void
         var perform: (Action) -> Void
         var showSettings: () -> Void
@@ -20,6 +20,7 @@ import PresenterCore
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let hooks: Hooks
     private var recentsByTag: [LastScript] = []
+    private var copiedUntil = Date.distantPast   // the item reads "Copied" if the menu is reopened within 3 s
 
     init(hooks: Hooks) {
         self.hooks = hooks
@@ -73,7 +74,7 @@ import PresenterCore
         }
         recent.submenu = sub
         menu.addItem(recent)
-        menu.addItem(action("Write a Script with AI…", #selector(writeScript)))
+        menu.addItem(action(Date() < copiedUntil ? "Copied" : "Copy AI Prompt", #selector(copyPrompt)))
         menu.addItem(.separator())
 
         let voice = hooks.voiceMode()
@@ -120,7 +121,10 @@ import PresenterCore
 
     @objc private func openScript() { hooks.open() }
     @objc private func pasteScript() { hooks.paste() }
-    @objc private func writeScript() { hooks.writeScript() }
+    @objc private func copyPrompt() {
+        hooks.copyPrompt()
+        copiedUntil = Date().addingTimeInterval(3)
+    }
     @objc private func showSettings() { hooks.showSettings() }
     @objc private func quit() { hooks.quit() }
     @objc private func chooseSteady() { hooks.setVoice(false) }

@@ -279,45 +279,23 @@ check("theme defaults to paper, including old settings without it") {
 
 let dashes = ["\u{2014}", "\u{2013}"]
 
-check("script prompt has every filled field") {
-    var f = ScriptPrompt.Fields()
-    f.about = "Our new offline mode"
-    f.audience = "Support leads"
-    f.minutes = 3
-    f.tone = "Warm and direct"
-    f.sections = "Why offline\n\n- How it works\n  Questions  \n"
-    f.material = "Offline mode shipped on 12 May.\nIt syncs within 5 seconds."
-    let p = ScriptPrompt.build(f)
-    for s in ["Our new offline mode", "Audience: Support leads", "Tone: Warm and direct", "3 minutes", "about 420 spoken words",
-              "- Why offline\n- How it works\n- Questions\n", "Offline mode shipped on 12 May.\nIt syncs within 5 seconds."] {
+check("script prompt covers every rule") {
+    let p = ScriptPrompt.build()
+    for s in ["script, slides, notes or draft", "pasted after this prompt", "reshape it without changing its meaning",
+              "write one from the material", "title", "wpm: 140", "# Heading", "6 to 16 words", "No times",
+              "> notes", "never read aloud", "{say: ...}", "numbers, versions, acronyms", "{pause: 1}",
+              "no filler", "no em dashes", "no new claims", "<talk-name>.cueline.md", "coding agent",
+              "chat AI", "one fenced markdown block", "outside the block", "unsure"] {
         precondition(p.contains(s), "missing: \(s)")
     }
-    precondition(!p.contains("- - How"), "bullets are not doubled")
-    precondition(!p.contains("Describe the talk"), "no placeholder when the talk is described")
+    precondition(p.contains("```markdown"), "has a format example")
 }
 
-check("script prompt leaves out empty fields and defaults to 5 minutes") {
-    var f = ScriptPrompt.Fields()
-    f.audience = "   "
-    f.sections = "\n \n"
-    let p = ScriptPrompt.build(f)
-    precondition(ScriptPrompt.Fields().minutes == 5)
-    for s in ["Audience:", "Tone:", "## Slides or sections", "## Material to use"] { precondition(!p.contains(s), "should leave out: \(s)") }
-    precondition(p.contains("5 minutes") && p.contains("about 700 spoken words"))
-    precondition(p.contains("Describe the talk"), "an empty topic asks the reader to describe it")
-    f.minutes = 0
-    precondition(ScriptPrompt.build(f).contains("about 140 spoken words"), "at least one minute")
-}
-
-check("script prompt asks for Cueline's presenting format") {
-    let p = ScriptPrompt.build(ScriptPrompt.Fields())
-    for s in ["title:", "wpm: 140", "# ", "6 to 16 words", "No times", "> ", "{say: ", "{pause: 1}", "no em dashes",
-              "talk.cueline.md", "```markdown", "unsure", "End on one clear line"] {
-        precondition(p.contains(s), "missing: \(s)")
-    }
-    for d in dashes { precondition(!p.contains(d), "the template has an em or en dash") }
-    precondition(p.contains("reply with the script in one fenced ```markdown block, then, outside the block, list each line you were unsure about"))
-    precondition(!p.contains("reply with only the script"), "the unsure lines go outside the block")
+check("script prompt has no dashes and no form fields") {
+    let p = ScriptPrompt.build()
+    for d in dashes { precondition(!p.contains(d), "the prompt has an em or en dash") }
+    for s in ["Audience:", "Tone:", "Target length", "## The talk", "## Material to use"] { precondition(!p.contains(s), "left over: \(s)") }
+    precondition(p.contains(".cueline.md"), "mentions the file extension")
 }
 
 voiceChecks()

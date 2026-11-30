@@ -13,7 +13,7 @@ extension SettingsWindow {
         scriptName.widthAnchor.constraint(lessThanOrEqualToConstant: 340).isActive = true
         row("Showing", scriptName)
         row("", buttons([("Open Script…", #selector(openScript)), ("Paste Script", #selector(pasteScript))]))
-        row("", buttons([("Write a Script with AI…", #selector(writeScript))]))
+        row("", buttons([("Copy AI Prompt", #selector(copyPrompt))]))
         recents.target = self
         recents.action = #selector(recentChosen(_:))
         recents.widthAnchor.constraint(greaterThanOrEqualToConstant: 220).isActive = true
@@ -32,7 +32,7 @@ extension SettingsWindow {
 
     @objc func openScript() { hooks.open() }
     @objc func pasteScript() { hooks.paste() }
-    @objc func writeScript() { hooks.writeScript() }
+    @objc func copyPrompt() { hooks.copyPrompt() }
     @objc func recentChosen(_ p: NSPopUpButton) {
         let i = p.indexOfSelectedItem - 1
         if recentScripts.indices.contains(i) { hooks.loadRecent(recentScripts[i]) }

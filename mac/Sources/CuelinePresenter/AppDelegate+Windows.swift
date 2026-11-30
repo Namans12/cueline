@@ -2,7 +2,7 @@ import AppKit
 import UniformTypeIdentifiers
 import PresenterCore
 
-/// The app's own windows (Open, Settings, the AI prompt): each opens above the strip with the app active, and
+/// The app's own windows (Open, Settings): each opens above the strip with the app active, and
 /// closing the last one returns to the app that was in front. Plus the window checks run from the command line.
 extension AppDelegate {
     // MARK: windows that may activate the app
@@ -14,7 +14,7 @@ extension AppDelegate {
 
     /// When one of our windows closes: back to the app that was in front, unless another of ours is still open.
     func windowClosed(_ closing: NSWindow) {
-        let open = [settingsWindow?.window, promptWindow?.window].contains { $0 != nil && $0 !== closing && $0!.isVisible }
+        let open = [settingsWindow?.window].contains { $0 != nil && $0 !== closing && $0!.isVisible }
         if !open { returnToPrevious() }
     }
 
@@ -69,7 +69,7 @@ extension AppDelegate {
             state: { [weak self] in self?.panelState() ?? PanelState(scriptName: nil, voice: false, playing: false, factor: 1, stripVisible: true) },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
-            writeScript: { [weak self] in self?.showScriptPrompt() },
+            copyPrompt: { [weak self] in self?.copyAIPrompt() },
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
             setVoice: { [weak self] in self?.voice.choose($0) },
             perform: { [weak self] in self?.perform($0) }))
@@ -80,13 +80,17 @@ extension AppDelegate {
                    factor: pageFactor, stripVisible: panel.isVisible)
     }
 
-    func showScriptPrompt() {
-        rememberFrontmost()
-        let w = promptWindow ?? ScriptPromptWindow(onClose: { [weak self] in
-            if let self, let w = self.promptWindow { self.windowClosed(w.window) }
-        })
-        promptWindow = w
-        show(w.window)
+    /// Copies the AI prompt and says so on the strip for about 3 seconds (unless something else has taken the status line).
+    func copyAIPrompt() {
+        let board = NSPasteboard.general
+        board.clearContents()
+        board.setString(ScriptPrompt.build(), forType: .string)
+        let msg = "AI prompt copied. Paste it into your AI agent."
+        controller.send("setStatus", msg)
+        statusClear?.cancel()
+        let clear = DispatchWorkItem { [weak self] in self?.controller.send("setStatus", "") }
+        statusClear = clear
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: clear)
     }
 
     /// Brings one of our windows to the front, above the strip, on the active Space, with the app active.
@@ -116,7 +120,6 @@ extension AppDelegate {
         let info = Bundle.main.infoDictionary ?? [:]
         let icon = (info["CFBundleIconFile"] as? String).flatMap { Bundle.main.url(forResource: $0, withExtension: "icns") } != nil
         print(AppWindows.describe("settings", makeSettingsWindow().window))
-        print(AppWindows.describe("prompt", ScriptPromptWindow(onClose: {}).window))
         let open = NSOpenPanel()
         AppWindows.prepare(open)
         print(AppWindows.describe("open", open))

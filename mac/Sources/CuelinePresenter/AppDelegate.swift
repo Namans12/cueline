@@ -8,8 +8,8 @@ import PresenterCore
     var hotKeys: HotKeys!
     private var statusMenu: StatusMenu!
     var settingsWindow: SettingsWindow?
-    var promptWindow: ScriptPromptWindow?
     var previousApp: NSRunningApplication?
+    var statusClear: DispatchWorkItem?
 
     private enum Phase { case waitingForSample, restoring, live }
     private var phase = Phase.waitingForSample
@@ -71,7 +71,7 @@ import PresenterCore
             setVoice: { [weak self] in self?.voice.choose($0) },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
-            writeScript: { [weak self] in self?.showScriptPrompt() },
+            copyPrompt: { [weak self] in self?.copyAIPrompt() },
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
             perform: { [weak self] in self?.perform($0) },
             showSettings: { [weak self] in self?.showSettings() },
