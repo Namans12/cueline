@@ -174,7 +174,7 @@ import PresenterCore
             showSettings()   // a click on the strip's logo or wordmark
         case "dropRequest":
             // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
-            controller.loadDropped(pageName: m["name"] as? String ?? "")
+            controller.loadDropped()
         case "position":
             voice.pagePosition(mode: m["mode"] as? String, playing: m["playing"] as? Bool)
             if let p = m["playing"] as? Bool { pagePlaying = p }
@@ -191,7 +191,7 @@ import PresenterCore
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")
         case "error":
             let msg = m["message"] as? String ?? "Something went wrong with that script."
-            dropLog.info("page error message: \(msg, privacy: .public)")
+            dropLog.info("page error message: \(msg, privacy: .private)")
             if phase == .restoring { phase = .live }   // the stored script failed: no restore, positions stay ignored
             pending = nil
             controller.setStatus(msg)

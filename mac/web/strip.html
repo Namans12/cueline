@@ -13,7 +13,7 @@
   var root = document.documentElement, el = document.getElementById('strip');
   var c = null;
 
-  // Diagnostics: every step of the drop path goes to Swift's log (category drop).
+  // Script errors go to Swift's log (bundle file names only, never a path).
   function log(text) {
     try {
       var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
@@ -21,42 +21,30 @@
     } catch (e) {}
   }
   function why(e) { return e ? (e.name || 'Error') + ': ' + (e.message || String(e)) : 'unknown'; }
-  window.onerror = function (msg, src, line, col, err) { log('page error: ' + msg + ' at ' + src + ':' + line + ':' + col + (err ? ' ' + why(err) : '')); };
+  function base(src) { return String(src || '').split('/').pop(); }
+  window.onerror = function (msg, src, line, col, err) { log('page error: ' + msg + ' at ' + base(src) + ':' + line + ':' + col + (err ? ' ' + why(err) : '')); };
   window.addEventListener('unhandledrejection', function (e) { log('unhandled rejection: ' + why(e.reason)); });
-  function types(e) { try { return Array.prototype.join.call((e.dataTransfer && e.dataTransfer.types) || [], ','); } catch (x) { return '?'; } }
 
   // Drops: WebKit must never navigate to a dropped file, so every dragover and drop is taken. The page only checks
   // the name; Swift reads the file from the drag pasteboard (the web process cannot read the dropped bytes).
-  var hideTimer = 0, seenEnter = false, seenOver = false;
+  var hideTimer = 0;
   function hint(on) { root.classList.toggle('dragging', on); }
-  function dragDone() { seenEnter = false; seenOver = false; }
-  document.addEventListener('dragenter', function (e) {
-    e.preventDefault();
-    if (!seenEnter) { seenEnter = true; log('dragenter types=' + types(e)); }
-    hint(true);
-  });
+  document.addEventListener('dragenter', function (e) { e.preventDefault(); hint(true); });
   document.addEventListener('dragover', function (e) {
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
-    if (!seenOver) { seenOver = true; log('dragover types=' + types(e)); }
     hint(true);
     clearTimeout(hideTimer);
-    hideTimer = setTimeout(function () { hint(false); dragDone(); }, 400);
+    hideTimer = setTimeout(function () { hint(false); }, 400);
   });
-  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) { hint(false); log('dragleave (left the page)'); dragDone(); } });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) hint(false); });
   document.addEventListener('drop', function (e) {
     e.preventDefault();
     hint(false);
-    dragDone();
     try {
       var files = e.dataTransfer && e.dataTransfer.files;
       var f = files && files[0];
-      log('drop received files=' + (files ? files.length : 'none') + ' types=' + types(e)
-        + (f ? ' name=' + f.name + ' size=' + f.size + ' type=' + (f.type || '(none)') : ''));
-      if (!c) { log('drop ignored: the page is not ready'); return; }
-      var name = f ? f.name : '';
-      var asked = c.requestDrop(name);
-      log(asked ? 'dropRequest sent name=' + (name || '(none)') : 'drop refused by dropCheck name=' + name);
+      if (c) c.requestDrop(f ? f.name : '');
     } catch (x) { log('drop handler failed: ' + why(x)); }
   });
 

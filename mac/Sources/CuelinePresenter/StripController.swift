@@ -53,19 +53,6 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     override func cursorUpdate(with event: NSEvent) { updateCursor(event) }
     override func mouseExited(with event: NSEvent) { NSCursor.arrow.set() }
 
-    // Diagnostics only: log whether AppKit routes a drag to the web view at all, then let WebKit handle it.
-    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        let op = super.draggingEntered(sender)
-        let types = sender.draggingPasteboard.types?.map { $0.rawValue }.joined(separator: ",") ?? ""
-        dropLog.info("native draggingEntered op=\(op.rawValue) types=\(types, privacy: .public)")
-        return op
-    }
-    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        let ok = super.performDragOperation(sender)
-        dropLog.info("native performDragOperation result=\(ok)")
-        return ok
-    }
-
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
         let z = zone(event)
@@ -171,7 +158,6 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = false
         webView.allowsLinkPreview = false
-        webView.isInspectable = true   // Safari's Web Inspector can attach (Develop menu) for diagnostics
         webView.autoresizingMask = [.width, .height]
         glass.autoresizingMask = [.width, .height]
         container.addSubview(glass)
@@ -218,7 +204,6 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     }
 
     func send(_ fn: String, _ args: Any...) {
-        if fn == "setStatus" { dropLog.info("setStatus from Swift: \(String(describing: args.first ?? ""), privacy: .public)") }
         webView.evaluateJavaScript(Bridge.call(fn, args), completionHandler: nil)
     }
 
@@ -237,10 +222,9 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     func loadScript(_ url: URL) {
         do {
             let f = try ScriptFile.read(url)
-            dropLog.info("script read ok name=\(f.name, privacy: .public) chars=\(f.text.count)")
             load(name: f.name, text: f.text)
         } catch {
-            dropLog.info("script read failed name=\(url.lastPathComponent, privacy: .public): \(error.localizedDescription, privacy: .public)")
+            dropLog.info("script read failed: \(error.localizedDescription, privacy: .private)")
             onReadError(error.localizedDescription)
         }
     }
@@ -248,27 +232,19 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     static let dropUnreadable = "Could not read the dropped file. Use Open Script in the menu."
 
     /// The page took a drop (it cannot read the file's bytes itself): read the file named on the drag pasteboard.
-    func loadDropped(pageName: String) {
+    func loadDropped() {
         let urls = NSPasteboard(name: .drag).readObjects(forClasses: [NSURL.self],
                                                          options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        dropLog.info("dropRequest page name=\(pageName, privacy: .public) drag pasteboard files=\(urls.map { $0.lastPathComponent }.joined(separator: " | "), privacy: .public)")
         guard let url = urls.first else {
             dropLog.info("dropRequest: no file URL on the drag pasteboard")
             onReadError(Self.dropUnreadable)
             return
-        }
-        if !pageName.isEmpty, url.lastPathComponent != pageName {
-            dropLog.info("dropRequest: pasteboard file \(url.lastPathComponent, privacy: .public) differs from the page's \(pageName, privacy: .public)")
         }
         loadScript(url)
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         if let d = m.body as? [String: Any] { onMessage(d) }
-    }
-
-    func webView(_ w: WKWebView, didFinish navigation: WKNavigation!) {
-        dropLog.info("page loaded; web view registeredDraggedTypes=\(self.webView.registeredDraggedTypes.map { $0.rawValue }.joined(separator: ","), privacy: .public)")
     }
 
     func webView(_ w: WKWebView, decidePolicyFor action: WKNavigationAction,
