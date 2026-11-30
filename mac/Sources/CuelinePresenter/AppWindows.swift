@@ -9,6 +9,10 @@ import PresenterCore
     private static var dragging: Int { Int(CGWindowLevelForKey(.draggingWindow)) }
     static var stripLevel: NSWindow.Level { .init(rawValue: WindowLevels.strip(draggingWindow: dragging)) }
     static var aboveStrip: NSWindow.Level { .init(rawValue: WindowLevels.appWindow(draggingWindow: dragging)) }
+    /// The strip while the menu bar menu is open, so the menu opens above it.
+    static var stripWhileMenuOpen: NSWindow.Level {
+        .init(rawValue: WindowLevels.stripWhileMenuOpen(popUpMenu: NSWindow.Level.popUpMenu.rawValue))
+    }
 
     private final class Weak { weak var window: NSWindow?; init(_ w: NSWindow) { window = w } }
     private static var windows: [Weak] = []

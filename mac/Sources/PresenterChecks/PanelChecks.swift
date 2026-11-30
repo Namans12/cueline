@@ -10,6 +10,13 @@ func panelChecks() {
         precondition(WindowLevels.appWindow(draggingWindow: dragging) > WindowLevels.strip(draggingWindow: dragging))
     }
 
+    check("the strip drops below the menu bar menu while it is open, and stays above normal windows") {
+        let popUp = 101, normal = 0
+        let level = WindowLevels.stripWhileMenuOpen(popUpMenu: popUp)
+        precondition(level < popUp && level > normal)
+        precondition(level < WindowLevels.strip(draggingWindow: 500))
+    }
+
     check("the control panel shows the playback state the way the menu and the pill do") {
         var p = PanelState(scriptName: nil, voice: false, playing: false, factor: 1.05, stripVisible: true)
         precondition(p.scriptTitle == "Sample script", "the built-in sample before any script loads")

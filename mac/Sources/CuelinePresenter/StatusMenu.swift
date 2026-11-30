@@ -1,7 +1,8 @@
 import AppKit
 import PresenterCore
 
-/// The menu bar item. The menu is rebuilt each time it opens so it always shows the current state.
+/// The menu bar item. The menu is rebuilt each time it opens so it always shows the current state. While it is
+/// open the owner lowers the strip below it (`menuOpen`), so the menu never opens behind the strip.
 @MainActor final class StatusMenu: NSObject, NSMenuDelegate {
     struct Hooks {
         var settings: () -> PresenterSettings
@@ -15,6 +16,8 @@ import PresenterCore
         var perform: (Action) -> Void
         var showSettings: () -> Void
         var quit: () -> Void
+        /// True as the menu opens, false once it has closed (also when an item was chosen).
+        var menuOpen: (Bool) -> Void
     }
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -52,6 +55,9 @@ import PresenterCore
         image.accessibilityDescription = "Cueline"
         return image
     }
+
+    func menuWillOpen(_ menu: NSMenu) { if menu === item.menu { hooks.menuOpen(true) } }
+    func menuDidClose(_ menu: NSMenu) { if menu === item.menu { hooks.menuOpen(false) } }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()

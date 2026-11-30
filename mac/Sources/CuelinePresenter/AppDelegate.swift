@@ -74,7 +74,8 @@ import PresenterCore
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
             perform: { [weak self] in self?.perform($0) },
             showSettings: { [weak self] in self?.showSettings() },
-            quit: { NSApp.terminate(nil) }))
+            quit: { NSApp.terminate(nil) },
+            menuOpen: { [weak self] open in self?.panel.level = open ? AppWindows.stripWhileMenuOpen : AppWindows.stripLevel }))
         controller.start()
         panel.orderFrontRegardless()
     }
