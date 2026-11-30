@@ -316,4 +316,8 @@ check("script prompt asks for Cueline's presenting format") {
         precondition(p.contains(s), "missing: \(s)")
     }
     for d in dashes { precondition(!p.contains(d), "the template has an em or en dash") }
+    precondition(p.contains("reply with the script in one fenced ```markdown block, then, outside the block, list each line you were unsure about"))
+    precondition(!p.contains("reply with only the script"), "the unsure lines go outside the block")
 }
+
+voiceChecks()

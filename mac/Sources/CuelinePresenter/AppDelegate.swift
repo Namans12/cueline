@@ -19,8 +19,7 @@ import PresenterCore
     private var trustPositions = false
     private var pending: LastScript?
     private var refused: [Action] = []
-    /// The page's mode ("steady" or "voice"), from its position messages; the menu disables pace in voice mode.
-    private var pageMode = "steady"
+    private var voice: VoiceMode!
 
     override init() {
         super.init()
@@ -55,6 +54,7 @@ import PresenterCore
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        voice = VoiceMode(controller: controller, storedLocale: { [weak self] in self?.settings.speechLocale })
         controller.onMessage = { [weak self] in self?.handle($0) }
         controller.onReadError = { [weak self] in self?.controller.send("setStatus", $0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
@@ -64,7 +64,8 @@ import PresenterCore
         statusMenu = StatusMenu(hooks: .init(
             settings: { [weak self] in self?.settings ?? PresenterSettings() },
             stripVisible: { [weak self] in self?.panel.isVisible ?? false },
-            voiceMode: { [weak self] in self?.pageMode == "voice" },
+            voiceMode: { [weak self] in self?.voice.on ?? false },
+            setVoice: { [weak self] in self?.voice.choose($0) },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
             writeScript: { [weak self] in self?.showScriptPrompt() },
@@ -139,7 +140,8 @@ import PresenterCore
                 return self.refused
             },
             pauseKeys: { [weak self] in self?.hotKeys.unregisterAll() },
-            onClose: { [weak self] in if let self, let w = self.settingsWindow { self.windowClosed(w.window) } }))
+            onClose: { [weak self] in if let self, let w = self.settingsWindow { self.windowClosed(w.window) } },
+            speechLanguages: { [weak self] in await VoiceMode.languages(stored: self?.settings.speechLocale) }))
         settingsWindow = w
         w.showRefused(refused)
         NSApp.activate()
@@ -163,6 +165,7 @@ import PresenterCore
         settings.save(.standard)
         if old.textSize != new.textSize { applyLayout() }
         if old.theme != new.theme { applyLook() }
+        if old.speechLocale != new.speechLocale { voice.languageChanged() }
         configurePage()
     }
 
@@ -214,6 +217,7 @@ import PresenterCore
                                     "restore", ["line": s.line, "factor": settings.factor])
                 }
             case .live:
+                voice.scriptLoaded()
                 guard let p = pending else { return }
                 pending = nil
                 settings.lastScript = p
@@ -228,7 +232,7 @@ import PresenterCore
             // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
             controller.loadDropped(pageName: m["name"] as? String ?? "")
         case "position":
-            if let mode = m["mode"] as? String { pageMode = mode }
+            voice.pagePosition(mode: m["mode"] as? String, playing: m["playing"] as? Bool)
             guard trustPositions else { return }
             if let line = m["line"] as? Int, var s = settings.lastScript {
                 s.line = line

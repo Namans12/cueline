@@ -82,10 +82,8 @@ public enum ScriptPrompt {
         parts.append("## Cueline format\nThe script looks like this:\n\n```markdown\n\(example)\n```\n\n\(rules)")
         parts.append("""
         ## Where to put it
-        - If you are a coding agent that can write files: save the script as `talk.cueline.md` in the current folder, with no code fence around it, and reply with its path.
-        - If you are a chat AI: reply with only the script, in one fenced ```markdown block.
-
-        Then list each line you were unsure about (a fact, a name or a pronunciation) in one short bullet each.
+        - If you are a coding agent that can write files: save the script as `talk.cueline.md` in the current folder, with no code fence around it, then reply with its path and list each line you were unsure about (a fact, a name or a pronunciation), one short bullet each.
+        - If you are a chat AI: reply with the script in one fenced ```markdown block, then, outside the block, list each line you were unsure about (a fact, a name or a pronunciation), one short bullet each.
         """)
         return parts.joined(separator: "\n\n")
     }

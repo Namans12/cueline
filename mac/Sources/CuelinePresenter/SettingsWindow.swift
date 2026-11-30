@@ -10,6 +10,8 @@ import PresenterCore
         var applyKeys: () -> [Action]       // registers the keys, returns the refused actions
         var pauseKeys: () -> Void           // while recording, global keys must not swallow the press
         var onClose: () -> Void
+        /// Languages with on-device speech, and the one in use (the stored choice or the default).
+        var speechLanguages: () async -> (all: [Locale], current: Locale)
     }
 
     private let hooks: Hooks
@@ -109,9 +111,18 @@ import PresenterCore
         grid.addRow(with: [NSView(), hint, NSView()])
 
         let lang = NSPopUpButton(frame: .zero, pullsDown: false)
-        lang.addItem(withTitle: "Coming soon")
+        lang.addItem(withTitle: "Finding languages…")
+        lang.widthAnchor.constraint(greaterThanOrEqualToConstant: 220).isActive = true   // names arrive later
         lang.isEnabled = false
+        lang.target = self
+        lang.action = #selector(languageChosen(_:))
         row("Speech language", lang)
+        let find = hooks.speechLanguages
+        Task { [weak self, weak lang] in
+            let langs = await find()
+            guard let self, let lang else { return }
+            self.fillLanguages(lang, langs.all, langs.current)
+        }
 
         let content = NSView(frame: window.contentRect(forFrameRect: window.frame))
         grid.translatesAutoresizingMaskIntoConstraints = false
@@ -124,6 +135,27 @@ import PresenterCore
         ])
         window.contentView = content
         window.setContentSize(CGSize(width: grid.fittingSize.width + 40, height: grid.fittingSize.height + 40))
+    }
+
+    private var languageIds: [String] = []
+
+    /// Only languages this Mac recognises on-device, by name, with the one in use selected.
+    private func fillLanguages(_ p: NSPopUpButton, _ all: [Locale], _ current: Locale) {
+        p.removeAllItems()
+        let named = all.map { (id: $0.identifier, name: Speech.languageName($0)) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        guard !named.isEmpty else { p.addItem(withTitle: "No on-device speech on this Mac"); return }
+        languageIds = named.map { $0.id }
+        for n in named { p.menu?.addItem(NSMenuItem(title: n.name, action: nil, keyEquivalent: "")) }   // no de-duplication
+        p.selectItem(at: languageIds.firstIndex(of: current.identifier) ?? 0)
+        p.isEnabled = true
+    }
+
+    @objc private func languageChosen(_ p: NSPopUpButton) {
+        guard languageIds.indices.contains(p.indexOfSelectedItem) else { return }
+        var cur = hooks.get()
+        cur.speechLocale = languageIds[p.indexOfSelectedItem]
+        hooks.set(cur)
     }
 
     @objc private func lookChosen(_ p: NSPopUpButton) {

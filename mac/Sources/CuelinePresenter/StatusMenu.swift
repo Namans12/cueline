@@ -7,6 +7,7 @@ import PresenterCore
         var settings: () -> PresenterSettings
         var stripVisible: () -> Bool
         var voiceMode: () -> Bool
+        var setVoice: (Bool) -> Void
         var open: () -> Void
         var paste: () -> Void
         var writeScript: () -> Void
@@ -78,12 +79,11 @@ import PresenterCore
         let voice = hooks.voiceMode()
         let mode = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
         let modes = NSMenu()
-        let steady = NSMenuItem(title: "Steady pace", action: nil, keyEquivalent: "")
+        let steady = action("Steady pace", #selector(chooseSteady))
         steady.state = voice ? .off : .on
-        steady.isEnabled = true
         modes.addItem(steady)
-        let follow = NSMenuItem(title: "Follow my voice (Coming soon)", action: nil, keyEquivalent: "")
-        follow.isEnabled = false
+        let follow = action("Follow my voice", #selector(chooseVoice))
+        follow.state = voice ? .on : .off
         modes.addItem(follow)
         mode.submenu = modes
         menu.addItem(mode)
@@ -123,6 +123,8 @@ import PresenterCore
     @objc private func writeScript() { hooks.writeScript() }
     @objc private func showSettings() { hooks.showSettings() }
     @objc private func quit() { hooks.quit() }
+    @objc private func chooseSteady() { hooks.setVoice(false) }
+    @objc private func chooseVoice() { hooks.setVoice(true) }
     @objc private func openRecent(_ sender: NSMenuItem) {
         if recentsByTag.indices.contains(sender.tag) { hooks.loadRecent(recentsByTag[sender.tag]) }
     }
