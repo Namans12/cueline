@@ -6,6 +6,7 @@ import PresenterCore
     struct Hooks {
         var settings: () -> PresenterSettings
         var stripVisible: () -> Bool
+        var voiceMode: () -> Bool
         var open: () -> Void
         var paste: () -> Void
         var loadRecent: (LastScript) -> Void
@@ -72,23 +73,29 @@ import PresenterCore
         menu.addItem(recent)
         menu.addItem(.separator())
 
+        let voice = hooks.voiceMode()
         let mode = NSMenuItem(title: "Mode", action: nil, keyEquivalent: "")
         let modes = NSMenu()
         let steady = NSMenuItem(title: "Steady pace", action: nil, keyEquivalent: "")
-        steady.state = .on
+        steady.state = voice ? .off : .on
         steady.isEnabled = true
         modes.addItem(steady)
-        let voice = NSMenuItem(title: "Follow my voice (Coming soon)", action: nil, keyEquivalent: "")
-        voice.isEnabled = false
-        modes.addItem(voice)
+        let follow = NSMenuItem(title: "Follow my voice (Coming soon)", action: nil, keyEquivalent: "")
+        follow.isEnabled = false
+        modes.addItem(follow)
         mode.submenu = modes
         menu.addItem(mode)
 
-        let pace = NSMenuItem(title: String(format: "Pace: %.2fx", s.factor), action: nil, keyEquivalent: "")
+        // Voice mode moves with the voice, so pace does not apply: the pace items are disabled there.
+        let pace = NSMenuItem(title: voice ? "Pace: follows your voice" : String(format: "Pace: %.2fx", s.factor),
+                              action: nil, keyEquivalent: "")
         pace.isEnabled = false
         menu.addItem(pace)
-        menu.addItem(keyed("Slower", .slower, s))
-        menu.addItem(keyed("Faster", .faster, s))
+        for (title, a) in [("Slower", Action.slower), ("Faster", .faster)] {
+            let it = keyed(title, a, s)
+            if voice { it.action = nil }   // the menu enables items by their action, so no action means disabled
+            menu.addItem(it)
+        }
         menu.addItem(.separator())
 
         menu.addItem(keyed(hooks.stripVisible() ? "Hide Strip" : "Show Strip", .showHide, s))

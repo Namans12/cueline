@@ -137,6 +137,17 @@ t('voice mode keeps the line and says Listening', () => {
   m.c.setMode('steady'); assert.strictEqual(m.msgs.at(-1).line, 2); assert.strictEqual(m.msgs.at(-1).mode, 'steady');
   m.c.forward(); assert.strictEqual(m.msgs.at(-1).line, 3);
 });
+t('voice mode has no pace: no percentage, and slower and faster do nothing and post nothing', () => {
+  const m = mk(); m.c.load('a.md', five); m.c.faster();
+  m.c.setMode('voice'); const n = m.msgs.length, html = m.html();
+  assert.strictEqual(pill(html), 'Voice · Listening'); assert.doesNotMatch(pill(html), /%/);
+  m.c.faster(); m.c.slower(); m.c.slower(); m.c.tick();
+  assert.strictEqual(m.msgs.length, n); assert.strictEqual(m.html(), html);
+  m.c.pause(); assert.strictEqual(pill(m.html()), 'Paused');
+  m.c.setMode('steady'); assert.strictEqual(m.msgs.at(-1).factor, 1.05);   // the steady pace is kept as it was
+  m.c.play(); assert.strictEqual(pill(m.html()), 'Steady · 105%');
+  m.c.slower(); assert.strictEqual(m.msgs.at(-1).factor, 1); assert.strictEqual(pill(m.html()), 'Steady · 100%');
+});
 t('a Swift status replaces the pill text while it is set', () => {
   const m = mk(); m.c.load('a.md', five); m.c.setStatus('Mic off');
   assert.strictEqual(pill(m.html()), 'Mic off');

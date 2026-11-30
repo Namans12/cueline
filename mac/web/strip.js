@@ -228,8 +228,9 @@
       wpm() { return script ? Math.round(script.lines[cur].wpm * factor) : null; },
     };
 
+    // Voice mode moves with the voice, so pace does not apply there.
     function step(d) {
-      if (!script) return;
+      if (!script || mode === 'voice') return;
       factor = steady.setFactor(factor + d, now());
       sync();
     }

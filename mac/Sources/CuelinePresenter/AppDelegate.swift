@@ -18,6 +18,8 @@ import PresenterCore
     private var trustPositions = false
     private var pending: LastScript?
     private var refused: [Action] = []
+    /// The page's mode ("steady" or "voice"), from its position messages; the menu disables pace in voice mode.
+    private var pageMode = "steady"
 
     override init() {
         super.init()
@@ -60,6 +62,7 @@ import PresenterCore
         statusMenu = StatusMenu(hooks: .init(
             settings: { [weak self] in self?.settings ?? PresenterSettings() },
             stripVisible: { [weak self] in self?.panel.isVisible ?? false },
+            voiceMode: { [weak self] in self?.pageMode == "voice" },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
@@ -206,6 +209,7 @@ import PresenterCore
             // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
             controller.loadDropped(pageName: m["name"] as? String ?? "")
         case "position":
+            if let mode = m["mode"] as? String { pageMode = mode }
             guard trustPositions else { return }
             if let line = m["line"] as? Int, var s = settings.lastScript {
                 s.line = line
