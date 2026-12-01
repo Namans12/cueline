@@ -2,7 +2,7 @@
 
 Cueline is a small menu bar app that shows your script in a strip at the top of the screen. The strip is hidden from screen sharing and recordings, never takes focus from your slides, and works with no network.
 
-Download: [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg) (macOS 14 or later, Apple silicon Macs (M1 or later); not Intel Macs). Open it, drag Cueline into Applications, and on the first open use Open Anyway as described at the end of this page.
+Download: [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg) (macOS 14 or later, Apple silicon Macs (M1 or later); not Intel Macs). Open it, drag Cueline into Applications, and read "Installing on another Mac" at the end of this page if macOS refuses the first open.
 
 Build: `./mac/build.sh` (needs the Swift command line tools; the app icon is made from `assets/icon-512.png`). The app is written to `mac/build/Cueline.app`. Run the logic checks with `cd mac && swift run PresenterChecks`. To make the download files (a universal app as a `.dmg` and a `.zip` in `mac/dist/`): `./mac/package.sh`.
 
@@ -21,4 +21,34 @@ Default keys, which work while any app is in front (change them in Settings, Key
 
 Choose Follow my voice under Mode in the menu and the strip moves word by word as you read. When you say a line's last word, the next line comes up at once, ready to read; words and lines ease into place (no motion if Reduce motion is on in System Settings, Accessibility). It asks for the microphone and speech recognition the first time. Speech is recognised on this Mac only (Apple's SpeechAnalyzer on macOS 26 and later, otherwise SFSpeechRecognizer with on-device recognition required); it never falls back to a server, and if your language has no on-device speech the strip says so and stays on Steady pace. The first time you use a language, macOS may need the internet once to download its speech model; after that it works offline. Pause with the pause key or the pill: the microphone stops until you resume. Settings, Speech language lists only languages this Mac can recognise on-device. To see what voice mode would use without starting it: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --speech-check`.
 
-This build is signed ad hoc on the Mac that built it, not by an identified developer. If you copy it to another Mac, macOS blocks the first launch: try to open it once, then go to System Settings, Privacy & Security and click Open Anyway.
+## Installing on another Mac
+
+This build is signed ad hoc, not by an identified developer, so macOS may refuse the first open of a downloaded copy ("Cueline is damaged" or "Move to Bin"). Nothing is wrong with the app. Use any one of these:
+
+1. **One line in Terminal** (easiest). It downloads Cueline with curl, which macOS does not mark as "from the internet", puts it in Applications and opens it:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/feat/presenter/mac/install.sh | bash
+   ```
+
+2. **Fix a copy you already downloaded.** Drag Cueline into Applications, then run this in Terminal and open it again:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/Cueline.app
+   ```
+
+   If macOS instead says Apple cannot check it for malicious software, go to System Settings, Privacy & Security and click Open Anyway.
+
+3. **Build it from the repo.** A copy you build yourself is never marked, so it opens with no warning, and this also works on Intel Macs. It needs macOS 14 or later, and the first build takes a few minutes:
+
+   ```bash
+   xcode-select --install        # once, if you have no developer tools
+   git clone https://github.com/Namans12/cueline.git && cd cueline
+   git checkout feat/presenter
+   ./mac/build.sh
+   open mac/build/Cueline.app
+   ```
+
+   **Using Xcode instead of the command line tools:** install Xcode and open it once so it can finish setting up, accept its license (`sudo xcodebuild -license`), then run the same steps. Build with `./mac/build.sh`, not Xcode's Run button. The app needs the bundle that script assembles (the web pages, the icon and the permission texts); opening `mac/Package.swift` in Xcode and pressing Run starts only the bare program, which cannot find them.
+
+The warning goes away completely only with an Apple Developer ID and notarization (a paid Apple account).

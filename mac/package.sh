@@ -14,23 +14,39 @@ DIST="$HERE/dist"
 NAME="Cueline-$VERSION-mac"
 rm -rf "$DIST"
 mkdir -p "$DIST"
-ditto -c -k --keepParent "$APP" "$DIST/$NAME.zip"
+# No extended attributes in the zip: unzip turns them into "._" files inside the app, which breaks its signature
+# and makes macOS call the app damaged.
+CLEAN=(--norsrc --noextattr --noqtn --noacl)
+ditto -c -k --keepParent "${CLEAN[@]}" "$APP" "$DIST/$NAME.zip"
 
 # The disk image: the app, a link to Applications to drag it onto, and a short note on the first open.
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-cp -R "$APP" "$STAGE/"
+ditto "${CLEAN[@]}" "$APP" "$STAGE/Cueline.app"
 ln -s /Applications "$STAGE/Applications"
 cat > "$STAGE/First open.txt" <<'EOF'
 Drag Cueline into Applications, then open it from there.
 
-This build is not signed by an identified developer, so the first time macOS
-blocks it. Try to open Cueline once, then go to System Settings, Privacy &
-Security, scroll down and click Open Anyway. You only need to do this once.
+This build is not signed by an identified developer, so macOS may refuse the
+first open. If it says Cueline is "damaged" or offers only "Move to Bin", open
+Terminal (Applications, Utilities), paste this line, press Return, then open
+Cueline again:
+
+    xattr -dr com.apple.quarantine /Applications/Cueline.app
+
+If it says Apple cannot check it for malicious software, go to System Settings,
+Privacy & Security, scroll down and click Open Anyway. You only need to do this once.
 
 Cueline lives in the menu bar (top right). Drop a script on the strip to start.
 EOF
 hdiutil create -volname "Cueline $VERSION" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DIST/$NAME.dmg" >/dev/null
+
+# Check what people will really get: the zip opened with plain unzip must still pass the signature check.
+CHECK="$(mktemp -d)"
+unzip -q "$DIST/$NAME.zip" -d "$CHECK"
+codesign --verify --strict "$CHECK/Cueline.app"
+[ -z "$(find "$CHECK" -name '._*')" ] || { echo "the zip contains ._ files" >&2; exit 1; }
+rm -rf "$CHECK"
 
 lipo -archs "$BIN"
 ls -1 "$DIST"
