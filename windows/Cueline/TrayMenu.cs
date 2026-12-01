@@ -74,7 +74,7 @@ sealed class TrayMenu : IDisposable
 
     void Build()
     {
-        menu.Items.Clear();
+        Clear(menu.Items);
         var s = app.Settings;
         var st = app.State;
         Add("Open Script...", app.OpenScript, opens: true);
@@ -145,6 +145,15 @@ sealed class TrayMenu : IDisposable
         var it = new ToolStripMenuItem(title, null, (_, _) => app.Perform(a)) { ShortcutKeyDisplayString = s.Combo(a).Display };
         menu.Items.Add(it);
         return it;
+    }
+
+    /// <summary>Empties a menu and disposes what was in it: Clear alone keeps every old item and its submenu's
+    /// window alive, and the menu is rebuilt on every open.</summary>
+    internal static void Clear(ToolStripItemCollection items)
+    {
+        var old = items.Cast<ToolStripItem>().ToList();
+        items.Clear();
+        foreach (var it in old) it.Dispose();   // a menu item disposes its submenu and the submenu's items
     }
 
     /// <summary>A file name shown as is: "&amp;" would otherwise mark a mnemonic.</summary>

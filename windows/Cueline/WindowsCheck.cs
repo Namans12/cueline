@@ -22,6 +22,7 @@ static partial class WindowsCheck
         bool Part(string name) => only is null || only == name;
         if (focus && Part("capture")) await CheckCapture(items);
         if (focus && Part("focus")) await CheckTrayFocus(items);
+        if (Part("menus")) await CheckMenus(items);
         if (Part("recovery")) await CheckRecovery(items);
 
         var failed = items.Count(i => i.Required && !i.Ok);

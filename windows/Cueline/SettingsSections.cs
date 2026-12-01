@@ -51,7 +51,7 @@ sealed partial class SettingsWindow
     {
         if (list.SequenceEqual(recentScripts) && recentMenu.Items.Count == list.Count && list.Count > 0) return;
         recentScripts = [.. list];
-        recentMenu.Items.Clear();
+        TrayMenu.Clear(recentMenu.Items);
         foreach (var r in recentScripts)
         {
             var script = r;
