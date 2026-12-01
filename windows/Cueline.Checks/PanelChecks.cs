@@ -4,7 +4,7 @@ using static Cueline.Checks.Checks;
 namespace Cueline.Checks;
 
 /// <summary>
-/// The Settings control panel's pure parts. The Mac's window-level checks have no Windows counterpart: Windows has
+/// The Settings control panel's pure parts: the playback state, the key recorder and the speech language list. The Mac's window-level checks have no Windows counterpart: Windows has
 /// one topmost band instead of numbered levels, so there is no WindowLevels to check.
 /// </summary>
 static class PanelChecks
@@ -46,6 +46,57 @@ static class PanelChecks
             Expect(StripFailure.Message.Contains("Quit and reopen Cueline"), StripFailure.Message);
             NoDashes(StripFailure.Message);
             NoDashes(StripFailure.Title);
+        });
+
+        Check("the key recorder waits for the real key, cancels on Escape and records a usable combo", () =>
+        {
+            const uint VkControl = 0x11, VkLControl = 0xA2, VkMenu = 0x12, VkShift = 0x10, VkLWin = 0x5B, VkJ = 0x4A, VkF6 = 0x75;
+            foreach (var m in new[] { VkControl, VkLControl, VkMenu, VkShift, VkLWin })
+                Equal(KeyRecorder.Kind.Wait, KeyRecorder.Press(m, ctrl: true, alt: true, shift: false, win: false).Kind, $"modifier 0x{m:X} alone");
+            Equal(KeyRecorder.Kind.Cancel, KeyRecorder.Press(KeyRecorder.VkEscape, false, false, false, false).Kind);
+            Equal(KeyRecorder.Kind.Cancel, KeyRecorder.Press(KeyRecorder.VkEscape, true, true, false, false).Kind, "Escape cancels with modifiers too");
+            var r = KeyRecorder.Press(VkJ, ctrl: true, alt: false, shift: true, win: false);
+            Equal(KeyRecorder.Kind.Recorded, r.Kind);
+            Equal("ctrl+shift+j", r.Combo?.Canonical);
+            Equal("Ctrl+Alt+F6", KeyRecorder.Press(VkF6, true, true, false, false).Combo?.Display);
+            Equal("alt+win+j", KeyRecorder.Press(VkJ, false, true, false, true).Combo?.Canonical);
+        });
+
+        Check("the key recorder says why a key cannot be used, as the Mac does", () =>
+        {
+            var r = KeyRecorder.Press(0x4A, ctrl: false, alt: true, shift: false, win: false);
+            Equal(KeyRecorder.Kind.Refused, r.Kind);
+            Equal(KeyCombo.NeedsCtrlMessage, r.Message, "no Ctrl or Win");
+            Equal(KeyCombo.NeedsCtrlMessage, KeyRecorder.Press(0x20, false, false, false, false).Message, "Space alone");
+            Equal(KeyCombo.UnusableMessage, KeyRecorder.Press(0x09, true, false, false, false).Message, "Ctrl+Tab");
+            Equal(KeyCombo.UnusableMessage, KeyRecorder.Press(0x2E, false, false, false, true).Message, "Win+Delete");
+            Expect(KeyRecorder.Press(0x09, true, false, false, false).Combo is null);
+            NoDashes(KeyRecorder.DuplicateMessage);
+        });
+
+        Check("a refused key says whether another app or a key above has it", () =>
+        {
+            var s = new PresenterSettings();
+            s.Keys[KeyAction.Faster] = "ctrl+alt+space";
+            var combos = s.Combos();
+            IReadOnlyList<KeyAction> refused = [KeyAction.Back, KeyAction.Faster];
+            Equal("", KeyRecorder.Refusal(KeyAction.Toggle, combos, refused), "registered");
+            Equal(KeyCombo.TakenMessage, KeyRecorder.Refusal(KeyAction.Back, combos, refused), "the system refused it");
+            Equal(KeyRecorder.DuplicateMessage, KeyRecorder.Refusal(KeyAction.Faster, combos, refused), "Pause or resume has it");
+            Equal("", KeyRecorder.Refusal(KeyAction.Faster, combos, []), "nothing refused");
+        });
+
+        Check("speech languages are listed by name, sorted, unknown names as is", () =>
+        {
+            var named = SpeechLanguage.Named(["fr-FR", "en-US", "de-DE"]);
+            Equal(3, named.Count);
+            var names = named.Select(n => n.Name).ToArray();
+            Equal(names.OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToArray(), names, "sorted by name");
+            Expect(named.All(n => n.Name.Length > 0 && n.Name != n.Id), string.Join(", ", names));
+            Equal("en-US", named.First(n => n.Name == SpeechLanguage.DisplayName("en-US")).Id);
+            Equal(SpeechLanguage.DisplayName("en-US"), SpeechLanguage.DisplayName("en_US"), "underscore form");
+            Equal("", SpeechLanguage.DisplayName(""));
+            Equal("not a language!", SpeechLanguage.DisplayName("not a language!"));
         });
     }
 }

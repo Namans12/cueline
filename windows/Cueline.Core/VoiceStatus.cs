@@ -69,6 +69,23 @@ public static class SpeechLanguage
         return Choose(system, supported);
     }
 
+    /// <summary>The Settings list: each culture name with its name for people ("English (United States)", in the
+    /// system's language), sorted by that name. A name the system does not know is shown as is.</summary>
+    public static IReadOnlyList<(string Id, string Name)> Named(IEnumerable<string> ids) =>
+        ids.Select(id => (id, DisplayName(id))).OrderBy(n => n.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    public static string DisplayName(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return id;
+        try
+        {
+            var name = CultureInfo.GetCultureInfo(id.Replace('_', '-')).DisplayName;
+            return string.IsNullOrWhiteSpace(name) ? id : name;
+        }
+        catch (CultureNotFoundException) { return id; }
+        catch (ArgumentException) { return id; }
+    }
+
     /// <summary>Language and region subtags, normalised ("fr", "FR"); a script subtag (zh-Hans-CN) is skipped.</summary>
     static (string Lang, string? Region) Parts(string name)
     {
