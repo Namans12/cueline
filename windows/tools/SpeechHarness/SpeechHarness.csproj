@@ -17,5 +17,7 @@
   <ItemGroup>
     <!-- The app's own RunningTranscript, so the harness maps results exactly as the app will. -->
     <ProjectReference Include="..\..\Cueline.Core\Cueline.Core.csproj" />
+    <!-- The "app" engine: the app's own recogniser session, the very file Cueline.exe compiles. -->
+    <Compile Include="..\..\Cueline\Speech\VoskSession.cs" Link="App\VoskSession.cs" />
   </ItemGroup>
 </Project>

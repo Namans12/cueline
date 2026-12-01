@@ -8,6 +8,9 @@ never used):
   `SpeechRecognitionEngine` and `DictationGrammar` from `System.Speech`. Installed with Windows.
 - `--engine vosk`: Vosk 0.3.38 (NuGet `Vosk`) with the small English model `vosk-model-small-en-us-0.15`, free
   dictation. Needs the model in `windows\models\` (git-ignored; see "Vosk model" below).
+- `--engine app`: the app's own recogniser session (`windows\Cueline\Speech\VoskSession.cs`, compiled into the
+  harness, with `VoskResults` from `Cueline.Core`), fed the WAV in the app's 100 ms chunks instead of the
+  microphone. Same model.
 
 ## Run it
 
@@ -38,8 +41,8 @@ Options for `SpeechHarness` (before any script names; default: every `speech-scr
 
 | Option | Default | What it does |
 |---|---|---|
-| `--engine sapi\|vosk` | sapi | which recogniser |
-| `--out DIR` | `%TEMP%\cueline-speech-harness` (`-vosk` for Vosk) | where the WAVs and JSONs go (refused inside the repo) |
+| `--engine sapi\|vosk\|app` | sapi | which recogniser (`app`: the app's own Vosk session) |
+| `--out DIR` | `%TEMP%\cueline-speech-harness` (`-vosk` or `-app`) | where the WAVs and JSONs go (refused inside the repo) |
 | `--voice NAME` | Microsoft David Desktop | e.g. `"Microsoft Zira Desktop"` |
 | `--rate N` | -3 | synthesiser rate; -3 is about 155 wpm, a presenter's pace (0 is about 215 wpm) |
 | `--hz N`, `--gap MS` | 16000, 450 | sample rate of the WAV; pause after each line |
