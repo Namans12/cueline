@@ -49,6 +49,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         tray = new TrayMenu(this);
         tray.MenuOpen += open => keeper.Held = open;
         statusClear.Tick += (_, _) => { statusClear.Stop(); Send("setStatus", ""); };
+        WatchDisplays();
     }
 
     // ---- state ----
@@ -243,6 +244,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     public void Dispose()
     {
+        StopWatchingDisplays();
         statusClear.Dispose();
         tray.Dispose();
         keeper.Dispose();

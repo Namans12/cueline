@@ -71,6 +71,22 @@ public static class Geometry
         return DefaultFrame(primaryWorkArea, DefaultHeight(textSize), scale: scale);
     }
 
+    /// <summary>The strip after the monitors changed while it runs (one unplugged, a resolution or layout change):
+    /// null while its top-centre point is still on some work area (the rule ValidFrame uses at start). Otherwise
+    /// it moves where InitialFrame puts a new strip, near the top of the primary work area and centred, keeping its
+    /// size in DIPs (`frameScale` is the DPI scale it was sized at, `primaryScale` the primary monitor's), never
+    /// below the minimum size nor larger than that work area.</summary>
+    public static RectD? Rescue(RectD frame, double frameScale, IReadOnlyList<RectD> workAreas, RectD primaryWorkArea,
+                                double primaryScale, double textSize)
+    {
+        if (workAreas.Any(w => w.Contains(new PointD(frame.MidX, frame.Top)))) return null;
+        var minH = MinHeight(textSize);
+        var maxH = Math.Max(minH, primaryWorkArea.Height / primaryScale - TopGap);
+        var height = Math.Clamp(frame.Height / frameScale, minH, maxH);
+        var width = Math.Max(MinWidth, frame.Width / frameScale);
+        return DefaultFrame(primaryWorkArea, height, width, primaryScale);
+    }
+
     /// <summary>The height is the user's; it only grows (downward) when the text size needs more room.</summary>
     public static RectD FitMinHeight(RectD frame, double textSize, double scale = 1)
     {

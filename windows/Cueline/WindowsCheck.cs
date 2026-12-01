@@ -24,6 +24,7 @@ static partial class WindowsCheck
         if (focus && Part("focus")) await CheckTrayFocus(items);
         if (Part("menus")) await CheckMenus(items);
         if (Part("recovery")) await CheckRecovery(items);
+        if (Part("displays")) await CheckDisplays(items);
         if (Part("startup")) await CheckNoRuntime(items);
 
         var failed = items.Count(i => i.Required && !i.Ok);

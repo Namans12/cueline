@@ -37,6 +37,22 @@ static class GeometryChecks
             Expect(big.Width == 1440 - 64 && big.Top == work.Top + 16, "scaled for a high-DPI monitor: " + big);
         });
 
+        Check("a monitor unplugged while running: the strip moves to the primary screen, same size in DIPs", () =>
+        {
+            var primary = new RectD(0, 0, 1920, 1040);
+            var second = new RectD(1920, 0, 2560, 1400);
+            var onSecond = new RectD(2400, 100, 1200, 300);   // at 150% on the second monitor: 800 x 200 DIPs
+            Equal<RectD?>(null, Geometry.Rescue(onSecond, 1.5, [primary, second], primary, 1, 28), "still on a screen: left alone");
+            var moved = Geometry.Rescue(onSecond, 1.5, [primary], primary, 1, 28)!.Value;
+            Equal(new RectD(560, 8, 800, 200), moved, "centred near the top of the primary screen at 100%");
+            var hiDpi = Geometry.Rescue(onSecond, 1.5, [primary], primary, 2, 28)!.Value;
+            Expect(hiDpi.Width == 1600 && hiDpi.Height == 400 && hiDpi.Top == 16, "at 200%: " + hiDpi);
+            var huge = Geometry.Rescue(new RectD(-5000, 0, 4000, 3000), 1, [primary], primary, 1, 28)!.Value;
+            Expect(huge.Width == 1920 - 32 && huge.Bottom <= primary.Bottom, "never larger than the work area: " + huge);
+            var tiny = Geometry.Rescue(new RectD(-5000, 0, 100, 20), 1, [primary], primary, 1, 28)!.Value;
+            Expect(tiny.Width == Geometry.MinWidth && tiny.Height == Geometry.MinHeight(28), "never below the minimum: " + tiny);
+        });
+
         Check("stored frame is validated", () =>
         {
             RectD[] screens = [Screen];
