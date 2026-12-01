@@ -41,7 +41,7 @@ sealed class StripWeb : IDisposable
     /// failed. Every one counts toward the restart budget.</summary>
     public event Action? Died;
     /// <summary>The page could not be loaded at all.</summary>
-    public event Action<string>? Unusable;
+    public event Action<StripProblem, string>? Unusable;
     /// <summary>The page finished a navigation (true when it succeeded).</summary>
     public event Action<bool>? Navigated;
 
@@ -65,7 +65,7 @@ sealed class StripWeb : IDisposable
     {
         if (!File.Exists(Path.Combine(WebFolder, "strip.html")))
         {
-            Unusable?.Invoke("the app has no web folder");
+            Unusable?.Invoke(StripProblem.MissingFiles, "the app has no web folder");
             return;
         }
         try
@@ -93,7 +93,7 @@ sealed class StripWeb : IDisposable
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             if (restart) await RestartFailed(e);
-            else Unusable?.Invoke("WebView2 could not start (" + e.Message + ")");
+            else Unusable?.Invoke(StripProblem.NoRuntime, "WebView2 could not start (" + e.Message + ")");
         }
     }
 

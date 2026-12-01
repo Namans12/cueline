@@ -80,4 +80,31 @@ public static class StripFailure
 {
     public const string Title = "The Cueline strip stopped working.";
     public const string Message = "Quit and reopen Cueline to bring it back. Your script and its place are saved.";
+
+    /// <summary>WebView2 could not start at all (its runtime is missing or broken): reopening will not help.</summary>
+    public const string RuntimeTitle = "The Cueline strip can't start.";
+    public const string RuntimeMessage =
+        "Cueline needs the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and current Windows 10. " +
+        "Install it from Microsoft, then open Cueline again.";
+
+    /// <summary>The strip's page is not next to Cueline.exe.</summary>
+    public const string FilesMessage = "Some of Cueline's files are missing. Install Cueline again, then open it.";
+
+    public static (string Title, string Message) For(StripProblem p) => p switch
+    {
+        StripProblem.NoRuntime => (RuntimeTitle, RuntimeMessage),
+        StripProblem.MissingFiles => (RuntimeTitle, FilesMessage),
+        _ => (Title, Message),
+    };
+}
+
+/// <summary>Why the strip cannot be shown in this run.</summary>
+public enum StripProblem
+{
+    /// <summary>Its page kept stopping (RestartBudget).</summary>
+    Stopped,
+    /// <summary>WebView2 could not start the first time.</summary>
+    NoRuntime,
+    /// <summary>The page's files are missing.</summary>
+    MissingFiles,
 }

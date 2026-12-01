@@ -48,6 +48,20 @@ static class PanelChecks
             NoDashes(StripFailure.Title);
         });
 
+        Check("when WebView2 can't start at all, the message says to install it, not to reopen", () =>
+        {
+            Equal((StripFailure.Title, StripFailure.Message), StripFailure.For(StripProblem.Stopped));
+            var (title, message) = StripFailure.For(StripProblem.NoRuntime);
+            Expect(message.Contains("Microsoft Edge WebView2 Runtime") && !message.Contains("Quit and reopen"), message);
+            Expect(StripFailure.For(StripProblem.MissingFiles).Message.Contains("Install Cueline again"));
+            foreach (var p in Enum.GetValues<StripProblem>())
+            {
+                NoDashes(StripFailure.For(p).Title);
+                NoDashes(StripFailure.For(p).Message);
+            }
+            NoDashes(title);
+        });
+
         Check("the key recorder waits for the real key, cancels on Escape and records a usable combo", () =>
         {
             const uint VkControl = 0x11, VkLControl = 0xA2, VkMenu = 0x12, VkShift = 0x10, VkLWin = 0x5B, VkJ = 0x4A, VkF6 = 0x75;

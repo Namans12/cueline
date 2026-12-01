@@ -70,14 +70,14 @@ public sealed partial class PresenterApp
 
     /// <summary>The page cannot be shown again in this run: hide the strip so no invisible window is left, and
     /// tell the user once.</summary>
-    void GiveUp(string why)
+    void GiveUp(string why, StripProblem problem = StripProblem.Stopped)
     {
         Log.Write("the strip cannot be shown: " + why);
         if (!StripUsable) return;
         StripUsable = false;
         window.HideStrip();
         RaiseChanged();
-        window.BeginInvoke(ShowStripFailure);   // not from inside WebView2's callback
+        window.BeginInvoke(() => ShowStripFailure(problem));   // not from inside WebView2's callback
     }
 
     // ---- drops ----

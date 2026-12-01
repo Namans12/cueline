@@ -15,6 +15,8 @@ public sealed partial class PresenterApp
     /// <summary>Set while Settings closes for Open Script: closing it must not hand focus back yet.</summary>
     bool holdReturn;
     bool failureShown;
+    /// <summary>The give-up message shown to the user, if any (for the windows check).</summary>
+    internal string? FailureMessage { get; private set; }
 
     /// <summary>Call before one of Cueline's windows takes focus.</summary>
     public void RememberFrontmost()
@@ -124,17 +126,19 @@ public sealed partial class PresenterApp
         SpeechLanguage.Resolve(settings.SpeechLocale, System.Globalization.CultureInfo.CurrentUICulture.Name, offline);
 
     /// <summary>Tells the user, once, that the strip is gone for this run and how to get it back.</summary>
-    void ShowStripFailure()
+    void ShowStripFailure(StripProblem problem)
     {
         if (failureShown) return;
         failureShown = true;
+        var (title, message) = StripFailure.For(problem);
+        FailureMessage = message;
         RememberFrontmost();
         var quit = new TaskDialogButton("Quit Cueline");
         var page = new TaskDialogPage
         {
             Caption = "Cueline",
-            Heading = StripFailure.Title,
-            Text = StripFailure.Message,
+            Heading = title,
+            Text = message,
             Icon = TaskDialogIcon.Warning,
             Buttons = { TaskDialogButton.OK, quit },
             DefaultButton = TaskDialogButton.OK,

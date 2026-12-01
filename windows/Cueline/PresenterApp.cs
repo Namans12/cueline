@@ -92,7 +92,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         window.FileDropped += Dropped;
         web.Message += json => Run(session.Message(json));
         web.Died += () => Run(session.Died(Environment.TickCount64 / 1000.0));
-        web.Unusable += why => GiveUp(why);
+        web.Unusable += (problem, why) => GiveUp(why, problem);
 
         RefusedKeys = hotKeys.Register(settings.Combos());
         ApplyLook();

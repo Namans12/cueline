@@ -100,6 +100,31 @@ static partial class WindowsCheck
         }
     }
 
+    /// <summary>WebView2 pointed at an empty folder for its runtime (in this process only), as on a PC without it:
+    /// the strip is not shown and the message says to install the runtime.</summary>
+    static async Task CheckNoRuntime(List<Item> items)
+    {
+        const string Var = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER";
+        var empty = Directory.CreateTempSubdirectory("cueline-no-webview2-");
+        var old = Environment.GetEnvironmentVariable(Var);
+        Environment.SetEnvironmentVariable(Var, empty.FullName);
+        try
+        {
+            CloseFailureAlert();
+            using var s = await TestStrip.Start();
+            await Until(() => s.App.FailureMessage is not null, 10000);
+            var ok = !s.App.StripUsable && s.App.FailureMessage == StripFailure.RuntimeMessage;
+            items.Add(new("no WebView2 runtime: the strip is not shown and the message says to install it",
+                $"usable={YesNo(s.App.StripUsable)} message=\"{s.App.FailureMessage}\"", ok));
+            await Pump(1000);   // the timer closes the alert
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Var, old);
+            try { empty.Delete(); } catch (IOException) { }
+        }
+    }
+
     static async Task<bool> Until(Func<bool> condition, int ms)
     {
         var until = Environment.TickCount64 + ms;
