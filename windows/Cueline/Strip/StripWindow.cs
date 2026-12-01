@@ -65,6 +65,7 @@ sealed class StripWindow : Form
     }
 
     bool placing;
+    const int WM_GETDPISCALEDSIZE = 0x02E4;
 
     /// <summary>Moves the window without changing its size, activation or z-order.</summary>
     public void MoveTo(Point p) =>
@@ -111,6 +112,11 @@ sealed class StripWindow : Form
         {
             case Win32.WM_MOUSEACTIVATE:
                 m.Result = Win32.MA_NOACTIVATE;
+                return;
+            case WM_GETDPISCALEDSIZE:
+                // Not handled here, so Windows scales the size linearly with the DPI (WinForms would keep the old
+                // size, since AutoScaleMode is None): the strip keeps its size in DIPs on every monitor.
+                m.Result = IntPtr.Zero;
                 return;
             case Win32.WM_DPICHANGED:
                 // Dragged to a monitor with another DPI: take the size Windows suggests (the same size in DIPs). A frame

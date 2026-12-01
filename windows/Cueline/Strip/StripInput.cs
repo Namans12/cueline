@@ -20,6 +20,7 @@ sealed class StripInput
     Zone pressZone;
     bool pressed, dragging;
     Point pressScreen, pressClient;
+    PointF grabDip;   // where the window was grabbed, in DIPs from its top-left corner
     Rectangle pressFrame;
     long pressTicks;
 
@@ -57,6 +58,7 @@ sealed class StripInput
         pressZone = ZoneAt(e.Location);
         pressScreen = Cursor.Position;
         pressClient = e.Location;
+        grabDip = new PointF((float)(e.X / window.DpiScale), (float)(e.Y / window.DpiScale));
         pressFrame = window.Bounds;
         pressTicks = Environment.TickCount64;
         window.Capture = true;
@@ -85,8 +87,13 @@ sealed class StripInput
             return;
         }
         if (!dragging && Math.Sqrt(dx * dx + dy * dy) > Slop * window.DpiScale) dragging = true;
-        // Moves only: crossing to a monitor with another DPI resizes the window (WM_DPICHANGED), and that size stays.
-        if (dragging) window.MoveTo(new Point(pressFrame.X + dx, pressFrame.Y + dy));
+        // Moves only: crossing to a monitor with another DPI resizes the window (WM_DPICHANGED), and the point that
+        // was grabbed stays under the mouse at the new scale.
+        if (dragging)
+        {
+            var s = window.DpiScale;
+            window.MoveTo(new Point(now.X - (int)Math.Round(grabDip.X * s), now.Y - (int)Math.Round(grabDip.Y * s)));
+        }
     }
 
     void Up(object? sender, MouseEventArgs e)
