@@ -9,7 +9,7 @@ static class Program
     /// Cueline.exe --self-check [file]   checks the strip window and its page, prints the result, exits 0 when all is right
     /// Cueline.exe --settings-snapshot f  draws the Settings window (never shown) into a PNG and exits
     /// Cueline.exe --speech-check [file] what Follow my voice would use (model, libvosk, microphone), exits 0 when ready
-    /// Cueline.exe --windows-check [file] verification by hand: opens Cueline's own menus and dialogs for a moment, exits 0 when all is right
+    /// Cueline.exe --windows-check [file] [--no-focus]  verification by hand (README): exits 0 when all is right
     /// Cueline.exe --show-in-capture     verification only: the strip shows in screenshots (the self-check fails with it)
     /// </summary>
     [STAThread]
@@ -31,7 +31,7 @@ static class Program
         }
         var windows = Array.IndexOf(args, "--windows-check");
         if (windows >= 0)
-            return RunLoop(() => WindowsCheck.RunAsync(windows + 1 < args.Length && !args[windows + 1].StartsWith("--") ? args[windows + 1] : null));
+            return RunLoop(() => WindowsCheck.RunAsync(windows + 1 < args.Length && !args[windows + 1].StartsWith("--") ? args[windows + 1] : null, args));
         var speech = Array.IndexOf(args, "--speech-check");
         if (speech >= 0)
             return Speech.SpeechCheck.Run(speech + 1 < args.Length && !args[speech + 1].StartsWith("--") ? args[speech + 1] : null);

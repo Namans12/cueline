@@ -1,3 +1,4 @@
+using Cueline.Core;
 using Cueline.Native;
 using Microsoft.Web.WebView2.Core;
 
@@ -36,7 +37,8 @@ sealed class StripWeb : IDisposable
 
     /// <summary>A message the page posted, as JSON.</summary>
     public event Action<string>? Message;
-    /// <summary>The page's web content stopped (its renderer or the browser process exited or hung).</summary>
+    /// <summary>The page's web content stopped (its renderer or the browser process exited), or starting it again
+    /// failed. Every one counts toward the restart budget.</summary>
     public event Action? Died;
     /// <summary>The page could not be loaded at all.</summary>
     public event Action<string>? Unusable;
@@ -57,8 +59,9 @@ sealed class StripWeb : IDisposable
     public int Blocked { get; private set; }
     public string? LastBlocked { get; private set; }
 
-    /// <summary>Makes the environment and the visual on the window and loads the page.</summary>
-    public async Task StartAsync()
+    /// <summary>Makes the environment and the visual on the window and loads the page. At first start a failure
+    /// makes the strip unusable (Unusable); on a restart it counts as the page dying again.</summary>
+    public async Task StartAsync(bool restart = false)
     {
         if (!File.Exists(Path.Combine(WebFolder, "strip.html")))
         {
@@ -67,18 +70,30 @@ sealed class StripWeb : IDisposable
         }
         try
         {
+            if (restart && FailRestartsForCheck > 0)
+            {
+                FailRestartsForCheck--;
+                throw new InvalidOperationException("a restart failed on purpose (--windows-check)");
+            }
             var options = new CoreWebView2EnvironmentOptions(NoNetworkArguments)
             {
                 EnableTrackingPrevention = false,       // its lists come from the network
                 IsCustomCrashReportingEnabled = true,   // crash dumps stay on this PC instead of going to Microsoft
                 AreBrowserExtensionsEnabled = false,
             };
-            env ??= await CoreWebView2Environment.CreateAsync(null, UserDataFolder, options);
+            if (env is null)
+            {
+                env = await CoreWebView2Environment.CreateAsync(null, UserDataFolder, options);
+                var gone = new TaskCompletionSource();
+                env.BrowserProcessExited += (_, _) => gone.TrySetResult();
+                exited = gone.Task;
+            }
             await CreateViewAsync();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Unusable?.Invoke("WebView2 could not start (" + e.Message + ")");
+            if (restart) await RestartFailed(e);
+            else Unusable?.Invoke("WebView2 could not start (" + e.Message + ")");
         }
     }
 
@@ -138,35 +153,68 @@ sealed class StripWeb : IDisposable
 
     void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
-        switch (e.ProcessFailedKind)
+        var failure = e.ProcessFailedKind switch
         {
-            case CoreWebView2ProcessFailedKind.BrowserProcessExited:
-                // Every view of this environment is gone: a new environment and view are made on Reload.
+            CoreWebView2ProcessFailedKind.BrowserProcessExited => WebFailure.BrowserExited,
+            CoreWebView2ProcessFailedKind.RenderProcessExited => WebFailure.RendererExited,
+            CoreWebView2ProcessFailedKind.RenderProcessUnresponsive => WebFailure.RendererUnresponsive,
+            _ => WebFailure.Other,
+        };
+        switch (WebFailures.For(failure))
+        {
+            case WebRecovery.NewEnvironment:
+                // Every view of this environment is gone. The new environment is made on Reload, once the old one's
+                // processes have all exited and let go of the user data folder (or after a few seconds).
+                restartAfter = exited;
                 DropView();
                 env = null;
                 Died?.Invoke();
                 break;
-            case CoreWebView2ProcessFailedKind.RenderProcessExited:
-            case CoreWebView2ProcessFailedKind.RenderProcessUnresponsive:
+            case WebRecovery.Reload:
                 Died?.Invoke();
+                break;
+            default:
+                if (failure == WebFailure.RendererUnresponsive) Log.Write("the strip's page is not responding");
                 break;
         }
     }
 
-    /// <summary>Loads the page from the start (after its web content stopped).</summary>
+    /// <summary>Loads the page from the start (after its web content stopped). A new environment or view that
+    /// cannot be made counts as the page dying again (Died, so RestartBudget decides), a moment later.</summary>
     public async void Reload()
     {
         try
         {
-            if (comp is null) { await StartAsync(); return; }
+            if (comp is null)
+            {
+                await Task.WhenAny(restartAfter, Task.Delay(ExitWaitMs));
+                await StartAsync(restart: true);
+                return;
+            }
             comp.CoreWebView2.Navigate(PageUrl);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             // The view itself is broken (for example its browser process went away): make a new one.
             DropView();
-            await StartAsync();
+            await StartAsync(restart: true);
         }
+    }
+
+    const int ExitWaitMs = 3000, RetryMs = 1000;
+    /// <summary>Completes when the current environment's processes have all exited (BrowserProcessExited).</summary>
+    Task exited = Task.CompletedTask;
+    Task restartAfter = Task.CompletedTask;
+
+    /// <summary>Verification only (`--windows-check`): this many restarts fail as if WebView2 could not start.</summary>
+    internal static int FailRestartsForCheck;
+
+    async Task RestartFailed(Exception e)
+    {
+        Log.Write("the strip's page could not be started again: " + e.Message);
+        DropView();
+        await Task.Delay(RetryMs);
+        Died?.Invoke();
     }
 
     void DropView()

@@ -3,20 +3,22 @@ using Cueline.Windows;
 namespace Cueline;
 
 /// <summary>
-/// `Cueline.exe --windows-check [file]`: verification only, run by hand (not by build.ps1), because it opens real
-/// windows of Cueline's own on the screen for a moment (a menu, a drop-down, the Open dialog, an alert), and the
-/// dialogs take focus while they are up. It never clicks or types anywhere; every window is closed by the check
-/// itself. The settings are never written. Exits 0 only when every required item is right.
+/// `Cueline.exe --windows-check [file] [--no-focus]`: verification only, run by hand (not by build.ps1), because it
+/// opens real windows of Cueline's own on the screen for a moment (a menu, a drop-down, the Open dialog, an alert),
+/// and the dialogs take focus while they are up (`--no-focus` leaves those out). It never clicks or types anywhere;
+/// every window is closed by the check itself, and only the strip's own WebView2 processes are ended. The settings
+/// are never written. Exits 0 only when every required item is right.
 /// </summary>
 static partial class WindowsCheck
 {
     sealed record Item(string Name, string Value, bool Ok, bool Required = true);
 
-    public static async Task<int> RunAsync(string? outFile)
+    public static async Task<int> RunAsync(string? outFile, string[] args)
     {
         var items = new List<Item>();
         CaptureGuard.WatchOurWindows();
-        await CheckCapture(items);
+        if (!args.Contains("--no-focus")) await CheckCapture(items);
+        await CheckRecovery(items);
 
         var failed = items.Count(i => i.Required && !i.Ok);
         var lines = new List<string> { "Cueline windows check" };

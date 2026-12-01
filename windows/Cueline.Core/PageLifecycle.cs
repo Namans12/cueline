@@ -49,6 +49,32 @@ public sealed class RestartBudget(int limit = 3, double window = 60)
     }
 }
 
+/// <summary>Which of the page's WebView2 processes failed (the CoreWebView2ProcessFailedKind values that matter).</summary>
+public enum WebFailure { BrowserExited, RendererExited, RendererUnresponsive, Other }
+
+/// <summary>What the strip does about a failed process.</summary>
+public enum WebRecovery
+{
+    /// <summary>Nothing, and not counted toward RestartBudget.</summary>
+    None,
+    /// <summary>Count it (PageSession.Died) and load the page again in the same view.</summary>
+    Reload,
+    /// <summary>Count it and, once the old browser process has fully exited, make a new environment and view.</summary>
+    NewEnvironment,
+}
+
+public static class WebFailures
+{
+    /// <summary>Only a process that ended counts, as on the Mac (WebKit reports a web process that terminated, not
+    /// one that hangs). A renderer that stops responding is left alone: if it ends, RendererExited follows.</summary>
+    public static WebRecovery For(WebFailure f) => f switch
+    {
+        WebFailure.BrowserExited => WebRecovery.NewEnvironment,
+        WebFailure.RendererExited => WebRecovery.Reload,
+        _ => WebRecovery.None,
+    };
+}
+
 /// <summary>What the app tells the user, once, when it gives up on the strip.</summary>
 public static class StripFailure
 {

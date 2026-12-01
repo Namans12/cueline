@@ -26,6 +26,23 @@ static class PageChecks
             Equal(LoadedStep.Restart, PageLifecycle.Step(PagePhase.Live, hasPending: false), "a reload's sample must not stay up");
         });
 
+        Check("only a web process that ended counts toward the budget; a hung renderer does not (as on the Mac)", () =>
+        {
+            Equal(WebRecovery.NewEnvironment, WebFailures.For(WebFailure.BrowserExited));
+            Equal(WebRecovery.Reload, WebFailures.For(WebFailure.RendererExited));
+            Equal(WebRecovery.None, WebFailures.For(WebFailure.RendererUnresponsive));
+            Equal(WebRecovery.None, WebFailures.For(WebFailure.Other));
+        });
+
+        Check("a restart that fails counts as one more death, so the budget still decides when to give up", () =>
+        {
+            var page = Session(new PresenterSettings());
+            var at = 0.0;
+            // The browser process ends, then making the new environment fails twice: three deaths, three tries.
+            for (var i = 0; i < 3; i++) Expect(page.Died(at += 1).Single() is C.Reload, $"try {i + 1}");
+            Expect(page.Died(at += 1).Single() is C.GiveUp, "a fourth within the minute gives up");
+        });
+
         Check("the page is started again at most 3 times a minute, then the app gives up", () =>
         {
             var b = new RestartBudget();
