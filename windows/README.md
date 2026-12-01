@@ -78,6 +78,7 @@ Each prints a report (to the file if you give one) and exits 0 when all is well:
 
 - `Cueline.exe --self-check [file]`: checks the strip window (hidden from capture, never takes focus, always on top), the WebView2 runtime, the page, the tray menu, the keys and the speech model.
 - `Cueline.exe --speech-check [file]`: what Follow my voice would use: the model, whether the speech library loads it, the microphone privacy settings and the default microphone (opened and closed at once; nothing is recorded).
+- `Cueline.exe --windows-check [file]`: opens Cueline's own menus, a drop-down, a tooltip, an alert and the Open dialog for a moment, closes them by itself, and checks that each was hidden from capture before it first showed. The dialogs take focus while they are up, so run it when you are not typing.
 - `Cueline.exe --settings-snapshot settings.png`: draws the Settings window into a PNG without showing it.
 
 ## Build from source

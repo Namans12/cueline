@@ -43,6 +43,7 @@ static partial class SelfCheck
         var excluded = affinity == Win32.WDA_EXCLUDEFROMCAPTURE;
         items.Add(new("display affinity", $"0x{affinity:X} EXCLUDEFROMCAPTURE={YesNo(excluded)}", excluded));
         items.Add(new("--show-in-capture", CaptureGuard.ShowInCapture ? "set (verification only)" : "not set", !CaptureGuard.ShowInCapture));
+        items.Add(new("other windows excluded before they show", YesNo(CaptureGuard.ExcludesBeforeShow), CaptureGuard.ExcludesBeforeShow || CaptureGuard.ShowInCapture));
         if (app.CaptureProblem is { } why) items.Add(new("capture problem", why, false));
 
         items.Add(new("webview2 runtime", app.Web.RuntimeVersion ?? "none", app.Web.RuntimeVersion is not null));

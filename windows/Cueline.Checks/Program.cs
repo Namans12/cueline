@@ -13,5 +13,6 @@ SpeechChecks.Run();
 PanelChecks.Run();
 LookChecks.Run();
 PageChecks.Run();
+WindowChecks.Run();
 
 return Checks.Summary();

@@ -36,6 +36,9 @@ static class Win32
 
     public const int MONITOR_DEFAULTTONEAREST = 2;
 
+    public const int WH_CALLWNDPROC = 4;
+    public const int WM_SHOWWINDOW = 0x0018, WM_WINDOWPOSCHANGING = 0x0046, WM_WINDOWPOSCHANGED = 0x0047;
+
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
 
@@ -82,6 +85,27 @@ static class Win32
 
     [DllImport("user32.dll")]
     public static extern bool UnhookWinEvent(IntPtr hook);
+
+    public delegate IntPtr HookProc(int code, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern IntPtr SetWindowsHookEx(int id, HookProc proc, IntPtr module, uint thread);
+
+    [DllImport("user32.dll")]
+    public static extern bool UnhookWindowsHookEx(IntPtr hook);
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr CallNextHookEx(IntPtr hook, int code, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("kernel32.dll")]
+    public static extern uint GetCurrentThreadId();
+
+    /// <summary>What a WH_CALLWNDPROC hook is given: a message sent to a window, before its window procedure runs.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CWPSTRUCT { public IntPtr lParam, wParam; public uint message; public IntPtr hwnd; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct WINDOWPOS { public IntPtr hwnd, hwndInsertAfter; public int x, y, cx, cy; public uint flags; }
 
     [DllImport("user32.dll")]
     public static extern IntPtr MonitorFromRect(ref RECT r, int flags);
