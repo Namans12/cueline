@@ -4,8 +4,12 @@ using System.Speech.Recognition;
 namespace SpeechHarness;
 
 /// One recogniser result. T: the audio time (seconds) by which it was available. EnginePos: the recogniser's
-/// audio position when the event was handled. ResultStart/ResultEnd: the result's own audio span, when given.
-public record Ev(string Kind, double T, string Text, double EnginePos, double? ResultStart, double? ResultEnd);
+/// audio position when the event was handled (Vosk: the audio fed so far). ResultStart/ResultEnd: the result's own
+/// audio span, when given. Words: each word's audio span, when the engine gives them (Vosk; SAPI partials do not).
+public record Ev(string Kind, double T, string Text, double EnginePos, double? ResultStart, double? ResultEnd,
+    List<WordSpan>? Words = null);
+
+public record WordSpan(string W, double S, double E);
 
 /// SAPI dictation on this PC only: System.Speech's in-process SpeechRecognitionEngine, never the shared recogniser
 /// and never Windows.Media.SpeechRecognition (which uses an online service).
@@ -37,6 +41,7 @@ public static class Recognise
 
         var events = new List<Ev>();
         var done = new ManualResetEventSlim();
+        var cpu = new CpuMeter();
         void Add(string kind, RecognitionResult? r)
         {
             double enginePos = eng.RecognizerAudioPosition.TotalSeconds;
@@ -61,6 +66,7 @@ public static class Recognise
 
         var info = new Dictionary<string, object>
         {
+            ["engine"] = "sapi",
             ["recogniser"] = ri.Id,
             ["ended"] = ended ?? "timed out",
             ["culture"] = ri.Culture.Name,
@@ -71,6 +77,7 @@ public static class Recognise
             ["babbleTimeoutMs"] = eng.BabbleTimeout.TotalMilliseconds,
             ["initialSilenceTimeoutMs"] = eng.InitialSilenceTimeout.TotalMilliseconds,
         };
+        cpu.Report(info);
         foreach (var n in SettingNames)
         {
             try { info[n] = eng.QueryRecognizerSetting(n); } catch (Exception ex) { info[n] = "n/a: " + ex.GetType().Name; }

@@ -1,14 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Speech harness for Follow my voice: synthesises a script, recognises it offline with SAPI dictation
-       (System.Speech, on this PC only) and writes what the strip page would receive. See ../README.md. -->
+  <!-- Speech harness for Follow my voice: synthesises a script, recognises it offline (SAPI dictation through
+       System.Speech, or Vosk with a local model, on this PC only) and writes what the strip page would receive.
+       See ../README.md. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <InvariantGlobalization>false</InvariantGlobalization>
+    <PlatformTarget>x64</PlatformTarget>   <!-- Vosk ships a win-x64 native DLL only -->
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.Speech" Version="8.0.0" />
+    <PackageReference Include="Vosk" Version="0.3.38" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The app's own RunningTranscript, so the harness maps results exactly as the app will. -->
+    <ProjectReference Include="..\..\Cueline.Core\Cueline.Core.csproj" />
   </ItemGroup>
 </Project>

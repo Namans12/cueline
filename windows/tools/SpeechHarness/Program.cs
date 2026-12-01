@@ -5,7 +5,11 @@ namespace SpeechHarness;
 
 public sealed class Options
 {
-    public string Out = Path.Combine(Path.GetTempPath(), "cueline-speech-harness");
+    public string? Out;   // default %TEMP%\cueline-speech-harness (SAPI) or ...-vosk
+    public string Engine = "sapi";
+    public string Model = "";   // default <repo>\windows\modelsosk-model-small-en-us-0.15
+    public int ChunkMs = 100;
+    public bool ScriptGrammar, PartialWords;
     public bool FileInput;
     public int Hz = 16000, Rate = -3, GapMs = 450;   // rate -3: David reads at about 155 wpm, a presenter's pace
     public string? Voice;
@@ -23,6 +27,11 @@ public sealed class Options
             {
                 case "--out": o.Out = Path.GetFullPath(Next()); break;
                 case "--file": o.FileInput = true; break;
+                case "--engine": o.Engine = Next().ToLowerInvariant(); break;
+                case "--model": o.Model = Path.GetFullPath(Next()); break;
+                case "--chunk-ms": o.ChunkMs = int.Parse(Next()); break;
+                case "--script-grammar": o.ScriptGrammar = true; break;
+                case "--partial-words": o.PartialWords = true; break;
                 case "--hz": o.Hz = int.Parse(Next()); break;
                 case "--rate": o.Rate = int.Parse(Next()); break;
                 case "--gap": o.GapMs = int.Parse(Next()); break;
@@ -35,12 +44,18 @@ public sealed class Options
                     o.Says.Add(Path.GetFullPath(a)); break;
             }
         }
+        if (o.Engine is not ("sapi" or "vosk")) throw new ArgumentException("--engine is sapi or vosk");
+        if (o.Engine == "sapi" && (o.ScriptGrammar || o.PartialWords || o.Model.Length > 0))
+            throw new ArgumentException("--model, --script-grammar and --partial-words are for --engine vosk");
+        if (o.Engine == "vosk" && o.FileInput) throw new ArgumentException("--file is for --engine sapi");
+        o.Out ??= Path.Combine(Path.GetTempPath(), o.Engine == "sapi" ? "cueline-speech-harness" : "cueline-speech-harness-vosk");
         return o;
     }
 }
 
 /// Usage: SpeechHarness [options] [case.say.txt ...]  (default: every *.say.txt in windows/tools/speech-scripts)
-/// Writes <name>.wav and <name>.json per case into --out (default %TEMP%\cueline-speech-harness).
+/// --engine sapi (default) or vosk. Writes <name>.wav and <name>.json per case into --out (default
+/// %TEMP%\cueline-speech-harness, or %TEMP%\cueline-speech-harness-vosk for Vosk).
 public static class Program
 {
     public static int Main(string[] args)
@@ -51,25 +66,34 @@ public static class Program
         string root = FindRepo() ?? throw new InvalidOperationException("Run from inside the cueline repo.");
         if (o.Says.Count == 0)
             o.Says.AddRange(Directory.GetFiles(Path.Combine(root, "windows", "tools", "speech-scripts"), "*.say.txt").OrderBy(x => x));
-        string full = Path.GetFullPath(o.Out);
+        if (o.Engine == "vosk" && o.Model.Length == 0)
+            o.Model = Path.Combine(root, "windows", "models", "vosk-model-small-en-us-0.15");
+        if (o.Engine == "vosk" && !Directory.Exists(o.Model))
+        {
+            Console.Error.WriteLine("No Vosk model at " + o.Model + " (see windows/tools/README.md).");
+            return 2;
+        }
+        string full = Path.GetFullPath(o.Out!);
         if (full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
         {
             Console.Error.WriteLine("Write the output outside the repo.");
             return 2;
         }
-        Directory.CreateDirectory(o.Out);
+        Directory.CreateDirectory(o.Out!);
 
         foreach (var say in o.Says)
         {
             string name = Path.GetFileName(say).Replace(".say.txt", "");
             var (lines, script) = ReadSay(say, root);
-            string wav = Path.Combine(o.Out, name + ".wav");
+            string wav = Path.Combine(o.Out!, name + ".wav");
             var (utts, seconds, voice, scale) = Synth.Make(lines, wav, o.Hz, o.Rate, o.Voice, o.GapMs);
             int nWords = utts.Sum(u => u.Words.Count);
             double wpm = Math.Round(nWords / utts.Sum(u => u.Words.Count > 0 ? u.Words[^1].End - u.Words[0].Start : 0) * 60);
             var started = DateTime.Now;
-            var (events, info) = Recognise.Run(wav, o);
-            var timeline = Timeline.Build(events);
+            var (events, info) = o.Engine == "vosk"
+                ? RecogniseVosk.Run(wav, o, o.ScriptGrammar ? RecogniseVosk.ScriptGrammar(lines.Where(l => !l.Item2).Select(l => l.Item1)) : null)
+                : Recognise.Run(wav, o);
+            var timeline = Timeline.Build(events, finalTakesAll: o.Engine == "vosk");
             info["wallSeconds"] = Math.Round((DateTime.Now - started).TotalSeconds, 1);
             var doc = new
             {
@@ -82,9 +106,10 @@ public static class Program
                 WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
                 Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             });
-            File.WriteAllText(Path.Combine(o.Out, name + ".json"), json);
+            File.WriteAllText(Path.Combine(o.Out!, name + ".json"), json);
             int hyps = events.Count(e => e.Kind == "hyp"), finals = events.Count(e => e.Kind == "final");
-            Console.WriteLine($"{name}: {seconds:0.0} s of audio at {wpm} wpm, {hyps} partials, {finals} finals, {timeline.Count - 1} sends -> {Path.Combine(o.Out, name + ".json")}");
+            Console.WriteLine($"{name}: {seconds:0.0} s of audio at {wpm} wpm, {hyps} partials, {finals} finals, {timeline.Count - 1} sends -> {Path.Combine(o.Out!, name + ".json")}"
+                + $" (CPU {info["cpuPercentOfOneCore"]}% of one core, peak {info["peakWorkingSetMB"]} MB)");
         }
         return 0;
     }
