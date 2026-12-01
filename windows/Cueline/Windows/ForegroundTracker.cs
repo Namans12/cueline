@@ -14,6 +14,9 @@ sealed class ForegroundTracker : IDisposable
     readonly IntPtr hook;
 
     public IntPtr LastOther { get; private set; }
+    /// <summary>The last window in front that could be seen: another app's, or one of Cueline's (Settings), never
+    /// the taskbar or Cueline's hidden tray window. The tray menu gives focus back to it.</summary>
+    public IntPtr LastVisible { get; private set; }
 
     public ForegroundTracker()
     {
@@ -24,8 +27,9 @@ sealed class ForegroundTracker : IDisposable
 
     void Note(IntPtr hwnd)
     {
-        if (hwnd == IntPtr.Zero || Win32.IsOurs(hwnd) || IsShell(hwnd)) return;
-        LastOther = hwnd;
+        if (hwnd == IntPtr.Zero || IsShell(hwnd)) return;
+        if (Win32.IsWindowVisible(hwnd)) LastVisible = hwnd;
+        if (!Win32.IsOurs(hwnd)) LastOther = hwnd;
     }
 
     /// <summary>The window to return to: the one in front now if it is another app's, else the last one that was.</summary>
@@ -33,6 +37,13 @@ sealed class ForegroundTracker : IDisposable
     {
         Note(Win32.GetForegroundWindow());
         return LastOther != IntPtr.Zero && Win32.IsWindow(LastOther) ? LastOther : IntPtr.Zero;
+    }
+
+    /// <summary>The window to give focus back to after the tray menu: LastVisible, if it still exists.</summary>
+    public IntPtr CurrentVisible()
+    {
+        Note(Win32.GetForegroundWindow());
+        return LastVisible != IntPtr.Zero && Win32.IsWindow(LastVisible) ? LastVisible : IntPtr.Zero;
     }
 
     static readonly string[] ShellClasses = ["Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland"];

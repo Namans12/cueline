@@ -17,8 +17,12 @@ static partial class WindowsCheck
     {
         var items = new List<Item>();
         CaptureGuard.WatchOurWindows();
-        if (!args.Contains("--no-focus")) await CheckCapture(items);
-        await CheckRecovery(items);
+        var only = Array.IndexOf(args, "--only") is var o && o >= 0 && o + 1 < args.Length ? args[o + 1] : null;
+        var focus = !args.Contains("--no-focus");
+        bool Part(string name) => only is null || only == name;
+        if (focus && Part("capture")) await CheckCapture(items);
+        if (focus && Part("focus")) await CheckTrayFocus(items);
+        if (Part("recovery")) await CheckRecovery(items);
 
         var failed = items.Count(i => i.Required && !i.Ok);
         var lines = new List<string> { "Cueline windows check" };

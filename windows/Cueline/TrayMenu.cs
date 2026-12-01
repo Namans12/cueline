@@ -6,7 +6,8 @@ namespace Cueline;
 /// <summary>
 /// The tray icon and its menu (StatusMenu.swift). The menu is rebuilt each time it opens, from the app's state,
 /// so it always reads like the strip's pill. Left or right click opens it. While it is open the strip stops
-/// re-asserting topmost (MenuOpen), so the menu never opens behind the strip.
+/// re-asserting topmost (MenuOpen), so the menu never opens behind the strip. When it closes, focus goes back to
+/// the window that was in front before the tray was clicked, unless the chosen item opens a window (MenuFocus).
 /// </summary>
 sealed class TrayMenu : IDisposable
 {
@@ -14,6 +15,7 @@ sealed class TrayMenu : IDisposable
     readonly NotifyIcon icon = new();
     readonly ContextMenuStrip menu = new() { ShowImageMargin = false, ShowCheckMargin = true };
     DateTime copiedUntil = DateTime.MinValue;   // the item reads "Copied" if the menu is reopened within 3 s
+    bool opensWindow;   // the chosen item opens a window (Open, Settings), which takes focus itself
 
     /// <summary>True as the menu opens, false once it has closed.</summary>
     public event Action<bool>? MenuOpen;
@@ -25,8 +27,19 @@ sealed class TrayMenu : IDisposable
         icon.Icon = AppIcon.Load(SystemInformation.SmallIconSize);
         icon.ContextMenuStrip = menu;
         menu.Items.Add("Cueline");   // ContextMenuStrip shows nothing on the first open if it starts empty
-        menu.Opening += (_, _) => { Build(); MenuOpen?.Invoke(true); };
-        menu.Closed += (_, _) => MenuOpen?.Invoke(false);
+        menu.Opening += (_, _) =>
+        {
+            opensWindow = false;
+            app.MenuOpening();
+            Build();
+            MenuOpen?.Invoke(true);
+        };
+        menu.Closed += (_, _) =>
+        {
+            MenuOpen?.Invoke(false);
+            // After the chosen item's click (posted, so the order of Closed and Click does not matter).
+            Later(() => app.MenuClosed(opensWindow));
+        };
         menu.Opened += (_, _) => Raise(menu);
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowMenu(); };
     }
@@ -50,6 +63,10 @@ sealed class TrayMenu : IDisposable
         indent + it.Text + (string.IsNullOrEmpty(it.ShortcutKeyDisplayString) ? "" : "  [" + it.ShortcutKeyDisplayString + "]") +
         (it.Checked ? " (checked)" : "") + (it.Enabled ? "" : " (disabled)");
 
+    /// <summary>For the windows check: open the menu as a tray click does, and the menu itself.</summary>
+    internal void OpenAsFromTray() => ShowMenu();
+    internal ContextMenuStrip Menu => menu;
+
     /// <summary>Left click opens the same menu as right click (NotifyIcon's own way, which brings it to the front).</summary>
     void ShowMenu() =>
         typeof(NotifyIcon).GetMethod("ShowContextMenu", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
@@ -60,7 +77,7 @@ sealed class TrayMenu : IDisposable
         menu.Items.Clear();
         var s = app.Settings;
         var st = app.State;
-        Add("Open Script...", app.OpenScript);
+        Add("Open Script...", app.OpenScript, opens: true);
         Add("Paste Script", app.PasteScript);
 
         var recent = Sub("Recent Scripts");
@@ -95,7 +112,7 @@ sealed class TrayMenu : IDisposable
 
         Keyed(st.StripTitle, KeyAction.ShowHide, s).Enabled = st.StripUsable;
         if (app.CaptureProblem is not null) menu.Items.Add(new ToolStripMenuItem(CaptureGuard.MenuNote) { Enabled = false });
-        Add("Settings...", app.OpenSettings);
+        Add("Settings...", app.OpenSettings, opens: true);
         menu.Items.Add(new ToolStripSeparator());
         Add("Quit Cueline", app.Quit);
     }
@@ -114,7 +131,12 @@ sealed class TrayMenu : IDisposable
         return it;
     }
 
-    void Add(string title, Action action) => menu.Items.Add(new ToolStripMenuItem(title, null, (_, _) => Later(action)));
+    void Add(string title, Action action, bool opens = false) =>
+        menu.Items.Add(new ToolStripMenuItem(title, null, (_, _) =>
+        {
+            opensWindow = opens;
+            Later(action);
+        }));
 
     static void Later(Action action) => (SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()).Post(_ => action(), null);
 

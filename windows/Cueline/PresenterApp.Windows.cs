@@ -29,6 +29,22 @@ public sealed partial class PresenterApp
         previous = IntPtr.Zero;
     }
 
+    IntPtr menuFront;
+
+    /// <summary>The tray menu is opening: remember the window that was in front before the tray was clicked.</summary>
+    public void MenuOpening() => menuFront = front.CurrentVisible();
+
+    /// <summary>The tray menu has closed and its item (if any) has run: give focus back from the hidden tray window
+    /// (MenuFocus), unless the item opened a window.</summary>
+    public void MenuClosed(bool itemOpensWindow)
+    {
+        var fg = Win32.GetForegroundWindow();
+        var inTray = Win32.IsOurs(fg) && !Win32.IsWindowVisible(fg);
+        if (MenuFocus.ShouldReturn(itemOpensWindow, inTray, menuFront != IntPtr.Zero && Win32.IsWindow(menuFront)))
+            Win32.SetForegroundWindow(menuFront);
+        menuFront = IntPtr.Zero;
+    }
+
     /// <summary>The Settings window calls this when it closes: back to the app that was in front.</summary>
     public void SettingsClosed()
     {
