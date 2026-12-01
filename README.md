@@ -8,7 +8,7 @@ Everything runs in your browser. Nothing is uploaded.
 
 Cueline Presenter is a desktop teleprompter for presenting on calls. Your script sits in a strip at the top of the screen, above your slides; it moves at a steady pace or follows your voice word by word, and it never shows in a screen share or recording. Speech is recognised on your computer only.
 
-- **Mac** (macOS 14 or later, Apple silicon and Intel): [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg), or the [zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.zip). Open the disk image and drag Cueline into Applications. The first time, macOS blocks it because it is not signed by an identified developer: try to open it once, then go to System Settings, Privacy & Security and click Open Anyway.
+- **Mac** (macOS 14 or later, Apple silicon Macs (M1 or later); not Intel Macs): [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg), or the [zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.zip). Open the disk image and drag Cueline into Applications. The first time, macOS blocks it because it is not signed by an identified developer: try to open it once, then go to System Settings, Privacy & Security and click Open Anyway.
 - **Windows**: coming soon, on the same [release page](https://github.com/Namans12/cueline/releases/tag/presenter-v0.1.0).
 
 The app's code is on the [`feat/presenter`](https://github.com/Namans12/cueline/tree/feat/presenter) branch, in `mac/`.
