@@ -10,3 +10,4 @@ windows/build/
 windows/dist/
 windows/**/bin/
 windows/**/obj/
+windows/models/
