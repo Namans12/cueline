@@ -4,3 +4,9 @@ node_modules/
 mac/.build/
 mac/build/
 mac/dist/
+
+# Windows app (windows/): build output
+windows/build/
+windows/dist/
+windows/**/bin/
+windows/**/obj/
