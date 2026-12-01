@@ -7,6 +7,7 @@ FileChecks.Run();
 DocxChecks.Run();
 BridgeChecks.Run();
 GeometryChecks.Run();
+PromptChecks.Run();
 LookChecks.Run();
 
 return Checks.Summary();
