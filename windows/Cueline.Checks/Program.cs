@@ -5,6 +5,8 @@ KeyChecks.Run();
 SettingsChecks.Run();
 FileChecks.Run();
 DocxChecks.Run();
+BridgeChecks.Run();
+GeometryChecks.Run();
 LookChecks.Run();
 
 return Checks.Summary();
