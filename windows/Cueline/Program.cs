@@ -1,0 +1,71 @@
+using Cueline.Windows;
+
+namespace Cueline;
+
+static class Program
+{
+    /// <summary>
+    /// Cueline.exe                       the app (a second launch exits quietly)
+    /// Cueline.exe --self-check [file]   checks the strip window and its page, prints the result, exits 0 when all is right
+    /// Cueline.exe --show-in-capture     verification only: the strip shows in screenshots (the self-check fails with it)
+    /// </summary>
+    [STAThread]
+    static int Main(string[] args)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        CaptureGuard.ShowInCapture = args.Contains("--show-in-capture");
+
+        var check = Array.IndexOf(args, "--self-check");
+        if (check >= 0)
+        {
+            var outFile = check + 1 < args.Length && !args[check + 1].StartsWith("--") ? args[check + 1] : null;
+            return RunLoop(() => SelfCheck.RunAsync(outFile));
+        }
+
+        using var single = new Mutex(true, @"Local\Cueline.Presenter.SingleInstance", out var first);
+        if (!first) return 0;
+        Log.Start();
+        Log.Write("start" + (CaptureGuard.ShowInCapture ? " (--show-in-capture: the strip is NOT hidden from capture)" : ""));
+        PresenterApp? app = null;
+        Application.ThreadException += (_, e) => Log.Write("error: " + e.Exception);
+        return RunLoop(async () =>
+        {
+            app = new PresenterApp(PresenterParts.Default);
+            await app.StartAsync();
+            return -1;   // keep running until Quit
+        });
+    }
+
+    /// <summary>Runs `work` on the UI thread inside the message loop (WebView2 needs one). The loop ends when
+    /// `work` returns a code of 0 or more, or when Application.Exit is called.</summary>
+    static int RunLoop(Func<Task<int>> work)
+    {
+        var context = new ApplicationContext();
+        var code = 0;
+        void Begin(object? s, EventArgs e)
+        {
+            Application.Idle -= Begin;
+            _ = Go();
+        }
+        async Task Go()
+        {
+            try
+            {
+                var c = await work();
+                if (c < 0) return;
+                code = c;
+            }
+            catch (Exception e)
+            {
+                Log.Write("fatal: " + e);
+                code = 2;
+            }
+            context.ExitThread();
+        }
+        Application.Idle += Begin;
+        Application.Run(context);
+        return code;
+    }
+}
