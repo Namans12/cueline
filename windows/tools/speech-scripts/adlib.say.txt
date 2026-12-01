@@ -1,0 +1,6 @@
+# An off-script sentence between two lines. The strip moves on after line 2 and must stay on line 3 through it.
+Thanks for joining the update this morning.
+Sales grew steadily across every region this quarter.
+~ Sorry, give me a second, I just need a sip of water.
+Next we hire two engineers for the support team.
+That is all from me today.
