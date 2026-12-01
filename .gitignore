@@ -3,3 +3,4 @@ _test-*
 node_modules/
 mac/.build/
 mac/build/
+mac/dist/

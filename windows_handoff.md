@@ -257,6 +257,17 @@ Do what you can yourself and list the rest for the user with clear steps.
 ## 6. Deliverables and report
 
 - `windows/` as above, `windows/README.md`, and the bridge shim in `mac/web/strip.html`.
+- **Download files, so anyone can install it without building.** The Mac app is already published on the GitHub release `presenter-v0.1.0` (made by `mac/package.sh`). Do the same for Windows:
+  - **Script:** `windows/package.ps1` builds a self-contained `win-x64` publish (and `win-arm64` if it builds and runs). It writes `windows/dist/Cueline-0.1.0-windows-x64.zip`, a portable folder with `Cueline.exe`.
+  - **Installer:** also make an installer, `Cueline-0.1.0-windows-x64-setup.exe` or `.msi`. It installs to `%LOCALAPPDATA%\Programs\Cueline`, adds a Start menu shortcut, offers to start with Windows, and uninstalls cleanly from Settings, Apps. Ask the user before installing an installer tool (for example Inno Setup or WiX). If they say no, ship the zip only.
+  - **Ignore** `windows/dist/` and `windows/build/` in `.gitignore`.
+  - **Verify on this PC:**
+    - Install from the installer and run.
+    - Uninstall.
+    - Unzip the portable zip and run.
+    - Note what SmartScreen shows.
+  - **Upload** with `gh release upload presenter-v0.1.0 <files> -R Namans12/cueline` (ask the user first; it publishes), then add a "Windows (0.1.0)" line to the release notes.
+  - **Links:** replace "Windows: coming soon" in the root `README.md` "Download the presenter app" section with direct links to the files, on `feat/presenter-windows`. Ask the user before changing `main` or `feat/presenter` to match. Add the same links to `windows/README.md`.
 - Write `windows/VERIFY.md`:
   - every check from section 5, with pass, fail or not run, the evidence (command output, timings), and screenshots where useful (take them with the strip shown to you, not hidden);
   - any Windows behaviour that differs from the Mac, and why;
