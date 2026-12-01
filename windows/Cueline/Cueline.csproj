@@ -34,7 +34,37 @@
   <ItemGroup>
     <ProjectReference Include="..\Cueline.Core\Cueline.Core.csproj" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+    <!-- Follow my voice: offline speech recognition (Apache 2.0). Its native DLLs (win-x64) come from the package's
+         build targets; see VoskBesideExe. -->
+    <PackageReference Include="Vosk" Version="0.3.38" />
   </ItemGroup>
+
+  <!-- The speech model (git-ignored, see windows/tools/README.md) goes to models\ next to the exe as loose files,
+       and the third-party licences to licenses\. Both stay out of the single-file bundle. -->
+  <PropertyGroup>
+    <SpeechModelDir>$(RepoRoot)\windows\models\vosk-model-small-en-us-0.15</SpeechModelDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="$(SpeechModelDir)\**\*" LinkBase="models\vosk-model-small-en-us-0.15" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="licenses\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <Target Name="SpeechModelWarning" BeforeTargets="Build" Condition="!Exists('$(SpeechModelDir)\am\final.mdl')">
+    <Warning Text="The speech model is missing at $(SpeechModelDir), so Follow my voice will say its files are missing. See windows/tools/README.md, Vosk model." />
+  </Target>
+  <Target Name="SpeechModelRequired" BeforeTargets="PrepareForPublish" Condition="!Exists('$(SpeechModelDir)\am\final.mdl')">
+    <Error Text="Cannot publish without the speech model at $(SpeechModelDir). See windows/tools/README.md, Vosk model." />
+  </Target>
+
+  <!-- Vosk's native DLLs stay beside Cueline.exe (not bundled and extracted to a temporary folder), so Windows finds
+       libvosk.dll's own dependencies (the GCC runtime and winpthreads) in the exe's folder. -->
+  <Target Name="VoskBesideExe" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="'%(Filename)%(Extension)' == 'libvosk.dll' or '%(Filename)%(Extension)' == 'libstdc++-6.dll' or '%(Filename)%(Extension)' == 'libgcc_s_seh-1.dll' or '%(Filename)%(Extension)' == 'libwinpthread-1.dll'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 
   <!-- The strip page is the Mac app's page, copied (never forked) into web\ next to the exe, with Cueline's
        parser, which strip.html loads from next to itself first. Kept out of the single-file bundle: WebView2

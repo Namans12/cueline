@@ -32,6 +32,8 @@ public interface IVoiceMode : IDisposable
     void ScriptLoaded();
     /// <summary>Every position message: the page's mode ("steady" or "voice") and whether it plays.</summary>
     void PagePosition(string? mode, bool? playing);
+    /// <summary>The speech languages Settings may list: only those recognised on this PC (culture names, "en-US").</summary>
+    IReadOnlyList<string> Languages => [];
 }
 
 /// <summary>
@@ -70,7 +72,7 @@ public sealed record PresenterParts(
     Func<Action<KeyAction>, IHotKeys> HotKeys)
 {
     public static PresenterParts Default { get; } = new(
-        (page, _) => new SteadyOnlyVoice(page),
+        (page, locale) => new Speech.VoskVoice(page, locale),
         app => new NoSettingsWindow(app),
         _ => new NoHotKeys());
 }
