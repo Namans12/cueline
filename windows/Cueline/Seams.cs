@@ -26,6 +26,9 @@ public interface IVoiceMode : IDisposable
     void Choose(bool voice);
     /// <summary>Settings changed the speech language.</summary>
     void LanguageChanged();
+    /// <summary>The languages this PC can recognise offline, as culture names ("en-US"), for the Settings Speech
+    /// list. Empty when there are none. Called on the UI thread when Settings opens, so keep it quick.</summary>
+    IReadOnlyList<string> OfflineLanguages();
     /// <summary>The page started (at launch or after a restart) and is in steady pace.</summary>
     void PageStarted();
     /// <summary>A new script is in the strip.</summary>
@@ -71,7 +74,7 @@ public sealed record PresenterParts(
 {
     public static PresenterParts Default { get; } = new(
         (page, _) => new SteadyOnlyVoice(page),
-        app => new NoSettingsWindow(app),
+        app => new SettingsWindow(app),
         fire => new HotKeys(fire));
 }
 
@@ -88,6 +91,8 @@ sealed class SteadyOnlyVoice(IStripPage page) : IVoiceMode
         page.Send("setMode", "steady");
     }
     public void LanguageChanged() { }
+    /// <summary>A stand-in until the voice mode lists its own: English (US), the language the speech starts with.</summary>
+    public IReadOnlyList<string> OfflineLanguages() => ["en-US"];
     public void PageStarted() { }
     public void ScriptLoaded() { }
     public void PagePosition(string? mode, bool? playing) { }

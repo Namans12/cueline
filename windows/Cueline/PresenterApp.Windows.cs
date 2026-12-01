@@ -98,6 +98,15 @@ public sealed partial class PresenterApp
         settingsWindow.Show();
     }
 
+    internal IHotKeys Keys => hotKeys;
+
+    /// <summary>The Settings Speech list: the languages this PC recognises offline (VoiceMode.languages).</summary>
+    public IReadOnlyList<string> SpeechLanguages() => voice.OfflineLanguages();
+
+    /// <summary>The speech language in use: the stored choice while it is in `offline`, else the default.</summary>
+    public string SpeechLanguageInUse(IReadOnlyList<string> offline) =>
+        SpeechLanguage.Resolve(settings.SpeechLocale, System.Globalization.CultureInfo.CurrentUICulture.Name, offline);
+
     /// <summary>Tells the user, once, that the strip is gone for this run and how to get it back.</summary>
     void ShowStripFailure()
     {
