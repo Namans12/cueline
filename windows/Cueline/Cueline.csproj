@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Windows app: tray icon, strip window (WebView2 around mac/web/strip.html) and the parts around it. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Cueline</RootNamespace>
+    <AssemblyName>Cueline</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- WFAC010 asks for DPI awareness in code; it is declared in app.manifest (PerMonitorV2) so it applies before any window exists. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Product>Cueline</Product>
+    <AssemblyTitle>Cueline</AssemblyTitle>
+    <Version>0.1.0</Version>
+    <!-- Bridge serialises anonymous objects by reflection, and WinForms is not trim-safe: never trim. -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <!-- One exe plus web: symbols inside the exe, no package XML docs beside it. -->
+    <DebugType>embedded</DebugType>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Made at build time from assets/icon-512.png by make-icon.ps1 (see the MakeIcon target). -->
+    <AppIconFile>$(MSBuildProjectDirectory)\obj\icon\Cueline.ico</AppIconFile>
+    <ApplicationIcon>$(AppIconFile)</ApplicationIcon>
+    <RepoRoot>$(MSBuildProjectDirectory)\..\..</RepoRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cueline.Core\Cueline.Core.csproj" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+
+  <!-- The strip page is the Mac app's page, copied (never forked) into web\ next to the exe, with Cueline's
+       parser, which strip.html loads from next to itself first. Kept out of the single-file bundle: WebView2
+       serves them from the folder. -->
+  <ItemGroup>
+    <Content Include="$(RepoRoot)\mac\web\**\*" LinkBase="web" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <Content Include="$(RepoRoot)\src\parse.js" Link="web\parse.js" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <EmbeddedResource Include="$(AppIconFile)" LogicalName="Cueline.ico" />
+    <None Include="make-icon.ps1" />
+  </ItemGroup>
+
+  <!-- The WebView2 package also references its WPF control, which needs WPF; this app hosts WebView2 itself. -->
+  <Target Name="NoWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="MakeIcon" BeforeTargets="BeforeBuild;PrepareForBuild" Inputs="$(RepoRoot)\assets\icon-512.png;make-icon.ps1" Outputs="$(AppIconFile)">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\make-icon.ps1&quot; -Source &quot;$(RepoRoot)\assets\icon-512.png&quot; -Out &quot;$(AppIconFile)&quot;" />
+  </Target>
+
+</Project>
