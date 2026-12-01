@@ -27,6 +27,7 @@ sealed class TrayMenu : IDisposable
         menu.Items.Add("Cueline");   // ContextMenuStrip shows nothing on the first open if it starts empty
         menu.Opening += (_, _) => { Build(); MenuOpen?.Invoke(true); };
         menu.Closed += (_, _) => MenuOpen?.Invoke(false);
+        menu.Opened += (_, _) => Raise(menu);
         icon.MouseClick += (_, e) => { if (e.Button == MouseButtons.Left) ShowMenu(); };
     }
 
@@ -62,7 +63,7 @@ sealed class TrayMenu : IDisposable
         Add("Open Script...", app.OpenScript);
         Add("Paste Script", app.PasteScript);
 
-        var recent = new ToolStripMenuItem("Recent Scripts");
+        var recent = Sub("Recent Scripts");
         if (s.Recents.Count == 0) recent.DropDownItems.Add(new ToolStripMenuItem("No recent scripts") { Enabled = false });
         foreach (var r in s.Recents)
         {
@@ -77,7 +78,7 @@ sealed class TrayMenu : IDisposable
         });
         menu.Items.Add(new ToolStripSeparator());
 
-        var mode = new ToolStripMenuItem("Mode");
+        var mode = Sub("Mode");
         for (var i = 0; i < PanelState.Modes.Count; i++)
         {
             var voice = i == 1;
@@ -100,6 +101,19 @@ sealed class TrayMenu : IDisposable
     }
 
     /// <summary>The action runs once the menu has closed, so a dialog it opens is not tangled with the menu.</summary>
+    /// <summary>Menus are topmost windows like the strip; the one opening last goes above it, so the strip never
+    /// covers the menu (on the Mac the strip drops below the menu instead).</summary>
+    static void Raise(ToolStripDropDown d) =>
+        Native.Win32.SetWindowPos(d.Handle, Native.Win32.HWND_TOPMOST, 0, 0, 0, 0,
+            Native.Win32.SWP_NOMOVE | Native.Win32.SWP_NOSIZE | Native.Win32.SWP_NOACTIVATE);
+
+    static ToolStripMenuItem Sub(string title)
+    {
+        var it = new ToolStripMenuItem(title);
+        it.DropDown.Opened += (_, _) => Raise(it.DropDown);
+        return it;
+    }
+
     void Add(string title, Action action) => menu.Items.Add(new ToolStripMenuItem(title, null, (_, _) => Later(action)));
 
     static void Later(Action action) => (SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()).Post(_ => action(), null);
