@@ -1,0 +1,119 @@
+using System.Text;
+using System.Text.Json;
+
+namespace Cueline.Core;
+
+/// <summary>
+/// The settings file's JSON, with the Mac's field names (Settings.swift's CodingKeys). Decoding is field by field:
+/// a missing or broken field takes its default and the rest are kept, so an old, partial or hand-edited file never
+/// loses everything. Clamps are applied by PresenterSettings.Load, not here, as on the Mac.
+/// </summary>
+public static class SettingsJson
+{
+    public static PresenterSettings Decode(string json)
+    {
+        var s = new PresenterSettings();
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }); }
+        catch (JsonException) { return s; }
+        using (doc)
+        {
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object) return s;
+            if (Int(r, "visible") is { } visible) s.Visible = visible;
+            if (Str(r, "theme") is { } theme) s.Theme = theme;
+            if (Num(r, "textSize") is { } textSize) s.TextSize = textSize;
+            if (Num(r, "opacity") is { } opacity) s.Opacity = opacity;
+            if (Num(r, "paperOpacity") is { } paper) s.PaperOpacity = paper;
+            if (Int(r, "defaultWpm") is { } wpm) s.DefaultWpm = wpm;
+            if (Num(r, "factor") is { } factor) s.Factor = factor;
+            if (Get(r, "keys", JsonValueKind.Object) is { } keys)
+                foreach (var p in keys.EnumerateObject())   // unknown actions and non-string values are ignored
+                    if (KeyActions.Parse(p.Name) is { } a && p.Value.ValueKind == JsonValueKind.String) s.Keys[a] = p.Value.GetString()!;
+            s.SpeechLocale = Str(r, "speechLocale");
+            s.Frame = Frame(r);
+            if (Get(r, "lastScript", JsonValueKind.Object) is { } last) s.LastScript = Script(last);
+            if (Get(r, "recents", JsonValueKind.Array) is { } recents)   // bad entries are dropped, good ones kept
+                s.Recents = recents.EnumerateArray().Select(Script).OfType<LastScript>().Take(PresenterSettings.MaxRecents).ToList();
+        }
+        return s;
+    }
+
+    public static string Encode(PresenterSettings s)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true }))
+        {
+            w.WriteStartObject();
+            w.WriteNumber("visible", s.Visible);
+            w.WriteString("theme", s.Theme);
+            Number(w, "textSize", s.TextSize);
+            Number(w, "opacity", s.Opacity);
+            Number(w, "paperOpacity", s.PaperOpacity);
+            w.WriteNumber("defaultWpm", s.DefaultWpm);
+            Number(w, "factor", s.Factor);
+            w.WriteStartObject("keys");
+            foreach (var a in KeyActions.All)
+                if (s.Keys.TryGetValue(a, out var k)) w.WriteString(KeyActions.Name(a), k);
+            w.WriteEndObject();
+            if (s.SpeechLocale is not null) w.WriteString("speechLocale", s.SpeechLocale);
+            if (s.Frame is not null)
+            {
+                w.WriteStartArray("frame");
+                foreach (var v in s.Frame) if (double.IsFinite(v)) w.WriteNumberValue(v); else w.WriteNullValue();
+                w.WriteEndArray();
+            }
+            if (s.LastScript is not null) { w.WritePropertyName("lastScript"); Script(w, s.LastScript); }
+            w.WriteStartArray("recents");
+            foreach (var r in s.Recents) Script(w, r);
+            w.WriteEndArray();
+            w.WriteEndObject();
+        }
+        return Encoding.UTF8.GetString(ms.ToArray());
+    }
+
+    // A non-finite number cannot be written as JSON; it is left out and so comes back as the default.
+    static void Number(Utf8JsonWriter w, string name, double v)
+    {
+        if (double.IsFinite(v)) w.WriteNumber(name, v);
+    }
+
+    static void Script(Utf8JsonWriter w, LastScript s)
+    {
+        w.WriteStartObject();
+        w.WriteString("name", s.Name);
+        w.WriteString("text", s.Text);
+        w.WriteNumber("line", s.Line);
+        w.WriteEndObject();
+    }
+
+    static LastScript? Script(JsonElement e) =>
+        e.ValueKind == JsonValueKind.Object && Str(e, "name") is { } name && Str(e, "text") is { } text && Int(e, "line") is { } line
+            ? new LastScript(name, text, line) : null;
+
+    /// <summary>A frame is 4 numbers or nothing (Geometry.ValidFrame checks the values).</summary>
+    static double[]? Frame(JsonElement r)
+    {
+        if (Get(r, "frame", JsonValueKind.Array) is not { } a) return null;
+        var values = new List<double>();
+        foreach (var v in a.EnumerateArray())
+        {
+            if (v.ValueKind != JsonValueKind.Number) return null;
+            values.Add(v.GetDouble());
+        }
+        return values.ToArray();
+    }
+
+    static JsonElement? Get(JsonElement r, string name, JsonValueKind kind) =>
+        r.TryGetProperty(name, out var v) && v.ValueKind == kind ? v : null;
+
+    static string? Str(JsonElement r, string name) => Get(r, name, JsonValueKind.String)?.GetString();
+
+    static double? Num(JsonElement r, string name) =>
+        Get(r, name, JsonValueKind.Number) is { } v && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : null;
+
+    /// <summary>Whole numbers only, as Swift's Int decoding: 120 and 120.0 are, 120.5 is not.</summary>
+    static int? Int(JsonElement r, string name) =>
+        Get(r, name, JsonValueKind.Number) is { } v && v.TryGetDouble(out var d) && d == Math.Floor(d) && d is >= int.MinValue and <= int.MaxValue
+            ? (int)d : null;
+}
