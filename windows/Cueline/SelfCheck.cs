@@ -10,7 +10,7 @@ namespace Cueline;
 /// written), loads its page, and reports what Windows and WebView2 say about it. Exits 0 only when every required
 /// item is right. The report goes to the console that started it and, if given, to a file.
 /// </summary>
-static class SelfCheck
+static partial class SelfCheck
 {
     sealed record Item(string Name, string Value, bool Ok, bool Required = true);
 
@@ -76,6 +76,7 @@ static class SelfCheck
         items.Add(new("browser arguments", StripWeb.NoNetworkArguments, true, false));
 
         foreach (var line in app.Tray.Describe()) items.Add(new("tray menu", line, true, false));
+        CheckKeysAndSettings(app, items);
 
         var failed = items.Count(i => i.Required && !i.Ok);
         var lines = new List<string> { "Cueline self-check" };

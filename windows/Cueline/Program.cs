@@ -7,6 +7,7 @@ static class Program
     /// <summary>
     /// Cueline.exe                       the app (a second launch exits quietly)
     /// Cueline.exe --self-check [file]   checks the strip window and its page, prints the result, exits 0 when all is right
+    /// Cueline.exe --settings-snapshot f  draws the Settings window (never shown) into a PNG and exits
     /// Cueline.exe --show-in-capture     verification only: the strip shows in screenshots (the self-check fails with it)
     /// </summary>
     [STAThread]
@@ -16,6 +17,9 @@ static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         CaptureGuard.ShowInCapture = args.Contains("--show-in-capture");
+
+        var snap = Array.IndexOf(args, "--settings-snapshot");
+        if (snap >= 0 && snap + 1 < args.Length) return RunLoop(() => Task.FromResult(SelfCheck.SettingsSnapshot(args[snap + 1])));
 
         var check = Array.IndexOf(args, "--self-check");
         if (check >= 0)
