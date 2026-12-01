@@ -34,7 +34,7 @@ if (Get-Process Cueline -ErrorAction SilentlyContinue | Where-Object { $_.Path -
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 Invoke-Step 'Publish Cueline.exe' {
     dotnet publish (Join-Path $root 'Cueline/Cueline.csproj') -c $configuration -r win-x64 --self-contained true `
-        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=embedded `
         -o $out -nologo -v minimal
 }
 
