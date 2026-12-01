@@ -197,7 +197,8 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason != CloseReason.UserClosing) { base.OnFormClosing(e); return; }
+        // Only quitting or Windows shutting down really closes it; any other close (the X, Alt+F4, a WM_CLOSE) hides.
+        if (e.CloseReason is CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown) { base.OnFormClosing(e); return; }
         e.Cancel = true;   // kept for next time, in step all along
         StopRecording();
         app.SettingsClosed();   // focus back to the app that was in front, while this window still has it
