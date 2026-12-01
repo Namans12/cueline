@@ -2,7 +2,7 @@
 
 Cueline is a small menu bar app that shows your script in a strip at the top of the screen. The strip is hidden from screen sharing and recordings, never takes focus from your slides, and works with no network.
 
-Download: [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg) (macOS 14 or later, Apple silicon and Intel). Open it, drag Cueline into Applications, and on the first open use Open Anyway as described at the end of this page.
+Download: [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg) (macOS 14 or later, Apple silicon Macs (M1 or later); not Intel Macs). Open it, drag Cueline into Applications, and on the first open use Open Anyway as described at the end of this page.
 
 Build: `./mac/build.sh` (needs the Swift command line tools; the app icon is made from `assets/icon-512.png`). The app is written to `mac/build/Cueline.app`. Run the logic checks with `cd mac && swift run PresenterChecks`. To make the download files (a universal app as a `.dmg` and a `.zip` in `mac/dist/`): `./mac/package.sh`.
 

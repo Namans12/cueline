@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes the download files for a release: a universal Cueline.app (Apple silicon and Intel), packed as
+# Makes the download files for a release: Cueline.app for Apple silicon (M1 and later), packed as
 # mac/dist/Cueline-<version>-mac.dmg (drag to Applications) and mac/dist/Cueline-<version>-mac.zip.
 # Run from anywhere. Needs only the Swift command line tools.
 set -euo pipefail
@@ -8,13 +8,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 APP="$HERE/build/Cueline.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$HERE/Info.plist")"
 
-# Add the Intel half: build for x86_64 and join it to the Apple silicon binary build.sh made.
-swift build -c release --package-path "$HERE" --triple x86_64-apple-macosx14.0 --product CuelinePresenter >/dev/null
-INTEL="$(swift build -c release --package-path "$HERE" --triple x86_64-apple-macosx14.0 --show-bin-path)/CuelinePresenter"
-BIN="$APP/Contents/MacOS/CuelinePresenter"
-lipo -create "$BIN" "$INTEL" -output "$BIN.universal"
-mv "$BIN.universal" "$BIN"
-codesign --force --sign - "$APP"
+BIN="$APP/Contents/MacOS/CuelinePresenter"   # Apple silicon only (M1 and later); no Intel build
 
 DIST="$HERE/dist"
 NAME="Cueline-$VERSION-mac"
