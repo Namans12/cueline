@@ -3,6 +3,8 @@ using Cueline.Checks;
 // The logic checks for Cueline.Core, in the order of mac/Sources/PresenterChecks/main.swift.
 KeyChecks.Run();
 SettingsChecks.Run();
+FileChecks.Run();
+DocxChecks.Run();
 LookChecks.Run();
 
 return Checks.Summary();
