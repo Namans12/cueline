@@ -72,7 +72,7 @@ public sealed record PresenterParts(
     public static PresenterParts Default { get; } = new(
         (page, _) => new SteadyOnlyVoice(page),
         app => new NoSettingsWindow(app),
-        _ => new NoHotKeys());
+        fire => new HotKeys(fire));
 }
 
 /// <summary>Until speech is built: Follow my voice says so in the pill and the strip stays in steady pace.</summary>
