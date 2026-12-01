@@ -78,6 +78,8 @@ Name: "{autoprograms}\Cueline"; Filename: "{app}\Cueline.exe"; Comment: "Your sc
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Cueline"; ValueData: """{app}\Cueline.exe"""; Flags: uninsdeletevalue; Tasks: startup
 ; Unticked on a reinstall: take the old value away.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Cueline"; Flags: deletevalue; Tasks: not startup
+; Crashes are not reported to Microsoft (a dump could hold the script). Cueline.exe also sets this at every start.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications"; ValueType: dword; ValueName: "Cueline.exe"; ValueData: 1; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\Cueline.exe"; Description: "Open Cueline now"; Flags: nowait postinstall skipifsilent

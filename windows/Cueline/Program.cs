@@ -19,6 +19,7 @@ static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         CaptureGuard.ShowInCapture = args.Contains("--show-in-capture");
+        ErrorReporting.OptOut();   // first: every mode loads the settings, which hold the script
 
         var snap = Array.IndexOf(args, "--settings-snapshot");
         if (snap >= 0 && snap + 1 < args.Length) return RunLoop(() => Task.FromResult(SelfCheck.SettingsSnapshot(args[snap + 1])));

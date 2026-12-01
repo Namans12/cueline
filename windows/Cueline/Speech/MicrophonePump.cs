@@ -79,7 +79,16 @@ sealed class MicrophonePump
     /// <summary>Waits for the microphone to be closed (at quit).</summary>
     public bool Join(int ms) => thread.Join(ms);
 
-    void Post(Action<IListener> a) => ui.Post(_ => a(listener), null);
+    /// <summary>Never throws: once the UI loop has ended (Cueline is quitting) a post is refused, and the run stops
+    /// instead of throwing out of its catch and ending the process.</summary>
+    void Post(Action<IListener> a)
+    {
+        try { ui.Post(_ => a(listener), null); }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.InvalidAsynchronousStateException)
+        {
+            stop.Set();
+        }
+    }
 
     void Run()
     {

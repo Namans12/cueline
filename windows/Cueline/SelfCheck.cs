@@ -28,7 +28,8 @@ static partial class SelfCheck
         while (app.Session.Phase == Core.PagePhase.WaitingForSample && waited < 30000) { await Task.Delay(100); waited += 100; }
         var pageLoaded = app.Session.Phase != Core.PagePhase.WaitingForSample;
 
-        items.Add(new("os build", $"{Environment.OSVersion.Version} (needs {CaptureGuard.MinBuild} or later)", CaptureGuard.OsSupported));
+        items.Add(new("crashes not reported to Microsoft", $"WER ExcludedApplications has this exe for this user: {YesNo(ErrorReporting.Excluded)}", ErrorReporting.Excluded));
+        items.Add(new("os build",$"{Environment.OSVersion.Version} (needs {CaptureGuard.MinBuild} or later)", CaptureGuard.OsSupported));
 
         var ex = w.ExStyle;
         bool Has(int flag) => (ex & flag) == flag;
