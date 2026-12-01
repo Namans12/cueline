@@ -44,17 +44,19 @@ public sealed class Options
                     o.Says.Add(Path.GetFullPath(a)); break;
             }
         }
-        if (o.Engine is not ("sapi" or "vosk")) throw new ArgumentException("--engine is sapi or vosk");
+        if (o.Engine is not ("sapi" or "vosk" or "app")) throw new ArgumentException("--engine is sapi, vosk or app");
         if (o.Engine == "sapi" && (o.ScriptGrammar || o.PartialWords || o.Model.Length > 0))
             throw new ArgumentException("--model, --script-grammar and --partial-words are for --engine vosk");
-        if (o.Engine == "vosk" && o.FileInput) throw new ArgumentException("--file is for --engine sapi");
-        o.Out ??= Path.Combine(Path.GetTempPath(), o.Engine == "sapi" ? "cueline-speech-harness" : "cueline-speech-harness-vosk");
+        if (o.Engine != "sapi" && o.FileInput) throw new ArgumentException("--file is for --engine sapi");
+        if (o.Engine == "app" && (o.ScriptGrammar || o.PartialWords || o.ChunkMs != 100))
+            throw new ArgumentException("--engine app runs the app's own session: no --script-grammar, --partial-words or --chunk-ms");
+        o.Out ??= Path.Combine(Path.GetTempPath(), o.Engine == "sapi" ? "cueline-speech-harness" : "cueline-speech-harness-" + o.Engine);
         return o;
     }
 }
 
 /// Usage: SpeechHarness [options] [case.say.txt ...]  (default: every *.say.txt in windows/tools/speech-scripts)
-/// --engine sapi (default) or vosk. Writes <name>.wav and <name>.json per case into --out (default
+/// --engine sapi (default), vosk, or app (the app's own VoskSession). Writes <name>.wav and <name>.json per case into --out (default
 /// %TEMP%\cueline-speech-harness, or %TEMP%\cueline-speech-harness-vosk for Vosk).
 public static class Program
 {
@@ -66,9 +68,9 @@ public static class Program
         string root = FindRepo() ?? throw new InvalidOperationException("Run from inside the cueline repo.");
         if (o.Says.Count == 0)
             o.Says.AddRange(Directory.GetFiles(Path.Combine(root, "windows", "tools", "speech-scripts"), "*.say.txt").OrderBy(x => x));
-        if (o.Engine == "vosk" && o.Model.Length == 0)
+        if (o.Engine != "sapi" && o.Model.Length == 0)
             o.Model = Path.Combine(root, "windows", "models", "vosk-model-small-en-us-0.15");
-        if (o.Engine == "vosk" && !Directory.Exists(o.Model))
+        if (o.Engine != "sapi" && !Directory.Exists(o.Model))
         {
             Console.Error.WriteLine("No Vosk model at " + o.Model + " (see windows/tools/README.md).");
             return 2;
@@ -90,10 +92,11 @@ public static class Program
             int nWords = utts.Sum(u => u.Words.Count);
             double wpm = Math.Round(nWords / utts.Sum(u => u.Words.Count > 0 ? u.Words[^1].End - u.Words[0].Start : 0) * 60);
             var started = DateTime.Now;
-            var (events, info) = o.Engine == "vosk"
+            var (events, info) = o.Engine == "app" ? RecogniseApp.Run(wav, o)
+                : o.Engine == "vosk"
                 ? RecogniseVosk.Run(wav, o, o.ScriptGrammar ? RecogniseVosk.ScriptGrammar(lines.Where(l => !l.Item2).Select(l => l.Item1)) : null)
                 : Recognise.Run(wav, o);
-            var timeline = Timeline.Build(events, finalTakesAll: o.Engine == "vosk");
+            var timeline = Timeline.Build(events, finalTakesAll: o.Engine != "sapi");
             info["wallSeconds"] = Math.Round((DateTime.Now - started).TotalSeconds, 1);
             var doc = new
             {

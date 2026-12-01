@@ -8,6 +8,7 @@ static class Program
     /// Cueline.exe                       the app (a second launch exits quietly)
     /// Cueline.exe --self-check [file]   checks the strip window and its page, prints the result, exits 0 when all is right
     /// Cueline.exe --settings-snapshot f  draws the Settings window (never shown) into a PNG and exits
+    /// Cueline.exe --speech-check [file] what Follow my voice would use (model, libvosk, microphone), exits 0 when ready
     /// Cueline.exe --show-in-capture     verification only: the strip shows in screenshots (the self-check fails with it)
     /// </summary>
     [STAThread]
@@ -27,6 +28,9 @@ static class Program
             var outFile = check + 1 < args.Length && !args[check + 1].StartsWith("--") ? args[check + 1] : null;
             return RunLoop(() => SelfCheck.RunAsync(outFile));
         }
+        var speech = Array.IndexOf(args, "--speech-check");
+        if (speech >= 0)
+            return Speech.SpeechCheck.Run(speech + 1 < args.Length && !args[speech + 1].StartsWith("--") ? args[speech + 1] : null);
 
         using var single = new Mutex(true, @"Local\Cueline.Presenter.SingleInstance", out var first);
         if (!first) return 0;

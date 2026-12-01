@@ -2,12 +2,13 @@ using System.Globalization;
 
 namespace Cueline.Core;
 
-public enum VoiceStatusKind { GettingReady, Listening, NeedsMicrophone, NoOfflineSpeech, CannotListen, Interrupted }
+public enum VoiceStatusKind { GettingReady, Listening, NeedsMicrophone, NoOfflineSpeech, CannotListen, Interrupted, NoMicrophone, SpeechMissing }
 
 /// <summary>
 /// The voice mode's state, as the strip's pill shows it. Every failure switches the strip back to steady pace.
 /// Port of VoiceStatus.swift with Windows wording. The Mac's speech-permission and model-download states have no
-/// Windows counterpart: offline speech (System.Speech) needs no permission beyond the microphone and no download.
+/// Windows counterpart: offline speech (Vosk with the model shipped beside Cueline.exe) needs no permission beyond
+/// the microphone and no download. Windows adds two: no microphone at all, and the speech files missing.
 /// </summary>
 public sealed record VoiceStatus(VoiceStatusKind Kind, string? Language = null)
 {
@@ -16,12 +17,15 @@ public sealed record VoiceStatus(VoiceStatusKind Kind, string? Language = null)
     public static VoiceStatus NeedsMicrophone { get; } = new(VoiceStatusKind.NeedsMicrophone);
     public static VoiceStatus CannotListen { get; } = new(VoiceStatusKind.CannotListen);
     public static VoiceStatus Interrupted { get; } = new(VoiceStatusKind.Interrupted);
+    public static VoiceStatus NoMicrophone { get; } = new(VoiceStatusKind.NoMicrophone);
+    /// <summary>The model or the recogniser's DLLs are missing or will not load.</summary>
+    public static VoiceStatus SpeechMissing { get; } = new(VoiceStatusKind.SpeechMissing);
     /// <summary>`language`: its display name, e.g. "English (United States)".</summary>
     public static VoiceStatus NoOfflineSpeech(string language) => new(VoiceStatusKind.NoOfflineSpeech, language);
 
     /// <summary>One of each, for checks and for showing every message.</summary>
     public static IReadOnlyList<VoiceStatus> All(string language) =>
-        [GettingReady, Listening, NeedsMicrophone, NoOfflineSpeech(language), CannotListen, Interrupted];
+        [GettingReady, Listening, NeedsMicrophone, NoOfflineSpeech(language), CannotListen, Interrupted, NoMicrophone, SpeechMissing];
 
     public string Message => Kind switch
     {
@@ -30,6 +34,8 @@ public sealed record VoiceStatus(VoiceStatusKind Kind, string? Language = null)
         VoiceStatusKind.NeedsMicrophone => "Microphone access is off. Turn it on in Windows Settings, Privacy & security, Microphone.",
         VoiceStatusKind.NoOfflineSpeech => $"No offline speech for {Language} on this PC.",
         VoiceStatusKind.CannotListen => "Could not start the microphone. Check Sound in Windows Settings.",
+        VoiceStatusKind.NoMicrophone => "No microphone found. Plug one in, then choose Follow my voice again.",
+        VoiceStatusKind.SpeechMissing => "Speech files are missing from the Cueline folder. Download Cueline again.",
         _ => "Listening stopped. Choose Follow my voice to start again.",
     };
 

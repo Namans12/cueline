@@ -78,6 +78,9 @@ static partial class SelfCheck
         foreach (var line in app.Tray.Describe()) items.Add(new("tray menu", line, true, false));
         CheckKeysAndSettings(app, items);
 
+        // Follow my voice: the model is beside the exe and libvosk (beside it too) loads it. No microphone here.
+        Speech.SpeechCheck.Files((ok, name, value) => items.Add(new(name, value, ok)));
+
         var failed = items.Count(i => i.Required && !i.Ok);
         var lines = new List<string> { "Cueline self-check" };
         lines.AddRange(items.Select(i => $"{(i.Required ? (i.Ok ? "ok  " : "FAIL") : "    ")} {i.Name}: {i.Value}"));
@@ -127,7 +130,7 @@ static partial class SelfCheck
     static extern bool EnumChildWindows(IntPtr parent, EnumProc proc, IntPtr l);
 
     /// <summary>To the console the exe was started from (or its redirected output), and to `outFile`.</summary>
-    static void Report(List<string> lines, string? outFile)
+    internal static void Report(List<string> lines, string? outFile)
     {
         var text = string.Join(Environment.NewLine, lines) + Environment.NewLine;
         if (outFile is not null)

@@ -73,7 +73,7 @@ public sealed record PresenterParts(
     Func<Action<KeyAction>, IHotKeys> HotKeys)
 {
     public static PresenterParts Default { get; } = new(
-        (page, _) => new SteadyOnlyVoice(page),
+        (page, locale) => new Speech.VoskVoice(page, locale),
         app => new SettingsWindow(app),
         fire => new HotKeys(fire));
 }

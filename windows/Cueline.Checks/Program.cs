@@ -9,6 +9,7 @@ BridgeChecks.Run();
 GeometryChecks.Run();
 PromptChecks.Run();
 VoiceChecks.Run();
+SpeechChecks.Run();
 PanelChecks.Run();
 LookChecks.Run();
 PageChecks.Run();
