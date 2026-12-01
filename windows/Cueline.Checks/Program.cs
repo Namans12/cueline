@@ -8,6 +8,7 @@ DocxChecks.Run();
 BridgeChecks.Run();
 GeometryChecks.Run();
 PromptChecks.Run();
+VoiceChecks.Run();
 LookChecks.Run();
 
 return Checks.Summary();
