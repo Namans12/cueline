@@ -1,4 +1,5 @@
-# Builds Cueline for Windows and runs the logic checks. Stops at the first failure.
+# Builds Cueline for Windows, runs the logic checks, publishes windows/build/Cueline/Cueline.exe and self-checks it.
+# Stops at the first failure.
 # Usage: pwsh -File windows/build.ps1   (Windows PowerShell 5.1 works too)
 
 $ErrorActionPreference = 'Stop'
@@ -23,11 +24,27 @@ Invoke-Step 'Run the logic checks' {
     dotnet $checks
 }
 
-# ---------------------------------------------------------------------------------------------
-# APP PUBLISH STEP (to be added with the app project windows/Cueline/, which does not exist yet).
-# It should publish windows/Cueline/Cueline.csproj to windows/build/ and copy the strip page
-# (mac/web/ and src/parse.js, see mac/web/strip.html) next to the exe. Keep it below the checks
-# so a failing check stops the build before anything is published.
-# ---------------------------------------------------------------------------------------------
+# The app: one self-contained Cueline.exe for 64-bit Windows (never trimmed: Bridge serialises by reflection),
+# with the strip page in web\ next to it. Kept below the checks, so a failing check stops the build first.
+$out = Join-Path $root 'build/Cueline'
+if (Get-Process Cueline -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith((Resolve-Path $root).Path) }) {
+    Write-Host 'build.ps1: quit the Cueline built from this folder first (its files are in use)' -ForegroundColor Red
+    exit 1
+}
+if (Test-Path $out) { Remove-Item $out -Recurse -Force }
+Invoke-Step 'Publish Cueline.exe' {
+    dotnet publish (Join-Path $root 'Cueline/Cueline.csproj') -c $configuration -r win-x64 --self-contained true `
+        -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false `
+        -o $out -nologo -v minimal
+}
+
+# The published exe checks its own strip window and page (see SelfCheck.cs) and fails if anything required is wrong.
+$report = Join-Path $out 'self-check.txt'
+Invoke-Step 'Self-check the published app' {
+    $p = Start-Process -FilePath (Join-Path $out 'Cueline.exe') -ArgumentList '--self-check', "`"$report`"" -Wait -PassThru
+    if (Test-Path $report) { Get-Content $report | Write-Host } else { Write-Host 'no self-check report was written' }
+    $global:LASTEXITCODE = $p.ExitCode
+}
+Remove-Item $report -ErrorAction SilentlyContinue
 
 Write-Host 'build.ps1: done'
