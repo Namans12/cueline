@@ -49,4 +49,6 @@ This build is signed ad hoc, not by an identified developer, so macOS may refuse
    open mac/build/Cueline.app
    ```
 
+   **Using Xcode instead of the command line tools:** install Xcode and open it once so it can finish setting up, accept its license (`sudo xcodebuild -license`), then run the same steps. Build with `./mac/build.sh`, not Xcode's Run button. The app needs the bundle that script assembles (the web pages, the icon and the permission texts); opening `mac/Package.swift` in Xcode and pressing Run starts only the bare program, which cannot find them.
+
 The warning goes away completely only with an Apple Developer ID and notarization (a paid Apple account).
