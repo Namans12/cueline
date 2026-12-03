@@ -13,12 +13,18 @@
   var root = document.documentElement, el = document.getElementById('strip');
   var c = null;
 
-  // Script errors go to Swift's log (bundle file names only, never a path).
+  // The native side: WebKit's message handler on Mac, WebView2's on Windows. Returns false in a plain browser.
+  function send(m) {
+    var w = window.chrome && window.chrome.webview;
+    if (w) { w.postMessage(m); return true; }
+    var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
+    if (h) { h.postMessage(m); return true; }
+    return false;
+  }
+
+  // Script errors go to the native log (bundle file names only, never a path).
   function log(text) {
-    try {
-      var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
-      if (h) h.postMessage({ type: 'log', text: String(text) }); else console.log(String(text));
-    } catch (e) {}
+    try { if (!send({ type: 'log', text: String(text) })) console.log(String(text)); } catch (e) {}
   }
   function why(e) { return e ? (e.name || 'Error') + ': ' + (e.message || String(e)) : 'unknown'; }
   function base(src) { return String(src || '').split('/').pop(); }
@@ -84,10 +90,7 @@
 
   function start() {
     var P = window.Presenter;
-    var post = function (m) {
-      var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
-      if (h) h.postMessage(m); else console.log(JSON.stringify(m));
-    };
+    var post = function (m) { if (!send(m)) console.log(JSON.stringify(m)); };
     c = P.createController({
       render: function (html) { P.paint(el, html, fit); },   // in place, so transitions can run
       post: post,

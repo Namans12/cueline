@@ -1,0 +1,94 @@
+# Cueline for Windows (Presenter)
+
+Cueline is a small tray app that shows your script in a strip at the top of the screen, above your slides. The strip is hidden from screen sharing and recordings, never takes focus from your slides, and works with no network.
+
+## Download
+
+- [Cueline-0.1.0-windows-x64-setup.exe](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-windows-x64-setup.exe): the installer (about 87 MB).
+- [Cueline-0.1.0-windows-x64.zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-windows-x64.zip): the same app as a portable folder (about 117 MB).
+
+Needs Windows 10 version 2004 or later, or Windows 11, on a 64-bit (x64) PC. There is no Arm build: the speech library Cueline uses (Vosk) ships no Arm version for Windows. Windows 11 on Arm can run the x64 build under emulation, but that has not been tested. The strip uses the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and with an up to date Windows 10. If it is missing, Cueline says so and does not show the strip; install the WebView2 Runtime from https://developer.microsoft.com/microsoft-edge/webview2/.
+
+## Install
+
+**Installer:** run `Cueline-0.1.0-windows-x64-setup.exe`. It installs for you only, with no administrator rights, into `%LOCALAPPDATA%\Programs\Cueline`, and adds Cueline to the Start menu. Tick **Start Cueline when Windows starts** if you want that (it is off unless you tick it). Installing a newer version over it closes Cueline first and keeps your settings.
+
+**Portable:** unzip the zip anywhere and run `Cueline\Cueline.exe`. Keep the files in the `Cueline` folder together: the exe needs the `web`, `models` and `licenses` folders and the DLLs beside it.
+
+### The first run: "Windows protected your PC"
+
+Cueline is not signed with a code signing certificate, so Windows SmartScreen stops the first run of a downloaded copy:
+
+1. Windows shows **Windows protected your PC** with only a **Don't run** button.
+2. Click **More info**. The app name and "Publisher: Unknown publisher" appear.
+3. Click **Run anyway**.
+
+You only need to do this once per download. Your browser may also warn that the file is not commonly downloaded; in Edge, open the **...** menu on the download, choose **Keep**, then **Show more** and **Keep anyway**. For the zip, you can avoid the warning for every file inside by right-clicking the zip before you unzip it, choosing **Properties** and ticking **Unblock**.
+
+### Uninstall
+
+Settings, Apps, Installed apps, Cueline, **Uninstall**. If Cueline is open, the uninstaller closes it. It removes the app, the Start menu shortcut and the start with Windows entry. It leaves two folders, so a reinstall picks up where you left off; delete them by hand to remove everything:
+
+- `%APPDATA%\Cueline`: your settings (`settings.json`: the script and line, pace, look, size, strip position, keys and recent scripts).
+- `%LOCALAPPDATA%\Cueline`: the log and the strip's browser data.
+
+For the portable copy, quit Cueline and delete its folder; the same two folders hold its settings and data.
+
+## Using it
+
+Cueline lives in the tray: the icons at the right end of the taskbar (it may be under the **^** arrow; drag it onto the taskbar to keep it in view). Click the icon for the menu: Open Script, Paste Script, Recent Scripts, Copy AI Prompt, Mode, Slower, Faster, Pause or Resume, Hide Strip, Settings and Quit Cueline.
+
+Drop a script onto the strip, or use Open Script, to load it. Cueline opens `.md`, `.markdown`, `.txt`, `.srt`, `.vtt`, `.json`, `.rtf` and `.docx` files. Word and RTF files are read on this PC, one paragraph per line. Old Word `.doc` files are refused with a note: open the file in Word, save it as `.docx`, then open that.
+
+Copy AI Prompt copies a prompt you can paste into any chat AI or coding agent; it turns your script, slides, notes or draft into a Cueline presenting script (`<talk-name>.cueline.md`) you can drop on the strip. Click the strip's mode pill to pause or resume, and its logo to open Settings. Settings (the window titled Cueline) is also a control panel: everything in the menu is there too, and it stays in step with the keys and the pill. Cueline's windows open above the strip and, like the strip, never show in a screen share or screenshot.
+
+### Keys
+
+Default keys, which work while any app is in front:
+
+- Ctrl+Alt+Space: pause or resume
+- Ctrl+Alt+Up: previous line
+- Ctrl+Alt+Down: next line
+- Ctrl+Alt+Left: slower
+- Ctrl+Alt+Right: faster
+- Ctrl+Alt+H: show or hide the strip
+
+**If your screen turns sideways** when you press Ctrl+Alt and an arrow key, your graphics driver (some Intel drivers do this) is using those keys to rotate the screen. Turn it back in Windows Settings, System, Display, Display orientation, then choose other keys for Cueline (or turn off the driver's own hot keys in its control panel). To change a key, open Settings, Keys, click the key and press the new keys (Escape cancels); Reset to Defaults puts them all back. A key that another app already uses is refused, and so is one used twice.
+
+### Follow my voice
+
+Choose Follow my voice under Mode and the strip moves word by word as you read; when you say a line's last word, the next line comes up at once. Words and lines ease into place (no motion if Animation effects is off in Windows Settings, Accessibility, Visual effects).
+
+Speech is recognised on this PC only, by Vosk with a small US English model that comes with Cueline. It works offline, and nothing you say leaves the PC. For now it understands English (US) only. Pause with the pause key or the pill: the microphone stops until you resume.
+
+If Windows blocks the microphone, the strip says so and Steady pace still works. To allow it: Windows Settings, Privacy & security, Microphone, turn on **Microphone access**, **Let apps access your microphone** and **Let desktop apps access your microphone**.
+
+## How it differs from the Mac
+
+- **Glass** is see-through but has no blur behind it. Windows cannot fade a blur with the strip's opacity or clip it to the strip's rounded corners.
+- **Old Word `.doc` files** are not read. Save them as `.docx`.
+- **One speech language:** English (US), from the bundled model. The Mac uses the languages macOS can recognise on device.
+- **Keys** use Ctrl+Alt where the Mac uses Control-Option.
+- **Settings** are in `%APPDATA%\Cueline\settings.json` (the Mac keeps them in its preferences), and the strip's browser data and the log are in `%LOCALAPPDATA%\Cueline`.
+- **The menu** is in the tray at the right of the taskbar, not in a menu bar.
+
+## Checks from the command line
+
+Each prints a report (to the file if you give one) and exits 0 when all is well:
+
+- `Cueline.exe --self-check [file]`: checks the strip window (hidden from capture, never takes focus, always on top), the WebView2 runtime, the page, the tray menu, the keys and the speech model.
+- `Cueline.exe --speech-check [file]`: what Follow my voice would use: the model, whether the speech library loads it, the microphone privacy settings and the default microphone (opened and closed at once; nothing is recorded).
+- `Cueline.exe --windows-check [file] [--no-focus]`: opens Cueline's own menus, a drop-down, a tooltip, an alert and the Open dialog for a moment, closes them by itself, and checks that each was hidden from capture before it first showed. It opens the tray menu as a tray click does, chooses Resume, and checks that focus goes back to the window that was in front (skipped when Windows does not let it put its own test window in front). It opens the tray menu and its submenus 25 times and checks that no window handles are left behind. Then it ends the strip's own WebView2 processes and checks that the strip comes back on the same line, and that it gives up after 3 restarts in a minute. It sends a display change to its own process with the strip on no screen, and checks that the strip moves to the primary screen with the same size. Last it points WebView2 at an empty folder (in its own process only) and checks that the strip says to install the WebView2 Runtime. The dialogs take focus while they are up, so run it when you are not typing, or add `--no-focus` to leave them out.
+- `Cueline.exe --settings-snapshot settings.png`: draws the Settings window into a PNG without showing it.
+
+## Build from source
+
+Needs the .NET 8 SDK, Windows PowerShell 5.1 or PowerShell 7, and the speech model:
+
+1. The model is not in git. Download `vosk-model-small-en-us-0.15.zip` from https://alphacephei.com/vosk/models, check its SHA-256 against the one in [tools/README.md](tools/README.md#vosk-model) (`30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498`), and unzip it into `windows\models\` so that `windows\models\vosk-model-small-en-us-0.15\am\final.mdl` exists.
+2. `windows\build.ps1` builds, runs the logic checks, publishes `windows\build\Cueline\Cueline.exe` with everything beside it, and self-checks it.
+3. `windows\package.ps1` runs build.ps1 (or add `-NoBuild` to reuse its output) and makes the download files in `windows\dist\`: the portable zip, the installer and their SHA-256. The installer needs Inno Setup 6 (https://jrsoftware.org/isdl.php); pass `-Iscc <path to ISCC.exe>` if it is not found. The installer script is `windows\installer\Cueline.iss`.
+
+## Licences
+
+Cueline comes with Vosk, Kaldi, OpenFst, the Vosk English model, OpenBLAS, CLAPACK, the GCC runtime and winpthreads. Their licences, and which file each covers, are in the `licenses` folder beside `Cueline.exe` (in the repo: `windows\Cueline\licenses\`).
