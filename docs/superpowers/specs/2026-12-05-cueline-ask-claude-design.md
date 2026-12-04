@@ -191,8 +191,8 @@ already does that with Claude and drops the Markdown file on the strip.
 - **Where the plugin finds Cueline:** at each launch the app copies its helper to a fixed place,
   `~/Library/Application Support/Cueline/cueline-mcp`, and the plugin's `.mcp.json` points there, so it works wherever
   the app is (/Applications, ~/Applications, the build folder). `build.sh` builds and bundles the helper.
-- **Which branch the plugin installs from:** `feat/presenter` while the presenter lives on that branch (the builder
-  confirms Claude Code's syntax for a branch), the default branch once it is merged.
+- **Which branch the plugin installs from:** `feat/presenter` while the presenter lives on that branch (syntax
+  `Namans12/cueline#feat/presenter`, confirmed in "Spike results" below), the default branch once it is merged.
 
 ## Left to the builder
 
@@ -240,7 +240,7 @@ scratch folder.
   Append `event.delta.text` when `event.delta.type` is `text_delta`; ignore `thinking_delta` and `signature_delta`.
 - End of answer: `{"type":"stream_event","event":{"type":"message_stop"},...}`.
 - Final: `{"type":"result","subtype":"success","is_error":false,"result":"<whole answer>",...}`; on failure
-  `is_error` is true.
+  `is_error` should be true (not yet observed: every spike run succeeded).
 - Start: `{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-4-5-20251001","apiKeySource":"none",...}`.
 - Other lines to ignore: `system/status`, `system/thinking_tokens`, `system/post_turn_summary`, `assistant` (the
   whole message again), `rate_limit_event`, and `stream_event` of `message_start`, `content_block_start`,
@@ -254,6 +254,8 @@ scratch folder.
   (`CATapDescription(stereoGlobalTapButExcludeProcesses:)` excluding the spike's own process object, private, unmuted)
   through a private aggregate device on the built-in speakers, "mic" fed by `AVAudioEngine`'s input node. Tap format
   48 kHz, 2 channels, Float32 interleaved; converted to the analyzer's 16 kHz mono Int16.
+- Own-process exclusion was not exercised: the spike plays no sound itself. It must be checked once the app plays
+  sound, so the call session never transcribes Cueline's own audio.
 - `say "what is the launch timeline"` (speakers): call final "What is the launch timeline?" and mic final "What is
   the launch timeline?". A longer read of the 5 script lines: call "The Nimba kettle boils a liter in 90 seconds
   beta units shape 250 testers in March public launch is planned for the first week of June. Retail partners get
@@ -261,8 +263,9 @@ scratch folder.
   "his plan"), so the two are separate. Nobody spoke: the mic heard the speakers, as the design expects with speakers.
 - Tap alone (the mic session never started, no `AVAudioEngine`): peak 0.78 to 0.84 while `say` played, transcript
   "What is the launch timeline?". So the call path works by itself.
-- Call audio buffers only arrive while something is playing: tap alone gave 0 buffers until `say` started. The
-  "Nothing from the call yet" timer must count time, not buffers.
+- With the tap alone, call audio buffers only arrived while something was playing (0 buffers until `say` started).
+  With the mic's `AVAudioEngine` also running (the real setup), silent buffers arrived all the time. Either way the
+  "Nothing from the call yet" timer must count time and audio level, not buffers.
 - CPU from `top`, reading the 5 lines continuously, 2 s samples: both sessions: `localspeechrecognition` (one
   process serves both) 16.7 to 32.4 % (mean 21.7 %), 75 to 82 MB; the spike 4.3 to 5.5 %; `coreaudiod` 11.7 to
   17.8 %. Call session alone: `localspeechrecognition` 10.0 to 20.5 % (mean 13.5 %), 40 MB; the spike 3.9 to 4.9 %;
