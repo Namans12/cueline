@@ -307,3 +307,5 @@ lookChecks()
 pageChecks()
 
 askChecks()
+
+askTextChecks()
