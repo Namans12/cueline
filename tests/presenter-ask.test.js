@@ -174,4 +174,40 @@ t('fitCard does nothing without a card or without layout', () => {
   A.fitCard({ querySelector: () => ({ clientHeight: 0, querySelector: () => { throw new Error('touched'); } }) }, P.FIT_SCALES);
 });
 
+// A fake card whose measured heights depend on what fitCard set on it: the answer's height follows its scale (and
+// the clamp), the question takes space unless it has the `hide` class. So the test fails if hide or clamp is decided
+// but not applied.
+const fakeCard = (clientHeight, { question = true, note = false } = {}) => {
+  const TABLE = { 1: 300, 0.9: 240, 0.8: 200, 0.7: 160, 0.6: 118 }, LH = 20, QH = 34;
+  const el = () => { const cls = new Set(), st = {}; return { cls, st, classList: { add: c => cls.add(c), contains: c => cls.has(c) }, style: { setProperty: (k, v) => (st[k] = v) } }; };
+  const aa = el(), aq = el(), an = el(), ah = el(); ah.offsetHeight = 22; aq.offsetHeight = QH;
+  Object.defineProperty(aa, 'scrollHeight', { get: () => (aa.cls.has('clamp') ? aa.st['--lines'] * LH : TABLE[aa.st['--aa-scale'] === undefined ? 1 : aa.st['--aa-scale']]) });
+  const parts = { '.aa': note ? null : aa, '.aq': question && !note ? aq : null, '.an': note ? an : null, '.ah': note ? ah : null };
+  const card = { clientHeight, querySelector: sel => parts[sel] || null };
+  // What the layout would show: the question (unless hidden) plus the answer, or the head plus the note's lines.
+  const used = () => (note ? ah.offsetHeight + 6 + (an.cls.has('clamp') ? an.st['--lines'] : 9) * LH
+    : (question && !aq.cls.has('hide') ? QH + 6 : 0) + aa.scrollHeight);
+  return { root: { querySelector: sel => (sel === '.askcard' ? card : null) }, aa, aq, an, used };
+};
+t('fitCard applies what fitAnswer decides: the question is hidden, then the scale, then the clamp', () => {
+  global.getComputedStyle = () => ({ lineHeight: '20px' });
+  const roomy = fakeCard(400); A.fitCard(roomy.root, P.FIT_SCALES);
+  assert.ok(!roomy.aq.cls.has('hide') && !roomy.aa.cls.has('clamp')); assert.strictEqual(roomy.aa.st['--aa-scale'], 1);
+  const tight = fakeCard(133); A.fitCard(tight.root, P.FIT_SCALES);
+  assert.ok(tight.aq.cls.has('hide'), 'the question is hidden'); assert.strictEqual(tight.aa.st['--aa-scale'], 0.6);
+  assert.ok(!tight.aa.cls.has('clamp')); assert.ok(tight.used() <= 133, 'it fits');
+  const tiny = fakeCard(100); A.fitCard(tiny.root, P.FIT_SCALES);
+  assert.ok(tiny.aq.cls.has('hide')); assert.strictEqual(tiny.aa.st['--aa-scale'], 0.6);
+  assert.ok(tiny.aa.cls.has('clamp') && tiny.aa.st['--lines'] === 5, 'clamped to the whole lines that fit'); assert.ok(tiny.used() <= 100);
+  const noQ = fakeCard(100, { question: false }); A.fitCard(noQ.root, P.FIT_SCALES); assert.ok(noQ.aa.cls.has('clamp'));
+  const note = fakeCard(80, { note: true }); A.fitCard(note.root, P.FIT_SCALES);
+  assert.ok(note.an.cls.has('clamp') && note.an.st['--lines'] === 2 && note.used() <= 80, 'a long note is clamped under the head');
+  delete global.getComputedStyle;
+});
+t('the page CSS lets `hide` and the clamp take effect on the card (a later `.aq { display }` must not undo them)', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../mac/web/strip.css'), 'utf8');
+  assert.match(css, /\.askcard \.hide\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.aa\.clamp, \.an\.clamp\s*\{[^}]*-webkit-line-clamp:\s*var\(--lines/);
+});
+
 console.log(`${n} passed`);

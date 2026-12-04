@@ -95,6 +95,8 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .an, .aq { font: italic 500 calc(var(--font) * .42)/1.4 Inter, -apple-system, system-ui, sans-serif; color: var(--note); }
 .aq { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
 .aa { font: 700 calc(var(--font) * .8 * var(--aa-scale, 1))/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; color: var(--ink); min-height: 0; overflow: hidden; }
+/* fitCard hides the question with `hide`; the question sets its own display, so this must be as specific as it is */
+.askcard .hide { display: none; }
 /* Ellipsis clamps (fitCard sets --lines): the answer only at its smallest size, notes always when too long */
 .aa.clamp, .an.clamp { display: -webkit-box; -webkit-line-clamp: var(--lines, 2); -webkit-box-orient: vertical; text-overflow: ellipsis; }
 .askcard.error .an { font-style: normal; font-weight: 600; font-size: calc(var(--font) * .5); color: var(--word); }
