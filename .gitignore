@@ -4,6 +4,7 @@ node_modules/
 mac/.build/
 mac/build/
 mac/dist/
+mac/spike/
 
 # Windows app (windows/): build output
 windows/build/

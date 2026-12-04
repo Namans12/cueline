@@ -198,3 +198,87 @@ already does that with Claude and drops the Markdown file on the strip.
 
 The exact cancel gesture, the Answer card's styling within the two looks, the socket protocol, the prompt wording
 (within the rules above), and where Claude Code is searched for.
+
+## Spike results (5 Dec 2026, macOS 27.0.1, Apple silicon, Claude Code 2.1.292)
+
+Measured with throw-away code in `mac/spike/` (git-ignored). Sample: a made-up 5-line script about the "Nimbus
+Kettle" launch and the question "What is the launch timeline?". Every `claude -p` run used Haiku and an empty
+scratch folder.
+
+### Claude Code flags
+
+- Confirmed argument list for Task 5 (one change from the plan: `--settings` turns thinking off):
+  `claude -p --output-format stream-json --include-partial-messages --verbose --no-session-persistence --tools ""
+  --setting-sources "" --strict-mcp-config --settings '{"alwaysThinkingEnabled":false}' --model haiku
+  --append-system-prompt <rules>`, prompt on stdin, working folder empty.
+- `--tools ""`: the init event lists `"tools": []` and no run used a tool. `--setting-sources ""` is accepted (exit 0).
+  `--strict-mcp-config`: `"mcp_servers": []`. `--settings` still applies with `--setting-sources ""`.
+- `--no-session-persistence`: no transcript is written, but Claude Code still creates an empty
+  `~/.claude/projects/<folder>/memory/` folder for the working folder.
+- `--bare` is not usable: it only accepts `ANTHROPIC_API_KEY` or an apiKeyHelper, never the user's login.
+- Haiku thinks by default, and that is most of the wait. First word (wall clock from launch), 5 cold runs with
+  thinking: 3.62, 4.15, 3.97, 5.62, 3.60 s (median 3.97); whole run 6.07 to 8.24 s. With thinking off: 1.32 s
+  (run 6, wall clock) and Claude Code's own `ttft_ms` 1418 and 1138 ms (runs 6 and 7); whole run 4.3 s.
+  Claude Code itself is ready in 0.26 to 0.68 s.
+- After the answer, Claude Code writes a `post_turn_summary` and the `result`: 0.86 to 1.38 s after `message_stop`.
+  So the app treats `message_stop` as the end of the answer and does not wait for the process to exit.
+- `"sonnet"` as the Smarter model was not run (to keep the spike to about 10 runs); Task 5 checks it once.
+
+### Warm process or one per question
+
+- One process with `--input-format stream-json` (user messages as `{"type":"user","message":{"role":"user","content":"..."}}`
+  lines), 3 questions. Thinking on: first word 2.11, 1.63, 1.31 s. Thinking off: 0.53, 0.55, 0.57 s.
+- Earlier questions do leak: asked "what was the question before this one", the warm process answered "You asked
+  what the launch timeline is." Sending `/clear` as a user message resets it (a `conversation_reset` event, a new
+  `session_id`, no model call); the next answer was "None.".
+- Rule result: with the confirmed flags (thinking off) warm saves about 0.8 s (0.53 against 1.32 s), below the 1.5 s
+  bar. **Ask starts one `claude -p` per question.**
+
+### Stream shapes the parser reads (one JSON object per line)
+
+- Text: `{"type":"stream_event","event":{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":" Nimbus"}},...}`.
+  Append `event.delta.text` when `event.delta.type` is `text_delta`; ignore `thinking_delta` and `signature_delta`.
+- End of answer: `{"type":"stream_event","event":{"type":"message_stop"},...}`.
+- Final: `{"type":"result","subtype":"success","is_error":false,"result":"<whole answer>",...}`; on failure
+  `is_error` is true.
+- Start: `{"type":"system","subtype":"init","tools":[],"mcp_servers":[],"model":"claude-haiku-4-5-20251001","apiKeySource":"none",...}`.
+- Other lines to ignore: `system/status`, `system/thinking_tokens`, `system/post_turn_summary`, `assistant` (the
+  whole message again), `rate_limit_event`, and `stream_event` of `message_start`, `content_block_start`,
+  `content_block_stop`, `message_delta`.
+- Fixture: `tests/fixtures/claude-stream.jsonl` (run 7, thinking off, 28 lines; home folder and scratch paths
+  replaced with `/Users/user/...`).
+
+### Two speech sessions and the call audio tap
+
+- Two `SpeechAnalyzer` + `DictationTranscriber` sessions run at once without trouble: "call" fed by a process tap
+  (`CATapDescription(stereoGlobalTapButExcludeProcesses:)` excluding the spike's own process object, private, unmuted)
+  through a private aggregate device on the built-in speakers, "mic" fed by `AVAudioEngine`'s input node. Tap format
+  48 kHz, 2 channels, Float32 interleaved; converted to the analyzer's 16 kHz mono Int16.
+- `say "what is the launch timeline"` (speakers): call final "What is the launch timeline?" and mic final "What is
+  the launch timeline?". A longer read of the 5 script lines: call "The Nimba kettle boils a liter in 90 seconds
+  beta units shape 250 testers in March public launch is planned for the first week of June. Retail partners get
+  stuck two weeks before launch price at launch is $49."; the mic's text differed in small ways ("The Limba kettle",
+  "his plan"), so the two are separate. Nobody spoke: the mic heard the speakers, as the design expects with speakers.
+- Tap alone (the mic session never started, no `AVAudioEngine`): peak 0.78 to 0.84 while `say` played, transcript
+  "What is the launch timeline?". So the call path works by itself.
+- Call audio buffers only arrive while something is playing: tap alone gave 0 buffers until `say` started. The
+  "Nothing from the call yet" timer must count time, not buffers.
+- CPU from `top`, reading the 5 lines continuously, 2 s samples: both sessions: `localspeechrecognition` (one
+  process serves both) 16.7 to 32.4 % (mean 21.7 %), 75 to 82 MB; the spike 4.3 to 5.5 %; `coreaudiod` 11.7 to
+  17.8 %. Call session alone: `localspeechrecognition` 10.0 to 20.5 % (mean 13.5 %), 40 MB; the spike 3.9 to 4.9 %;
+  `coreaudiod` 10.1 to 12.3 %.
+- Permissions (spike app `dev.cueline.askspike`, launched with `open` so it is its own responsible app): on the first
+  run the microphone status was "not determined" and `requestAccess` returned true after 1.75 s; creating the tap's
+  IOProc took 2.0 s on that run and 0.0 s on later runs of the same build. The prompts' wording was not captured.
+- Ad hoc re-sign: after a rebuild (new CDHash, same bundle id) the microphone status was "not determined" again and
+  `requestAccess` was asked again (true after 1.3 s); the tap's IOProc again took 1.8 s on its first run, then the
+  tap delivered audio. So macOS treats each ad hoc rebuild as a new app for the microphone, and very likely for
+  System Audio Recording too: a known limit for the README (signing with a stable identity avoids it).
+
+### Plugin marketplace from a branch
+
+- `claude plugin marketplace add Namans12/cueline#feat/presenter --scope local` is the syntax: the `#ref` is passed to
+  `git clone --branch` (a missing branch fails with "Remote branch ... not found in upstream origin"). Today it stops
+  with `manifest_missing` because the branch has no `.claude-plugin/marketplace.json` yet; nothing is declared or left
+  behind when it fails. `--json` prints one result line, for example
+  `{"command":"marketplace-add","outcome":"failed","message":"...","failureCode":"manifest_missing"}`.
