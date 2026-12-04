@@ -3,7 +3,7 @@ import PresenterCore
 
 /// Checks for the see-through looks.
 func lookChecks() {
-    check("Cueline paper has its own opacity, 0.97 by default, also from old settings without it") {
+    check("Paper has its own opacity, 0.97 by default, also from old settings without it") {
         precondition(PresenterSettings().paperOpacity == 0.97 && PresenterSettings().opacity == 0.85)
         let old = #"{"visible":4,"textSize":30,"opacity":0.6,"theme":"glass"}"#
         let s = try JSONDecoder().decode(PresenterSettings.self, from: Data(old.utf8))
@@ -51,6 +51,15 @@ func lookChecks() {
         precondition(s.opacity == 0.5 && s.paperOpacity == 0.4)
     }
 
+    check("the strip's look pill switches Paper and Glass; each keeps its own opacity; anything else goes to Glass") {
+        var s = PresenterSettings()
+        s.paperOpacity = 0.4; s.opacity = 0.3; s.textSize = 40
+        s.switchLook(); precondition(s.theme == "glass" && s.lookOpacity == 0.3)
+        s.switchLook(); precondition(s.theme == "paper" && s.lookOpacity == 0.4)
+        precondition(s.opacity == 0.3 && s.paperOpacity == 0.4 && s.textSize == 40, "nothing else changes")
+        s.theme = "odd"; s.switchLook(); precondition(s.theme == "glass")
+    }
+
     check("a look change is any change of the look or either look's opacity") {
         let a = PresenterSettings()
         var b = a
@@ -58,7 +67,7 @@ func lookChecks() {
         b.textSize = 40; b.factor = 1.2
         precondition(!b.lookDiffers(from: a), "text size and pace are not the look")
         b = a; b.paperOpacity = 0.5
-        precondition(b.lookDiffers(from: a), "Cueline paper's opacity is part of the look")
+        precondition(b.lookDiffers(from: a), "Paper's opacity is part of the look")
         b = a; b.opacity = 0.5
         precondition(b.lookDiffers(from: a))
         b = a; b.theme = "glass"

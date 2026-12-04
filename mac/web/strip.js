@@ -80,12 +80,13 @@
       + '<span class="word" data-act="settings">Cueline</span>'
       + `<span class="title">${where}</span>`
       + `<span class="pill mode${paused ? ' paused' : ''}" data-act="toggle"><i class="pp ${paused ? 'play' : 'pause'}"></i>${esc(pill)}</span>`
+      + '<span class="pill look" data-act="look" title="Switch look (Paper or Glass)"><i class="lk"></i></span>'
       + `<span class="pill count">${current + 1} / ${lines.length}</span></div>`
       + `<div class="lines">${out}</div>`
       + `<div class="prog"><i style="width:${done}%"></i></div>`;
   }
 
-  const ACTS = ['toggle', 'settings'];
+  const ACTS = ['toggle', 'settings', 'look'];
 
   // See-through looks: each look's background opacity (10% to 100%); the words, pills and progress line stay opaque.
   // At or above its default a look is exactly as before; below it the border fades in proportion; below 60% the
@@ -105,7 +106,7 @@
     return { vars, halo: (theme === 'glass' ? opacity : paperOpacity) < HALO_BELOW };
   }
 
-  /** The element under a click (or null) -> what the click does: 'toggle', 'settings' or ''. */
+  /** The element under a click (or null) -> what the click does: 'toggle', 'settings', 'look' or ''. */
   function clickAct(el) {
     for (let n = el; n; n = n.parentElement) {
       const a = n.getAttribute && n.getAttribute('data-act');
@@ -236,11 +237,13 @@
       },
       /** Pause or resume. A status in the pill (a failure, a refused drop) is cleared, so it never stays. */
       toggle() { override = ''; if (playing()) api.pause(); else api.play(); },
-      /** A click Swift saw at (x, y) in page pixels: the pill pauses or resumes, the logo asks for Settings. */
+      /** A click Swift saw at (x, y) in page pixels: the pill pauses or resumes, the logo asks for Settings, the
+       *  look pill asks the app to switch between Paper and Glass (the app owns the look and sends it back). */
       clickAt(x, y) {
         const act = clickAct(hit ? hit(x, y) : null);
         if (act === 'toggle') api.toggle();
         else if (act === 'settings') post({ type: 'openSettings' });
+        else if (act === 'look') post({ type: 'switchLook' });
       },
       back() { goto(cur - 1); },
       forward() { goto(cur + 1); },

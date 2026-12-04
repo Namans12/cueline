@@ -196,6 +196,11 @@ import PresenterCore
             }
         case "openSettings":
             showSettings()   // a click on the strip's logo or wordmark
+        case "switchLook":
+            var s = settings   // a click on the strip's look pill: Paper or Glass, each at its own opacity
+            s.switchLook()
+            apply(s)
+            settingsWindow?.refresh()
         case "dropRequest":
             // A file dropped on the page: read in Swift and loaded exactly as Open does (recorded on "loaded").
             controller.loadDropped()

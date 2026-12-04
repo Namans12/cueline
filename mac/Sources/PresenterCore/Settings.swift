@@ -12,11 +12,11 @@ public struct LastScript: Codable, Equatable, Sendable {
 public struct PresenterSettings: Codable, Equatable, Sendable {
     /// No longer used (the strip's height is set by dragging); kept so old settings still decode.
     public var visible = 3
-    /// The strip's look: "paper" (Cueline paper, the default) or "glass".
+    /// The strip's look: "paper" (Paper, the default) or "glass".
     public var theme = "paper"
     public static let themes = ["paper", "glass"]
     public var textSize = 28.0
-    /// Each look's background opacity, 10% to 100%: Glass uses `opacity`, Cueline paper `paperOpacity`.
+    /// Each look's background opacity, 10% to 100%: Glass uses `opacity`, Paper `paperOpacity`.
     public var opacity = 0.85
     public var paperOpacity = 0.97
     public static let opacityRange = 0.1...1.0
@@ -99,6 +99,9 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public static func clampOpacity(_ v: Double) -> Double {
         v.isFinite ? min(opacityRange.upperBound, max(opacityRange.lowerBound, v)) : 1
     }
+
+    /// The strip's look pill: Paper becomes Glass and Glass becomes Paper (each keeps its own opacity).
+    public mutating func switchLook() { theme = theme == "glass" ? "paper" : "glass" }
 
     /// The opacity of the look in use; setting it changes only that look's value.
     public var lookOpacity: Double {

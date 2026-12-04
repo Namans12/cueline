@@ -37,6 +37,7 @@ import PresenterCore
     var paceButtons: [NSButton] = []
     let pauseButton = NSButton(title: "", target: nil, action: nil)
     let stripButton = NSButton(title: "", target: nil, action: nil)
+    let look = DownPopUpButton(frame: .zero, pullsDown: false)   // also follows the strip's look pill
 
     var sliders: [String: NSSlider] = [:]
     var sliderHandlers: [ObjectIdentifier: (Double) -> Void] = [:]
@@ -138,7 +139,13 @@ import PresenterCore
         pauseButton.title = st.pauseTitle
         stripButton.title = st.stripTitle
         stripButton.isEnabled = st.stripUsable
-        fillRecents(hooks.get().recents)
+        let s = hooks.get()
+        fillRecents(s.recents)
+        let li = s.theme == "glass" ? 1 : 0
+        if look.numberOfItems == 2, look.indexOfSelectedItem != li {   // switched from the strip's look pill
+            look.selectItem(at: li)
+            if let o = sliders["opacity"] { o.doubleValue = s.lookOpacity * 100; sliderMoved(o) }
+        }
     }
 
     // MARK: closing
@@ -148,5 +155,15 @@ import PresenterCore
     func windowWillClose(_ n: Notification) {
         stopRecording()
         hooks.onClose()
+    }
+}
+
+/// A dropdown whose list always opens below it (a standard one opens over itself, so a list with the chosen item
+/// lower down opens upward over the sections above). Choosing an item works as before: it selects and sends.
+final class DownPopUpButton: NSPopUpButton {
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled, let m = menu else { return }
+        m.minimumWidth = bounds.width
+        _ = m.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.height + 3 : -3), in: self)
     }
 }

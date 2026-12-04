@@ -85,8 +85,8 @@ extension SettingsWindow {
     func buildLook() {
         let s = hooks.get()
         section("Look")
-        let look = NSPopUpButton(frame: .zero, pullsDown: false)
-        look.addItems(withTitles: ["Cueline paper", "Glass"])
+        look.removeAllItems()
+        look.addItems(withTitles: ["Paper", "Glass"])
         look.selectItem(at: s.theme == "glass" ? 1 : 0)
         look.target = self
         look.action = #selector(lookChosen(_:))
@@ -131,7 +131,7 @@ extension SettingsWindow {
 
     func buildSpeech() {
         section("Speech")
-        let lang = NSPopUpButton(frame: .zero, pullsDown: false)
+        let lang = DownPopUpButton(frame: .zero, pullsDown: false)
         lang.addItem(withTitle: "Finding languages…")
         lang.widthAnchor.constraint(greaterThanOrEqualToConstant: 220).isActive = true   // names arrive later
         lang.isEnabled = false

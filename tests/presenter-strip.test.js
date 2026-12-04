@@ -72,6 +72,13 @@ t('the pill toggles and the logo and wordmark open Settings, by data-act', () =>
   assert.match(h, /<span class="word" data-act="settings">Cueline<\/span>/);
   assert.doesNotMatch(h, /class="title"[^>]*data-act/); assert.doesNotMatch(h, /class="pill count"[^>]*data-act/);
 });
+t('the look pill sits between the mode pill and the line count, and switches the look by data-act', () => {
+  const h = P.renderStrip(view({ pill: 'Paused', paused: true }));
+  const mode = h.indexOf('class="pill mode'), look = h.indexOf('<span class="pill look" data-act="look"'), count = h.indexOf('class="pill count"');
+  assert.ok(mode >= 0 && look > mode && count > look, 'mode, then look, then count');
+  assert.match(h, /<span class="pill look" data-act="look" title="Switch look \(Paper or Glass\)"><i class="lk"><\/i><\/span>/);
+  assert.strictEqual(P.clickAct({ getAttribute: k => (k === 'data-act' ? 'look' : null), parentElement: null }), 'look');
+});
 t('the pill shows play while paused and pause while playing', () => {
   assert.strictEqual(glyph(P.renderStrip(view({ pill: 'Paused', paused: true }))), 'play');
   assert.strictEqual(glyph(P.renderStrip(view({ pill: 'Steady · 100%', paused: false }))), 'pause');
@@ -93,6 +100,9 @@ t('clickAt toggles on the pill, asks for Settings on the logo and ignores the re
   c.clickAt(12, 30); assert.deepStrictEqual(at, [[12, 30]]); assert.strictEqual(msgs.at(-1).playing, true);
   c.clickAt(12, 30); assert.strictEqual(msgs.at(-1).playing, false);
   target = () => elem('settings'); c.clickAt(5, 5); assert.deepStrictEqual(msgs.at(-1), { type: 'openSettings' });
+  const playing = msgs.filter(m => m.type === 'position').at(-1).playing;
+  target = () => elem(null, elem('look')); c.clickAt(400, 12); assert.deepStrictEqual(msgs.at(-1), { type: 'switchLook' });
+  assert.strictEqual(msgs.filter(m => m.type === 'position').at(-1).playing, playing, 'switching the look never pauses or plays');
   const n = msgs.length; target = () => elem(null); c.clickAt(300, 80); target = () => null; c.clickAt(-1, -1);
   assert.strictEqual(msgs.length, n);
 });

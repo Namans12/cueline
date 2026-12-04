@@ -4,7 +4,7 @@
 /* Registered so the steady fill can animate in voice mode (a plain custom property would jump) */
 @property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
 
-/* Cueline paper (default). Each look's background and border fade with its opacity setting (strip.js lookStyle);
+/* Paper (default). Each look's background and border fade with its opacity setting (strip.js lookStyle);
    the words, pills and progress line stay opaque. */
 :root { --font: 28px; --opacity: .85; --paper-alpha: .97; --glass-border: .14; --paper-border: 1; --radius: 16px;
   --bg: rgba(250, 247, 242, var(--paper-alpha)); --border: rgba(231, 224, 211, var(--paper-border)); --halo: rgb(250, 247, 242);
@@ -47,6 +47,10 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 .title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pill { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border); color: var(--pill-ink); overflow: hidden; text-overflow: ellipsis; }
 .pill.count { flex: none; }
+/* The look pill: switches between Paper and Glass. A half-filled circle, the pill's own height. */
+.pill.look { flex: none; padding: 4px 7px; }
+.lk { display: block; width: 11.5px; height: 11.5px; border-radius: 50%; border: 1.5px solid var(--pill-ink);
+  background: linear-gradient(90deg, var(--pill-ink) 0 50%, transparent 50%); }
 /* Play or pause glyph: what a click on the pill does (play while paused, pause while playing) */
 .pp { flex: none; width: 8px; height: 9px; background: var(--bright); }
 .pp.play { clip-path: polygon(0 0, 100% 50%, 0 100%); }
