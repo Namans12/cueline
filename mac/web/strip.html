@@ -58,6 +58,7 @@
   // would show only in part, and if it is still too tall on its own, step its size down (not below 60%).
   function fit() {
     var P = window.Presenter, box = el.querySelector('.lines');
+    if (P && window.PresenterAsk) window.PresenterAsk.fitCard(el, P.FIT_SCALES);
     if (!box || !P) return;
     var cur = box.querySelector('.l.cur'), kids = Array.prototype.slice.call(box.children), i;
     if (!cur) return;

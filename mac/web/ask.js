@@ -63,6 +63,48 @@
     return { type: 'askContext', title: oneLine(script.title), section: oneLine(script.lines[cur].scene), lines: w.lines, current: w.current };
   }
 
+  /**
+   * What to do so a whole answer stays readable in the card. `avail`: the card's height; `question`: the space the
+   * question takes (0 for none); `heights[k]`: the answer's height at `scales[k]` (biggest first). Order: the question is
+   * dropped first, then the answer steps down the scales, and only at the smallest does it clamp with an ellipsis.
+   */
+  function fitAnswer({ avail, question, heights, scales }) {
+    if (heights[0] + question <= avail) return { hideQuestion: false, scale: scales[0], clamp: false };
+    const hideQuestion = question > 0;
+    for (let k = 0; k < scales.length; k++) if (heights[k] <= avail) return { hideQuestion, scale: scales[k], clamp: false };
+    return { hideQuestion, scale: scales[scales.length - 1], clamp: true };
+  }
+
+  /** Whole lines of `lineHeight` that fit in `avail` (at least one), for an ellipsis clamp. */
+  const clampLines = (avail, lineHeight) => Math.max(1, Math.floor(avail / lineHeight));
+
+  /**
+   * Lays the card out after a render (strip.html's fit() calls it): an answer is fitted with fitAnswer, and a note
+   * (listening, thinking, error) is clamped to the card with an ellipsis. `root`: the strip element; `scales`: the
+   * font ladder of the current line. Layout only, so it is checked by eye (the decisions are tested in Node).
+   */
+  function fitCard(root, scales) {
+    const card = root.querySelector('.askcard');
+    if (!card || !card.clientHeight) return;
+    const GAP = 6, aa = card.querySelector('.aa'), an = card.querySelector('.an');
+    const clamp = (el, avail) => {
+      el.style.setProperty('--lines', clampLines(avail, parseFloat(getComputedStyle(el).lineHeight) || 20));
+      el.classList.add('clamp');
+    };
+    if (aa) {
+      const aq = card.querySelector('.aq');
+      const heights = scales.map(sc => { aa.style.setProperty('--aa-scale', sc); return aa.scrollHeight; });
+      const plan = fitAnswer({ avail: card.clientHeight, question: aq ? aq.offsetHeight + GAP : 0, heights, scales });
+      aa.style.setProperty('--aa-scale', plan.scale);
+      if (plan.hideQuestion) aq.classList.add('hide');
+      if (plan.clamp) clamp(aa, card.clientHeight);
+    }
+    if (an) {
+      const head = card.querySelector('.ah');
+      clamp(an, card.clientHeight - (head ? head.offsetHeight + GAP : 0));
+    }
+  }
+
   /** What Ask is doing, as the app last said: { available, hearing, state, note, question, answer }. */
   function createAskState() {
     let v = { available: false, hearing: 'caller', state: 'idle', note: '', question: '', answer: '' };
@@ -83,5 +125,5 @@
     return self;
   }
 
-  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, RADIUS });
+  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, fitAnswer, clampLines, fitCard, RADIUS });
 })();

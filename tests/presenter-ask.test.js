@@ -156,4 +156,22 @@ t('askContext before a script loads posts nothing', () => {
   c.askContext(); assert.deepStrictEqual(msgs, []);
 });
 
+t('fitAnswer: the question goes first, then the answer steps down, and only the smallest step clamps', () => {
+  const sc = P.FIT_SCALES;   // 1 .. 0.6
+  const fit = (avail, question, heights) => A.fitAnswer({ avail, question, heights, scales: sc });
+  assert.deepStrictEqual(fit(200, 40, [150, 130, 110, 90, 70]), { hideQuestion: false, scale: 1, clamp: false }, 'everything fits');
+  assert.deepStrictEqual(fit(200, 40, [180, 150, 130, 110, 90]), { hideQuestion: true, scale: 1, clamp: false }, 'drop the question before shrinking');
+  assert.deepStrictEqual(fit(100, 40, [180, 150, 130, 100, 80]), { hideQuestion: true, scale: 0.7, clamp: false }, 'the first step that fits');
+  assert.deepStrictEqual(fit(60, 40, [180, 150, 130, 100, 80]), { hideQuestion: true, scale: 0.6, clamp: true }, 'smallest step, still too tall: clamp');
+  assert.deepStrictEqual(fit(80, 0, [180, 150, 130, 100, 80]), { hideQuestion: false, scale: 0.6, clamp: false }, 'no question to hide; exact fit');
+  assert.deepStrictEqual(fit(50, 0, [180, 150, 130, 100, 80]), { hideQuestion: false, scale: 0.6, clamp: true });
+});
+t('clampLines: whole lines that fit, never fewer than one', () => {
+  assert.strictEqual(A.clampLines(100, 30), 3); assert.strictEqual(A.clampLines(20, 30), 1); assert.strictEqual(A.clampLines(0, 30), 1);
+});
+t('fitCard does nothing without a card or without layout', () => {
+  A.fitCard({ querySelector: () => null }, P.FIT_SCALES);
+  A.fitCard({ querySelector: () => ({ clientHeight: 0, querySelector: () => { throw new Error('touched'); } }) }, P.FIT_SCALES);
+});
+
 console.log(`${n} passed`);
