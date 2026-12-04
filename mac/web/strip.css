@@ -26,9 +26,17 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 #card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 #strip { height: 100%; display: flex; flex-direction: column; padding: 11px 22px 13px; }
-/* Below 60% opacity: a soft halo in the look's background colour around the words, so they read over any screen.
-   A filter, not text-shadow, so it also follows the steady fill's gradient text. */
-.halo .lines, .halo .bar { filter: drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo)); }
+/* Below 60% opacity the screen shows through, so the words need more than the background to read:
+   stronger word colours, and an edge in the look's background colour around the words only (never the pills, which
+   keep a solid background). Paper gets a crisp thin edge (a wide one turns into a cream fog over a dark slide);
+   Glass keeps its soft dark glow. A filter, not text-shadow, so it also follows the steady fill's gradient text. */
+:root.halo { --unread: #3F4451; --next: #4A4F5C; --past: #858A94; --note: #5A5F6A; --bar: #3F4451;
+  --halo-filter: drop-shadow(0 0 .7px var(--halo)) drop-shadow(0 0 .7px var(--halo)) drop-shadow(0 0 2.5px rgba(250, 247, 242, .6)); }
+:root.halo[data-theme="glass"] { --unread: rgba(255, 255, 255, .86); --next: rgba(255, 255, 255, .86); --past: rgba(255, 255, 255, .56);
+  --note: rgba(255, 255, 255, .72); --bar: rgba(255, 255, 255, .86); --pill: rgba(20, 22, 28, .78); --mark: rgba(20, 22, 28, .78);
+  --track: rgba(255, 255, 255, .28);
+  --halo-filter: drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo)); }
+.halo .lines, .halo .bar .title, .halo .bar .word { filter: var(--halo-filter); }
 
 /* Top bar */
 .bar { flex: none; height: 24px; display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 600 11.5px/1 Inter, -apple-system, system-ui, sans-serif; color: var(--bar); white-space: nowrap; }

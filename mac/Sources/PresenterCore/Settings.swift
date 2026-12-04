@@ -106,14 +106,14 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         set { if theme == "glass" { opacity = newValue } else { paperOpacity = newValue } }
     }
 
-    /// Glass's real blur behind the page: full at the default opacity (0.85) and above, fading in proportion below
-    /// it, so a see-through Glass strip shows the screen behind.
     /// True when the look (which look, or either look's opacity) differs, so the strip's shadow must be redrawn.
     public func lookDiffers(from o: PresenterSettings) -> Bool {
         theme != o.theme || opacity != o.opacity || paperOpacity != o.paperOpacity
     }
 
-    public var glassBlurAlpha: Double { min(1, max(0, opacity) / 0.85) }
+    /// Glass's real blur behind the page: full at the default opacity (0.85) and above, fading below it, and gone at
+    /// 30% and below, so a see-through Glass strip shows the screen behind clearly instead of a smear of its colours.
+    public var glassBlurAlpha: Double { min(1, max(0, (opacity - 0.3) / (0.85 - 0.3))) }
 
     public func save(_ d: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.storageKey) }

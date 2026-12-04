@@ -151,6 +151,7 @@ extension AppDelegate {
         let open = NSOpenPanel()
         AppWindows.prepare(open)
         print(AppWindows.describe("open", open))
+        print(AppWindows.dropdownCheck())
         print("name=\(info["CFBundleName"] as? String ?? "?") id=\(Bundle.main.bundleIdentifier ?? "?") icon=\(icon) menuIconTemplate=\(StatusMenu.logoMark().isTemplate)")
     }
 }

@@ -73,6 +73,7 @@ import PresenterCore
             DispatchQueue.main.async { self?.showStripFailure() }   // not from inside WebKit's callback
         }
         NSApp.mainMenu = makeKeyMenu()   // never shown; gives the windows Command-C, V, X, A, Z and W
+        AppWindows.hideMenusAndTips()
         hotKeys = HotKeys { [weak self] in self?.perform($0) }
         refused = hotKeys.register(keyCombos())
         statusMenu = StatusMenu(hooks: .init(
