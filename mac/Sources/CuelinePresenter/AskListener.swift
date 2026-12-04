@@ -15,6 +15,7 @@ import PresenterCore
     private var hearing = Hearing.callerAndMe
     private var locale = Locale.current
     private var running = false
+    private var micDropped = false      // switched to the caller icon while listening: no mic until the next start
     private var generation = 0          // bumped by stop: an older start still waiting gives up
     private var micGeneration = 0       // bumped whenever the mic closes: a mic start still waiting gives up
     private var startedAt = 0.0
@@ -39,6 +40,7 @@ import PresenterCore
         them = AskRunning()
         me = AskRunning()
         micOpened = false
+        micDropped = false
         running = true
         startedAt = ProcessInfo.processInfo.systemUptime
         guard #available(macOS 26, *) else { return onNote("Ask needs macOS 26 or later") }
@@ -49,19 +51,21 @@ import PresenterCore
         onNote(self.hearing == .callerAndMe ? "Can't hear the call, using your microphone" : "Can't hear the call")
     }
 
-    /// The caller icon closes the microphone at once and forgets what it heard; the mic icon opens it.
+    /// The caller icon closes the microphone at once and forgets what it heard. The mic icon opens it, unless the
+    /// caller icon was chosen earlier in this listen: then it applies from the next `start`.
     func setHearing(_ h: Hearing) {
         guard h != hearing else { return }
         hearing = h
         guard running else { return }
         switch h {
         case .caller:
+            micDropped = true
             closeMic()
             me = AskRunning()
             transcript.dropMe()
             onUpdate(transcript)
         case .callerAndMe:
-            if #available(macOS 26, *) {
+            if !micDropped, #available(macOS 26, *) {
                 let gen = generation
                 Task { await startMic(gen) }
             }
@@ -107,9 +111,11 @@ import PresenterCore
     /// Opens the microphone, only while the mic icon is chosen: checked again after every wait.
     @available(macOS 26, *)
     private func startMic(_ gen: Int) async {
-        guard gen == generation, hearing == .callerAndMe, mic == nil else { return }
+        guard gen == generation, hearing == .callerAndMe, !micDropped, mic == nil else { return }
         let micGen = micGeneration
-        let live = { [weak self] in gen == self?.generation && micGen == self?.micGeneration && self?.hearing == .callerAndMe }
+        let live = { [weak self] in
+            gen == self?.generation && micGen == self?.micGeneration && self?.hearing == .callerAndMe && self?.micDropped == false
+        }
         guard await Speech.microphoneAllowed() else { if live() { onNote(VoiceStatus.needsMicrophone.message) }; return }
         guard live(), mic == nil else { return }
         let s = session(.me, gen: gen, micGen: micGen)
@@ -250,11 +256,13 @@ extension AskListener {
         await Self.runTool("/usr/bin/say", ["what is the launch timeline"])
         try? await Task.sleep(for: .seconds(6))
         if switchToCaller {
-            let before = transcript.text.split(separator: "\n").filter { $0.hasPrefix("Me:") }.count
+            let before = me.text
             setHearing(.caller)
-            let after = transcript.text.split(separator: "\n").filter { $0.hasPrefix("Me:") }.count
-            print("  switched to the caller icon: Me lines \(before) before, \(after) after; mic engine open: "
+            print("  switched to the caller icon: mic words \"\(before)\" before, \"\(me.text)\" after; mic engine open: "
                   + "\(engine == nil && mic == nil ? "no" : "yes")")
+            setHearing(.callerAndMe)
+            try? await Task.sleep(for: .seconds(2))
+            print("  switched back to the mic icon: mic engine open: \(engine == nil && mic == nil ? "no" : "yes")")
         }
         let heard = stop()
         precondition(stop().text == heard.text, "a second stop changed the transcript")

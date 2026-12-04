@@ -5,15 +5,18 @@ public enum Speaker: Sendable { case them, me }
 /// The two on-device transcripts of a call, woven into labelled lines in time order.
 ///
 /// Each speaker's recogniser reports its whole running transcript so far (finalised words plus a
-/// volatile tail that may be revised). A speaker's words are cut into turns: a new turn starts when
-/// the other speaker has said something since that speaker's last update.
+/// volatile tail that may be revised). A speaker's words are cut into turns: a new turn starts only when
+/// the other speaker added words (not an echo of the caller) since this speaker last added words, and this
+/// speaker's previous new words came at least 0.8 s earlier. A turn starts at a word, never inside one.
 public struct AskTranscript: Sendable {
     private struct Turn { var offset: Int; var start: Double }
     private struct Stream {
         var running = ""
         var turns: [Turn] = []
-        /// The other speaker said something since this speaker's last update.
+        /// The other speaker added words since this speaker last added words.
         var otherSpoke = false
+        /// When this speaker last added words.
+        var lastNewAt: Double?
     }
 
     private var them = Stream()
@@ -25,21 +28,56 @@ public struct AskTranscript: Sendable {
     /// `running` is that speaker's whole transcript so far, at time `at` (seconds).
     public mutating func update(_ who: Speaker, running: String, at: Double) {
         switch who {
-        case .them: Self.apply(&them, other: &me, running, at)
-        case .me: if !meDropped { Self.apply(&me, other: &them, running, at) }
+        case .them: Self.apply(&them, other: &me, running, at) { _ in true }
+        case .me:
+            guard !meDropped else { return }
+            // New mic words mostly heard from the caller in the same moment are an echo: not the presenter speaking.
+            let near = lines(for: them, label: "Them").filter { abs($0.start - at) <= 2 }
+            let heard = Set(near.flatMap { Self.tokens($0.words) })
+            Self.apply(&me, other: &them, running, at) { added in !Self.mostlyIn(added, heard) }
         }
     }
 
-    private static func apply(_ mine: inout Stream, other: inout Stream, _ running: String, _ at: Double) {
-        let before = mine.running.count
-        if mine.turns.isEmpty {
-            if hasWords(running) { mine.turns = [Turn(offset: 0, start: at)] }
-        } else if mine.otherSpoke && running.count > before && hasWords(String(running.dropFirst(before))) {
-            mine.turns.append(Turn(offset: before, start: at))
-            mine.otherSpoke = false
-        }
+    private static let turnGap = 0.8
+
+    private static func apply(_ mine: inout Stream, other: inout Stream, _ running: String, _ at: Double,
+                              counts: ([String]) -> Bool) {
+        let before = mine.running
         mine.running = running
-        if hasWords(running) { other.otherSpoke = true }
+        let added = newWords(from: before, to: running)
+        guard !added.isEmpty else { return }
+        if mine.turns.isEmpty {
+            mine.turns = [Turn(offset: 0, start: at)]
+        } else if mine.otherSpoke, let last = mine.lastNewAt, at - last >= turnGap, let floor = mine.turns.last?.offset {
+            let offset = wordStart(running, at: before.count)
+            if offset > floor { mine.turns.append(Turn(offset: offset, start: at)) }
+        }
+        mine.otherSpoke = false
+        mine.lastNewAt = at
+        if counts(added) { other.otherSpoke = true }
+    }
+
+    /// The words `now` adds after the words it shares with `old`; none unless the text grew.
+    private static func newWords(from old: String, to now: String) -> [String] {
+        guard now.count > old.count else { return [] }
+        let a = tokens(old), b = tokens(now)
+        var same = 0
+        while same < a.count, same < b.count, a[same] == b[same] { same += 1 }
+        return Array(b.dropFirst(same))
+    }
+
+    /// The offset moved back to the whitespace before the word it falls in (it stays if it is on whitespace).
+    private static func wordStart(_ s: String, at offset: Int) -> Int {
+        let chars = Array(s)
+        var i = min(offset, chars.count)
+        while i > 0, i < chars.count, !chars[i].isWhitespace { i -= 1 }
+        return i
+    }
+
+    /// At least 60% of `words` are in `heard`.
+    private static func mostlyIn(_ words: [String], _ heard: Set<String>) -> Bool {
+        guard !words.isEmpty else { return false }
+        return Double(words.filter { heard.contains($0) }.count) >= 0.6 * Double(words.count)
     }
 
     /// Forget what the mic heard and ignore it from now on (the user switched to the caller icon).
@@ -49,18 +87,20 @@ public struct AskTranscript: Sendable {
         them.otherSpoke = false
     }
 
-    /// The labelled lines, `Them: ...` and `Me: ...`, oldest first.
+    /// The labelled lines, `Them: ...` and `Me: ...`, oldest first; a speaker's adjacent lines are joined.
     public var text: String {
-        let all = lines(for: them, label: "Them") + lines(for: me, label: "Me")
-        let themLines = all.filter { $0.label == "Them" }
-        return all
-            .filter { line in
-                guard line.label == "Me" else { return true }
-                return !Self.isEcho(line, of: themLines)
-            }
+        let themLines = lines(for: them, label: "Them")
+        let kept = (themLines + lines(for: me, label: "Me").filter { !Self.isEcho($0, of: themLines) })
             .sorted { $0.start < $1.start }
-            .map { "\($0.label): \($0.words)" }
-            .joined(separator: "\n")
+        var merged: [Line] = []
+        for line in kept {
+            if let last = merged.last, last.label == line.label {
+                merged[merged.count - 1].words += " " + line.words
+            } else {
+                merged.append(line)
+            }
+        }
+        return merged.map { "\($0.label): \($0.words)" }.joined(separator: "\n")
     }
 
     /// Any words survived (an echo of the caller does not count as the presenter speaking).
@@ -94,12 +134,9 @@ public struct AskTranscript: Sendable {
 
     /// At least 60% of the mic line's words appear in Them lines that started within 2 s of it.
     private static func isEcho(_ me: Line, of them: [Line]) -> Bool {
-        let mine = tokens(me.words)
-        guard !mine.isEmpty else { return false }
         var heard = Set<String>()
         for line in them where abs(line.start - me.start) <= 2 { heard.formUnion(tokens(line.words)) }
-        let matching = mine.filter { heard.contains($0) }.count
-        return Double(matching) >= 0.6 * Double(mine.count)
+        return mostlyIn(tokens(me.words), heard)
     }
 }
 

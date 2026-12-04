@@ -44,7 +44,7 @@ func askTextChecks() {
     check("switching to the caller icon drops what the mic heard") {
         var t = transcript([(.them, "what is", 0), (.me, "let me check", 1), (.them, "what is the timeline", 2)])
         t.dropMe()
-        precondition(t.text == "Them: what is\nThem: the timeline", t.text)
+        precondition(t.text == "Them: what is the timeline", "after dropMe the Them pieces are one line: \(t.text)")
         t.update(.me, running: "later words", at: 5)
         precondition(!t.text.contains("Me:") && !t.text.contains("later"), t.text)
     }
@@ -64,6 +64,37 @@ func askTextChecks() {
     check("a running transcript that gets shorter does not crash") {
         let t = transcript([(.them, "one two three", 0), (.me, "okay", 1), (.them, "one two three four", 2), (.them, "one", 3)])
         precondition(t.text == "Them: one\nMe: okay", t.text)
+    }
+
+    check("the call echoed on the mic (run 1 of --hear-check) stays one Them line") {
+        // Both recognisers hear the same words through the speakers and update in turn every 0.25 s.
+        let them = ["What", "What is the", "What is the launch", "What is the launch time", "What is the launch timeline?"]
+        let me = ["What", "What is", "What is the launch", "What is the launch tim", "What is the launch timeline?"]
+        var steps: [(Speaker, String, Double)] = []
+        for i in 0..<5 { steps += [(.them, them[i], Double(i) * 0.5), (.me, me[i], Double(i) * 0.5 + 0.25)] }
+        let t = transcript(steps)
+        precondition(t.text == "Them: What is the launch timeline?", t.text)
+        let micFirst = transcript([(.me, "What is", 0)] + steps.map { ($0.0, $0.1, $0.2 + 0.1) })
+        precondition(micFirst.text == "Them: What is the launch timeline?", "mic heard it first: \(micFirst.text)")
+    }
+
+    check("a quick reply over the caller does not split the caller's words") {
+        let t = transcript([(.them, "what is the", 0), (.me, "okay", 0.3), (.them, "what is the timeline", 0.5)])
+        precondition(t.text == "Them: what is the timeline\nMe: okay", t.text)
+    }
+
+    check("a split never cuts a word") {
+        let t = transcript([(.them, "what is the launch time", 0), (.me, "let me check", 1),
+                            (.them, "what is the launch timeline? soon", 2)])
+        precondition(t.text == "Them: what is the launch\nMe: let me check\nThem: timeline? soon", t.text)
+        let one = transcript([(.them, "time", 0), (.me, "let me check", 1), (.them, "timeline", 2)])
+        precondition(one.text == "Them: timeline\nMe: let me check", "no empty or half line: \(one.text)")
+    }
+
+    check("a dropped echo leaves one Them line") {
+        let t = transcript([(.them, "what is the launch", 0), (.me, "what is", 1), (.me, "what is the launch", 1.3),
+                            (.them, "what is the launch timeline", 1.5)])
+        precondition(t.text == "Them: what is the launch timeline", t.text)
     }
 
     check("Ask keeps every word heard, past the strip's limits and across recogniser restarts") {
