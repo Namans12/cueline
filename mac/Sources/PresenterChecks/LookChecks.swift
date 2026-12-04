@@ -31,13 +31,16 @@ func lookChecks() {
         precondition(l.opacity == 1 && l.paperOpacity == 1)
     }
 
-    check("Glass's blur is full at 85% and above, fades below it, and is gone at 30% and below (clear see-through)") {
+    check("Glass's see-through grows evenly as its opacity goes down, as Paper's does (blur and tint together)") {
         var s = PresenterSettings()
         precondition(s.glassBlurAlpha == 1, "Glass at 85% looks as before")
         s.opacity = 1; precondition(s.glassBlurAlpha == 1)
-        s.opacity = 0.575; precondition(abs(s.glassBlurAlpha - 0.5) < 1e-9)
-        s.opacity = 0.3; precondition(s.glassBlurAlpha == 0)
-        s.opacity = 0.1; precondition(s.glassBlurAlpha == 0)
+        // What shows through is what both the blur and the page's tint let pass: (1 - blur) x (1 - opacity).
+        func through(_ o: Double) -> Double { s.opacity = o; return (1 - s.glassBlurAlpha) * (1 - o) }
+        for o in stride(from: 0.1, through: 0.85, by: 0.05) {
+            precondition(abs(through(o) - 1.2 * (0.85 - o)) < 1e-9, "even steps at \(o)")
+        }
+        s.opacity = 0.1; precondition(s.glassBlurAlpha < 1e-9, "no blur at 10%")
     }
 
     check("the Opacity slider edits the look in use; the other look keeps its value") {

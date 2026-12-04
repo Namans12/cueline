@@ -47,16 +47,29 @@ import PresenterCore
         for w in NSApp.windows where w.sharingType != .none { w.sharingType = .none }
     }
 
-    /// For `--self-check`: opens a dropdown for a moment and reads, as the window server reports it to screen
-    /// sharing apps, whether its list window is hidden from capture.
+    /// For `--self-check`: opens each kind of dropdown Settings has (the standard one, as Recent Scripts, and the
+    /// one that opens below, as Look and Speech language) for a moment and reads, as the window server reports it to
+    /// screen sharing apps, whether its list window is hidden from capture.
     static func dropdownCheck() -> String {
         hideMenusAndTips()
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 40), styleMask: [.borderless], backing: .buffered, defer: false)
         prepare(w)
-        let p = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 180, height: 30), pullsDown: false)
-        p.addItems(withTitles: ["One", "Two"])
-        w.contentView?.addSubview(p)
         w.orderFrontRegardless()
+        let standard = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 180, height: 30), pullsDown: true)
+        let below = DownPopUpButton(frame: NSRect(x: 0, y: 0, width: 180, height: 30), pullsDown: false)
+        var out: [String] = []
+        for (name, p, open) in [("standard", standard as NSPopUpButton, { standard.performClick(nil) }),
+                                ("opensBelow", below, { below.openBelow() })] {
+            p.addItems(withTitles: ["One", "Two"])
+            w.contentView?.subviews.forEach { $0.removeFromSuperview() }
+            w.contentView?.addSubview(p)
+            out.append("\(name) " + listWindowSharing(of: p, open: open))
+        }
+        w.orderOut(nil)
+        return "dropdown: " + out.joined(separator: ", ")
+    }
+
+    private static func listWindowSharing(of p: NSPopUpButton, open: () -> Void) -> String {
         final class Box: @unchecked Sendable { var states: [Int] = [] }
         let box = Box()
         let me = ProcessInfo.processInfo.processIdentifier
@@ -68,10 +81,9 @@ import PresenterCore
             MainActor.assumeIsolated { p.menu?.cancelTracking() }
         }
         RunLoop.main.add(t, forMode: .common)
-        p.performClick(nil)
-        w.orderOut(nil)
+        open()
         let hidden = !box.states.isEmpty && box.states.allSatisfy { $0 == 0 }
-        return "dropdown: listWindows=\(box.states.count) sharingType=\(hidden ? "none" : "other")"
+        return "listWindows=\(box.states.count) sharingType=\(hidden ? "none" : "other")"
     }
 
     /// Before showing a window: the app is about to be active, so the window goes above the strip now.

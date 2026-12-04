@@ -114,9 +114,14 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         theme != o.theme || opacity != o.opacity || paperOpacity != o.paperOpacity
     }
 
-    /// Glass's real blur behind the page: full at the default opacity (0.85) and above, fading below it, and gone at
-    /// 30% and below, so a see-through Glass strip shows the screen behind clearly instead of a smear of its colours.
-    public var glassBlurAlpha: Double { min(1, max(0, (opacity - 0.3) / (0.85 - 0.3))) }
+    /// Glass's real blur behind the page: full at the default opacity (0.85) and above. Below it, the screen shows
+    /// through both the blur and the page's dark tint (alpha = opacity), so fading both with the slider made Glass
+    /// stay solid for a while and then open up all at once. The blur fades just enough that what shows through,
+    /// (1 - blur) x (1 - opacity), grows evenly: 1.2 x (0.85 - opacity), 90% at 10% as Paper is. No blur at 10%.
+    public var glassBlurAlpha: Double {
+        guard opacity < 0.85 else { return 1 }
+        return min(1, max(0, 1 - 1.2 * (0.85 - opacity) / (1 - opacity)))
+    }
 
     public func save(_ d: UserDefaults) {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.storageKey) }

@@ -161,7 +161,9 @@ import PresenterCore
 /// A dropdown whose list always opens below it (a standard one opens over itself, so a list with the chosen item
 /// lower down opens upward over the sections above). Choosing an item works as before: it selects and sends.
 final class DownPopUpButton: NSPopUpButton {
-    override func mouseDown(with event: NSEvent) {
+    override func mouseDown(with event: NSEvent) { openBelow() }
+
+    func openBelow() {
         guard isEnabled, let m = menu else { return }
         m.minimumWidth = bounds.width
         _ = m.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.height + 3 : -3), in: self)
