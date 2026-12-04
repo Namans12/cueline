@@ -1,0 +1,83 @@
+import Foundation
+
+/// Why asking Claude Code failed. `message` is what the strip shows, in plain English.
+public enum AskFailure: Error, Equatable, Sendable {
+    case notInstalled, notSignedIn, limitReached, timedOut
+    case other(String)
+
+    public var message: String {
+        switch self {
+        case .notInstalled: return "Claude Code is not installed"
+        case .notSignedIn: return "Claude Code is not signed in. Open Claude Code once and sign in."
+        case .limitReached: return "Your Claude plan's limit is reached"
+        case .timedOut: return "No answer in 30 s"
+        case .other(let text): return text
+        }
+    }
+
+    /// Maps the text of a failed result (or Claude Code's stderr) to a failure.
+    public init(failureText: String) {
+        let text = failureText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let lower = text.lowercased()
+        if ["login", "logged in", "log in"].contains(where: lower.contains) {
+            self = .notSignedIn
+        } else if lower.contains("limit") {
+            self = .limitReached
+        } else {
+            self = .other(text.isEmpty ? "Claude Code stopped without an answer." : text)
+        }
+    }
+
+    /// Maps a message back to its failure (the stream carries messages as text).
+    public init(message: String) {
+        let known: [AskFailure] = [.notInstalled, .notSignedIn, .limitReached, .timedOut]
+        if let same = known.first(where: { $0.message == message }) {
+            self = same
+        } else {
+            self = AskFailure(failureText: message)
+        }
+    }
+}
+
+/// The fixed parts of starting `claude -p`: arguments, environment and where to look for it.
+public enum ClaudeLaunch {
+    /// Every flag is its own argument (no shell). `--bare` is never used: it needs an API key.
+    public static func arguments(model: String, rules: String) -> [String] {
+        ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+         "--no-session-persistence", "--tools", "", "--setting-sources", "",
+         "--strict-mcp-config", "--settings", #"{"alwaysThinkingEnabled":false}"#,
+         "--model", model, "--append-system-prompt", rules]
+    }
+
+    static let droppedVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
+                                   "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX"]
+
+    /// The app's environment without anything that would switch Claude Code away from the user's login.
+    /// The usual install folders are added to PATH, since an app opened from Finder has a short one.
+    public static func environment(from env: [String: String], home: String) -> [String: String] {
+        var out = env
+        for key in droppedVariables { out[key] = nil }
+        var path = (out["PATH"] ?? "").split(separator: ":").map(String.init)
+        for dir in ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"] where !path.contains(dir) {
+            path.append(dir)
+        }
+        out["PATH"] = path.joined(separator: ":")
+        return out
+    }
+
+    public static func candidates(home: String) -> [String] {
+        ["\(home)/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
+    }
+
+    public static func askFolderPath(home: String) -> String {
+        "\(home)/Library/Application Support/Cueline/ask"
+    }
+
+    /// The last line of a login shell's output, if it is an absolute path.
+    public static func path(fromShell output: String) -> String? {
+        let last = output.split(whereSeparator: \.isNewline).last.map(String.init)?
+            .trimmingCharacters(in: .whitespaces)
+        guard let last, last.hasPrefix("/") else { return nil }
+        return last
+    }
+}

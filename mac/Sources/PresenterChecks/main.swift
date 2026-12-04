@@ -309,3 +309,5 @@ pageChecks()
 askChecks()
 
 askTextChecks()
+
+claudeRunChecks()
