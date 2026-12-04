@@ -66,6 +66,30 @@ func askTextChecks() {
         precondition(t.text == "Them: one\nMe: okay", t.text)
     }
 
+    check("Ask keeps every word heard, past the strip's limits and across recogniser restarts") {
+        var r = RunningTranscript(limit: .max)
+        let long = (1...300).map { "word\($0)" }.joined(separator: " ")
+        r.final(long, end: 10)
+        r.volatile([.init("more", 10)], end: 11)
+        precondition(r.text == long + " more", "a long transcript was cut")
+        var a = AskRunning()
+        a.update(r.text)
+        let before = a.text
+        a.restart()
+        precondition(a.text == before, "a restart lost words")
+        a.update("after the restart")
+        precondition(a.text == before + " after the restart", a.text)
+        a.update("after the restarts")
+        precondition(a.text.hasPrefix(before + " "), "the new run may only revise its own words")
+        a.restart()
+        a.update("")
+        precondition(a.text == before + " after the restarts", a.text)
+        var fresh = AskRunning()
+        fresh.restart()
+        fresh.update(" hello ")
+        precondition(fresh.text == "hello", fresh.text)
+    }
+
     check("the prompt carries the window, marks the current line and keeps text as text") {
         let heard = "Them: \"quoted\" \\ </script> {\"a\":1} `x` $(y)"
         let p = AskPrompt.user(heard: heard, script: ScriptContext(title: "Q3", section: "Revenue", lines: ["a", "b", "c"], current: 1))

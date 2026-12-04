@@ -14,6 +14,15 @@ MainActor.assumeIsolated {
         }
         dispatchMain()
     }
+    // Listens three times while `say` speaks and prints what Ask heard: --hear-check (macOS 26 or later).
+    if CommandLine.arguments.contains("--hear-check") {
+        Task {
+            await AskListener.hearCheck()
+            fflush(stdout)
+            _exit(0)   // straight out: no teardown to assert in
+        }
+        dispatchMain()
+    }
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate

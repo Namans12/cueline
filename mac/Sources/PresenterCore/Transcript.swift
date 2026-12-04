@@ -51,10 +51,14 @@ public struct RunningTranscript: Sendable {
     private var finalText = ""
     private var pieces: [Piece] = []
     private var volatileEnd = 0.0
+    private let limit: Int
 
-    public init() {}
+    /// `limit`: the most characters `text` keeps (the strip's follower reads only the last 200; Ask keeps all).
+    public init(limit: Int = Transcript.limit) { self.limit = limit }
 
-    public var text: String { Transcript.running(final: finalText, volatile: pieces.map { $0.text }.joined()) }
+    public var text: String {
+        Transcript.running(final: finalText, volatile: pieces.map { $0.text }.joined(), limit: limit)
+    }
 
     /// A volatile result replaces the previous one. `end`: where its audio ends.
     public mutating func volatile(_ pieces: [Piece], end: Double) {
@@ -65,7 +69,7 @@ public struct RunningTranscript: Sendable {
     /// A final result is added. Volatile words starting at or after its end stay; when the volatile result ends
     /// at or before it, all of it goes. Without word times, a longer volatile result stays whole until replaced.
     public mutating func final(_ text: String, end: Double) {
-        finalText = Transcript.running(final: finalText, volatile: text, limit: 1000)
+        finalText = Transcript.running(final: finalText, volatile: text, limit: max(1000, limit))
         if volatileEnd <= end { pieces = []; return }
         if pieces.allSatisfy({ $0.start != nil }) {
             pieces = pieces.filter { $0.start! >= end - 1e-6 }

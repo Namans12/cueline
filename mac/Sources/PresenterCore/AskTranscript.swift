@@ -102,3 +102,26 @@ public struct AskTranscript: Sendable {
         return Double(matching) >= 0.6 * Double(mine.count)
     }
 }
+
+/// One speaker's words for Ask, for the whole time Ask listens. The recogniser reports its running text (finalized
+/// plus volatile); when it starts a new transcript (a restart), what it had said stays in front. So the text only
+/// ever changes after the words already kept, and AskTranscript's turn offsets stay valid.
+public struct AskRunning: Sendable {
+    private var kept = ""
+    private var current = ""
+
+    public init() {}
+
+    public var text: String { kept.isEmpty ? current : current.isEmpty ? kept : kept + " " + current }
+
+    /// The current recogniser run's whole running text.
+    public mutating func update(_ running: String) {
+        current = running.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// The recogniser starts a new transcript: keep everything it said so far.
+    public mutating func restart() {
+        kept = text
+        current = ""
+    }
+}

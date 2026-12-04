@@ -63,12 +63,15 @@ final class AnalyzerFeeder: @unchecked Sendable {
     private var analyzer: SpeechAnalyzer?
     private var feeder: AnalyzerFeeder?
     private var results: Task<Void, Never>?
-    private var transcript = RunningTranscript()
+    private var transcript: RunningTranscript
     private var ignoreBefore = CMTime.zero      // results from audio before this were heard before a clear
     private var language = ""
 
-    init(emit: @escaping (String) -> Void, reset: @escaping () -> Void, failed: @escaping (VoiceStatus) -> Void) {
+    /// `limit`: the most characters `emit` sends (Ask passes `.max` to get every word heard).
+    init(emit: @escaping (String) -> Void, reset: @escaping () -> Void, failed: @escaping (VoiceStatus) -> Void,
+         limit: Int = Transcript.limit) {
         self.emit = emit; self.reset = reset; self.failed = failed
+        transcript = RunningTranscript(limit: limit)
     }
 
     func prepare(locale: Locale, status: @escaping (VoiceStatus) -> Void) async throws {

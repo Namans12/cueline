@@ -14,6 +14,7 @@
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Cueline listens to follow your script as you read it. Audio never leaves this Mac.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Cueline listens to the call only while you press Ask, to hear the question. Audio never leaves this Mac.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Speech is recognised on this Mac to follow your script. Nothing is sent anywhere.</string>
 </dict>
 </plist>
