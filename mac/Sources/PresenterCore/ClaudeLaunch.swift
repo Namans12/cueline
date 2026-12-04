@@ -24,8 +24,22 @@ public enum AskFailure: Error, Equatable, Sendable {
         } else if lower.contains("limit") {
             self = .limitReached
         } else {
-            self = .other(text.isEmpty ? "Claude Code stopped without an answer." : text)
+            self = .other(text.isEmpty ? Self.stoppedText : text)
         }
+    }
+
+    static let stoppedText = "Claude Code stopped without an answer"
+
+    /// The failure for a Claude Code that exited before any answer or error result: a login or limit message
+    /// on stderr, else stderr's last non-empty line (cut to about 120 characters), else a plain sentence.
+    public static func afterExit(stderr: String) -> AskFailure {
+        let failure = AskFailure(failureText: stderr)
+        if case .other = failure {
+            let last = stderr.split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespaces) }.last { !$0.isEmpty } ?? ""
+            return .other(last.count > 120 ? String(last.prefix(120)) : (last.isEmpty ? stoppedText : last))
+        }
+        return failure
     }
 
     /// Maps a message back to its failure (the stream carries messages as text).

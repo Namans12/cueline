@@ -60,14 +60,10 @@ private final class AskRun: @unchecked Sendable {
 
     func addError(_ text: String) { lock.withLock { if errorText.count < 8000 { errorText += text } } }
 
-    /// The process is gone without an answer. A login or limit message on stderr is the answer; anything else
-    /// is left to the 30 s timer, which says "No answer in 30 s".
+    /// The process is gone. If it never gave an answer or an error, that is a failure now, not after 30 s.
     func exited() {
         let text = lock.withLock { errorText }
-        guard !text.isEmpty else { return }
-        let failure = AskFailure(failureText: text)
-        if case .other = failure { return }
-        fail(failure)
+        fail(AskFailure.afterExit(stderr: text))
     }
 
     private func end(with event: ClaudeEvent) {   // the lock is held
@@ -254,12 +250,14 @@ final class ClaudeCode {
 extension ClaudeCode {
     /// `--ask-check "<question>" [--model sonnet] [--twice]`: prints what was found, the answer and the timings.
     /// `CUELINE_CLAUDE=/path` swaps the binary (used only here) and runs the question twice.
-    static func askCheck(question: String, model: String, twice: Bool) async {
+    /// True if every run gave an answer (the caller exits 0, else 1).
+    static func askCheck(question: String, model: String, twice: Bool) async -> Bool {
         let env = ProcessInfo.processInfo.environment["CUELINE_CLAUDE"]
         let claude = ClaudeCode(override: env.map { URL(fileURLWithPath: $0) })
-        guard let url = await claude.resolve() else { print(AskFailure.notInstalled.message); return }
+        guard let url = await claude.resolve() else { print(AskFailure.notInstalled.message); return false }
         print("claude: \(url.path)")
         print("version: \(await claude.version() ?? "unknown")")
+        var allAnswered = true
         for n in 1...(twice || env != nil ? 2 : 1) {
             let start = Date()
             var first: Double?
@@ -276,10 +274,12 @@ extension ClaudeCode {
             }
             let secs = { (t: Double?) in t.map { String(format: "%.2f s", $0) } ?? "none" }
             print("--- ask \(n) (model \(model))")
+            if failure != nil || answer.isEmpty { allAnswered = false }
             if let failure { print(failure) } else { print("answer: \(answer)") }
             print("first word: \(secs(first))")
             print("total: \(secs(Date().timeIntervalSince(start)))")
         }
         claude.cancel()
+        return allAnswered
     }
 }

@@ -56,7 +56,7 @@ func claudeRunChecks() {
         precondition(AskFailure(failureText: "Rate LIMIT hit") == .limitReached)
         precondition(AskFailure(failureText: "boom") == .other("boom"))
         precondition(AskFailure(failureText: "  boom \n") == .other("boom"))
-        precondition(AskFailure(failureText: "") == .other("Claude Code stopped without an answer."))
+        precondition(AskFailure(failureText: "") == .other("Claude Code stopped without an answer"))
         precondition(AskFailure.notInstalled.message == "Claude Code is not installed")
         precondition(AskFailure.notSignedIn.message == "Claude Code is not signed in. Open Claude Code once and sign in.")
         precondition(AskFailure.limitReached.message == "Your Claude plan's limit is reached")
@@ -70,5 +70,17 @@ func claudeRunChecks() {
             precondition(AskFailure(message: f.message) == f, "\(f) did not round-trip")
             for d in ["\u{2014}", "\u{2013}"] { precondition(!f.message.contains(d)) }
         }
+    }
+
+    check("a Claude Code that exits without an answer fails at once with stderr's last line") {
+        let stopped = AskFailure.other("Claude Code stopped without an answer")
+        precondition(AskFailure.afterExit(stderr: "") == stopped)
+        precondition(AskFailure.afterExit(stderr: " \n\n  ") == stopped)
+        precondition(AskFailure.afterExit(stderr: "Not logged in · Please run /login\n") == .notSignedIn)
+        precondition(AskFailure.afterExit(stderr: "warming up\nClaude AI usage limit reached\n") == .limitReached)
+        precondition(AskFailure.afterExit(stderr: "first\n  second line \n\n") == .other("second line"))
+        let long = String(repeating: "x", count: 300)
+        precondition(AskFailure.afterExit(stderr: "a\n" + long) == .other(String(repeating: "x", count: 120)))
+        for d in ["\u{2014}", "\u{2013}"] { precondition(!stopped.message.contains(d)) }
     }
 }

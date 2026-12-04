@@ -7,7 +7,11 @@ MainActor.assumeIsolated {
         let args = CommandLine.arguments
         guard i + 1 < args.count else { print("usage: --ask-check \"question\" [--model sonnet] [--twice]"); exit(1) }
         let model = args.firstIndex(of: "--model").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "haiku"
-        Task { await ClaudeCode.askCheck(question: args[i + 1], model: model, twice: args.contains("--twice")); exit(0) }
+        Task {
+            let answered = await ClaudeCode.askCheck(question: args[i + 1], model: model, twice: args.contains("--twice"))
+            fflush(stdout)
+            _exit(answered ? 0 : 1)   // straight out: no teardown to assert in
+        }
         dispatchMain()
     }
     let app = NSApplication.shared
