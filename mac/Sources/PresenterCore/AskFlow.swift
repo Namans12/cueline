@@ -1,0 +1,144 @@
+import Foundation
+
+/// Who Ask listens to: the call only, or the call and the presenter's microphone.
+public enum Hearing: String, Codable, Sendable { case caller, callerAndMe }
+
+/// The Ask state machine: pure, so every rule is checked. The app feeds it events and carries out the effects.
+/// A press is decided when the key comes up, so a hold of 0.8 s or more can cancel instead.
+public struct AskFlow {
+    public enum State: Equatable {
+        case idle, listening(since: Double), thinking(since: Double), answer, error(String)
+    }
+    public enum Event {
+        case keyDown(Double), keyUp(Double), pillClick(Double), tick(Double)
+        case heardCall, heardAnything, sendable(Bool)
+        case answerStarted, answerDone, failed(String)
+        case close, cancel, pageRestarted
+    }
+    public enum Effect: Equatable {
+        case startListening, stopListening, send, cancelAnswer, pausePlayback, resumePlayback, note(String)
+    }
+
+    public static let holdToCancel = 0.8
+    public static let listenLimit = 60.0
+    public static let callNoteAfter = 10.0
+    public static let answerLimit = 30.0
+
+    public private(set) var state: State = .idle
+    private var keyDownAt: Double?
+    private var sendable = false
+    private var heardCall = false
+    private var callNoteShown = false
+
+    public init() {}
+
+    /// `playbackWasRunning` is what the caller remembered when listening began; it only decides whether to resume.
+    public mutating func handle(_ e: Event, playbackWasRunning: Bool) -> [Effect] {
+        let resume: [Effect] = playbackWasRunning ? [.resumePlayback] : []
+        switch e {
+        case .keyDown(let t):
+            keyDownAt = t
+            return []
+        case .keyUp(let t):
+            guard let down = keyDownAt else { return [] }
+            keyDownAt = nil
+            // The small allowance keeps a hold of exactly 0.8 s from missing by floating-point rounding.
+            if case .listening = state, t - down >= Self.holdToCancel - 1e-9 { return cancel(resume) }
+            return press(t, from: down, resume)
+        case .pillClick(let t):
+            return press(t, from: t, resume)
+        case .tick(let t):
+            return tick(t, resume)
+        case .heardCall:
+            if case .listening = state { heardCall = true }
+            return []
+        case .heardAnything:
+            if case .listening = state { sendable = true }
+            return []
+        case .sendable(let yes):
+            if case .listening = state { sendable = yes }
+            return []
+        case .answerStarted, .answerDone:
+            if case .thinking = state { state = .answer }
+            return []
+        case .failed(let message):
+            if case .thinking = state { state = .error(message) }
+            return []
+        case .close:
+            switch state {
+            case .answer, .error: state = .idle; return resume
+            default: return []
+            }
+        case .cancel:
+            return cancel(resume)
+        case .pageRestarted:
+            let was = state
+            state = .idle
+            switch was {
+            case .listening: return [.stopListening]
+            case .thinking: return [.cancelAnswer]
+            default: return []
+            }
+        }
+    }
+
+    private mutating func beginListening(_ t: Double) {
+        state = .listening(since: t)
+        sendable = false; heardCall = false; callNoteShown = false
+    }
+
+    /// `t` is when the press ended (a send counts its 30 s from there); `start` is when it began (listening counts from there).
+    private mutating func press(_ t: Double, from start: Double, _ resume: [Effect]) -> [Effect] {
+        switch state {
+        case .idle:
+            beginListening(start)
+            return [.pausePlayback, .startListening]
+        case .listening:
+            return finishListening(t, resume)
+        case .thinking:
+            beginListening(start)
+            return [.cancelAnswer, .startListening]
+        case .answer, .error:
+            beginListening(start)
+            return [.startListening]
+        }
+    }
+
+    /// Stops listening: sends what was heard, or says nothing was heard and gives playback back.
+    private mutating func finishListening(_ t: Double, _ resume: [Effect]) -> [Effect] {
+        guard sendable else {
+            state = .idle
+            return [.stopListening, .note("Nothing heard")] + resume
+        }
+        state = .thinking(since: t)
+        return [.stopListening, .send]
+    }
+
+    private mutating func cancel(_ resume: [Effect]) -> [Effect] {
+        let was = state
+        switch was {
+        case .listening: state = .idle; return [.stopListening] + resume
+        case .thinking: state = .idle; return [.cancelAnswer] + resume
+        case .answer, .error: state = .idle; return resume
+        case .idle: return []
+        }
+    }
+
+    private mutating func tick(_ t: Double, _ resume: [Effect]) -> [Effect] {
+        switch state {
+        case .listening(let since):
+            if t - since >= Self.listenLimit { return finishListening(t, resume) }
+            if t - since >= Self.callNoteAfter, !heardCall, !callNoteShown {
+                callNoteShown = true
+                return [.note("Nothing from the call yet")]
+            }
+            return []
+        case .thinking(let since):
+            guard t - since >= Self.answerLimit else { return [] }
+            state = .error("No answer in 30 s")
+            return [.cancelAnswer]
+        default:
+            return []
+        }
+    }
+}

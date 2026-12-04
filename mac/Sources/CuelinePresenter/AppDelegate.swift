@@ -104,6 +104,8 @@ import PresenterCore
         case .showHide:
             if panel.isVisible { panel.orderOut(nil) } else if controller.usable { panel.orderFrontRegardless() }
             settingsWindow?.refresh()
+        case .ask:
+            break  // wired to AskFlow in a later task
         }
     }
 

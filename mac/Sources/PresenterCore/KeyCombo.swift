@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import Foundation
 
 public enum Action: String, CaseIterable, Codable, Sendable {
-    case toggle, back, forward, slower, faster, showHide
+    case toggle, back, forward, slower, faster, showHide, ask
 }
 
 public struct KeyCombo: Equatable, Codable, Sendable {

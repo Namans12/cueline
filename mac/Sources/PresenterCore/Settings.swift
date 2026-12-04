@@ -24,6 +24,10 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public var factor = 1.0
     public var keys: [Action: String] = PresenterSettings.defaultKeys
     public var speechLocale: String? = nil
+    /// Who Ask listens to, and which Claude model answers: "haiku" (Faster) or "sonnet" (Smarter).
+    public var askHearing: Hearing = .callerAndMe
+    public var askModel = "haiku"
+    public static let askModels = ["haiku", "sonnet"]
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
     public var recents: [LastScript] = []
@@ -32,13 +36,14 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public static let defaultKeys: [Action: String] = [
         .toggle: "ctrl+opt+space", .back: "ctrl+opt+up", .forward: "ctrl+opt+down",
         .slower: "ctrl+opt+left", .faster: "ctrl+opt+right", .showHide: "ctrl+opt+h",
+        .ask: "ctrl+opt+a",
     ]
     static let storageKey = "cueline.presenter.settings"
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -54,6 +59,9 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
             for (name, combo) in k { if let a = Action(rawValue: name) { keys[a] = combo } }  // unknown actions are ignored
         }
         speechLocale = try c.decodeIfPresent(String.self, forKey: .speechLocale)
+        askHearing = (try? c.decodeIfPresent(Hearing.self, forKey: .askHearing)) ?? askHearing
+        let model = (try? c.decodeIfPresent(String.self, forKey: .askModel)) ?? askModel
+        askModel = Self.askModels.contains(model) ? model : "haiku"
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
         recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
@@ -72,6 +80,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         for (a, s) in keys { k[a.rawValue] = s }
         try c.encode(k, forKey: .keys)
         try c.encodeIfPresent(speechLocale, forKey: .speechLocale)
+        try c.encode(askHearing, forKey: .askHearing)
+        try c.encode(askModel, forKey: .askModel)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)
         try c.encode(recents, forKey: .recents)

@@ -6,6 +6,7 @@ extension SettingsWindow {
     static let keyTitles: [Action: String] = [
         .toggle: "Pause or resume", .back: "Back a line", .forward: "Forward a line",
         .slower: "Slower", .faster: "Faster", .showHide: "Show or hide the strip",
+        .ask: "Ask Claude",
     ]
 
     func buildKeys() {

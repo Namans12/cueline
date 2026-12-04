@@ -305,3 +305,5 @@ panelChecks()
 lookChecks()
 
 pageChecks()
+
+askChecks()
