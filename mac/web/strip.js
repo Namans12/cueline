@@ -1,5 +1,5 @@
 // The Presenter strip: draws the top bar, the script lines and the progress line, and runs the steady/voice
-// controller. Needs script.js, steady.js, numbers.js and follow.js loaded first. The controller never touches the
+// controller. Needs script.js, steady.js, numbers.js, follow.js and ask.js loaded first. The controller never touches the
 // DOM, so Node can test it.
 (function () {
   const P = (window.Presenter = window.Presenter || {});
@@ -57,6 +57,7 @@
    */
   function renderStrip(view) {
     const { title, lines, current, progress, word, pill, paused, voice } = view;
+    const AK = window.PresenterAsk;
     const p = clamp(progress || 0, 0, 1);
     const start = Math.max(0, current - BEFORE);
     let out = '';
@@ -81,12 +82,13 @@
       + `<span class="title">${where}</span>`
       + `<span class="pill mode${paused ? ' paused' : ''}" data-act="toggle"><i class="pp ${paused ? 'play' : 'pause'}"></i>${esc(pill)}</span>`
       + '<span class="pill look" data-act="look" title="Switch look (Paper or Glass)"><i class="lk"></i></span>'
+      + AK.renderAskPills(view)
       + `<span class="pill count">${current + 1} / ${lines.length}</span></div>`
-      + `<div class="lines">${out}</div>`
+      + `<div class="lines${AK.covers(view) ? ' covered' : ''}">${out}</div>${AK.renderAskCard(view)}`
       + `<div class="prog"><i style="width:${done}%"></i></div>`;
   }
 
-  const ACTS = ['toggle', 'settings', 'look'];
+  const ACTS = ['toggle', 'settings', 'look', 'ask', 'hear', 'askCancel', 'askClose'];
 
   // See-through looks: each look's background opacity (10% to 100%); the words, pills and progress line stay opaque.
   // At or above its default a look is exactly as before; below it the border fades in proportion; below 60% the
@@ -106,7 +108,7 @@
     return { vars, halo: (theme === 'glass' ? opacity : paperOpacity) < HALO_BELOW };
   }
 
-  /** The element under a click (or null) -> what the click does: 'toggle', 'settings', 'look' or ''. */
+  /** The element under a click (or null) -> what the click does: 'toggle', 'settings', 'look', an Ask act or ''. */
   function clickAct(el) {
     for (let n = el; n; n = n.parentElement) {
       const a = n.getAttribute && n.getAttribute('data-act');
@@ -130,6 +132,7 @@
     let factor = 1, defaultWpm = 150;
     let override = '';             // status text from Swift (or a refused drop); replaces the pill text while set
     let lastPos = '', lastHtml = null;
+    const ask = window.PresenterAsk.createAskState();   // what Ask is doing, as the app last said
     const look = { theme: 'paper', opacity: LOOK_DEFAULT.glass, paperOpacity: LOOK_DEFAULT.paper };
 
     const playing = () => (mode === 'steady' ? !!steady && steady.playing() : listening);
@@ -143,7 +146,7 @@
     function draw() {
       if (!script) return;
       const html = renderStrip({ title: script.title, lines: script.lines, current: cur, progress, word,
-        pill: pillText(), paused: !playing(), voice: mode === 'voice' });
+        pill: pillText(), paused: !playing(), voice: mode === 'voice', ask: ask.view() });
       if (html !== lastHtml) { lastHtml = html; render(html); }
     }
 
@@ -207,8 +210,15 @@
         if (theme) look.theme = theme;
         for (const k of ['opacity', 'paperOpacity']) if (o[k] != null && Number.isFinite(Number(o[k]))) look[k] = alpha(o[k]);
         if (style) style(Object.assign({ textSize: o.textSize, theme }, lookStyle(look)));
+        if (o.ask) ask.configure(o.ask);
         lastHtml = null; sync();
       },
+      /** Ask Claude: the app says what it is doing (see PresenterAsk). Idle hides any card. */
+      ask(o) { ask.set(o); draw(); },
+      /** The script lines around the current one, for the app to send with a question. */
+      askContext() { if (script) post(window.PresenterAsk.contextMessage(script, cur)); },
+      /** The user closed an answer or error card (a click on it, or a key). */
+      askClose() { post({ type: 'askClose' }); ask.close(); draw(); },
       restore({ line, factor: f } = {}) {
         if (!script) return;
         if (f != null) factor = steady.setFactor(f, now());
@@ -244,9 +254,14 @@
         if (act === 'toggle') api.toggle();
         else if (act === 'settings') post({ type: 'openSettings' });
         else if (act === 'look') post({ type: 'switchLook' });
+        else if (act === 'ask') post({ type: 'askPress' });
+        else if (act === 'hear') post({ type: 'hearSwitch' });
+        else if (act === 'askCancel') post({ type: 'askCancel' });
+        else if (act === 'askClose') api.askClose();
       },
-      back() { goto(cur - 1); },
-      forward() { goto(cur + 1); },
+      // A key first closes an answer or error card (and goes no further), then moves as usual.
+      back() { if (ask.closable()) api.askClose(); else goto(cur - 1); },
+      forward() { if (ask.closable()) api.askClose(); else goto(cur + 1); },
       slower() { step(-0.05); },
       faster() { step(0.05); },
       tick: sync,
