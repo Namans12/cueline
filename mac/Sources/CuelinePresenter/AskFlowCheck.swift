@@ -2,7 +2,8 @@ import Foundation
 import PresenterCore
 
 /// --ask-flow-check: drives AskController with a stand-in page, strip and listener, and the Claude Code named by
-/// CUELINE_CLAUDE (a script that prints a recorded stream). Prints every page call and what the listener does.
+/// CUELINE_CLAUDE (a script that prints a recorded stream, and only its first lines when the prompt says CUTOFF, then
+/// exits). Prints every page call and what the listener does.
 @MainActor enum AskFlowCheck {
     private static var failures = 0
 
@@ -144,6 +145,47 @@ import PresenterCore
         page.click("askClose")
         await settle()
 
+        print("== 9. Remember this call: a new script clears it; the second Ask carries the first exchange")
+        ask.scriptLoaded()
+        page.answersContext = true
+        prompts = []
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "When does it launch?")
+        ask.handle(["type": "askPress"])
+        await answered()
+        let first = page.lastAsk
+        page.click("askClose")
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "And in Europe?")
+        ask.handle(["type": "askPress"])
+        await answered()
+        page.click("askClose")
+        expect(prompts.count == 2 && !prompts[0].contains("Earlier in this call:"), "the first Ask after a new script has no earlier exchanges")
+        expect(prompts.count == 2 && prompts[1].contains("Earlier in this call:\nQ: When does it launch?\nA: The Nimbus Kettle launches")
+               && first.contains("answer=\"The Nimbus"), "the second prompt carries the first question and answer")
+
+        print("== 10. A partial answer that stops is kept, marked as cut off, and remembered so")
+        ask.scriptLoaded()
+        prompts = []
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "CUTOFF please stop part way")   // the stand-in Claude Code stops after a few words
+        ask.handle(["type": "askPress"])
+        await answered()
+        expect(page.lastAsk.hasPrefix("answer") && page.lastAsk.hasSuffix(" (cut off)\""), "the answer card keeps the text with (cut off)")
+        page.click("askClose")
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "Say that again")
+        ask.handle(["type": "askPress"])
+        await answered()
+        page.click("askClose")
+        expect(prompts.count == 2 && prompts[1].contains("Earlier in this call:\nQ: CUTOFF please stop part way\nA: The Nimbus")
+               && prompts[1].contains(" (cut off)\n\nHeard on the call:"),
+               "the cut-off answer is remembered with its marker")
+
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0
     }
@@ -165,132 +207,5 @@ import PresenterCore
             if quiet >= 5 { return }
         }
         print("  (no answer within 10 s)")
-    }
-}
-
-/// The strip's page: prints each call; pause and play move it and it posts its position back, as strip.js does.
-@MainActor private final class StandInPage: AskPage {
-    weak var ask: AskController?
-    var mode = "steady", playing = false
-    var answersContext = true
-    var calls: [String] = []
-    var lastAsk = "idle"
-    var status = ""
-    private var cardShown = false   // an answer or error card is open (keys and clicks close it)
-
-    func set(mode: String, playing: Bool) {
-        self.mode = mode; self.playing = playing; calls = []
-        print("  strip set to: \(mode), \(playing ? "running" : "paused")")
-        post(["type": "position", "mode": mode, "playing": playing, "line": 3, "factor": 1.0])
-    }
-
-    func send(_ fn: String, _ args: Any...) {
-        calls.append(fn)
-        switch fn {
-        case "pause", "play":
-            print("  page: \(fn)")
-            playing = fn == "play"
-            post(["type": "position", "mode": mode, "playing": playing, "line": 3, "factor": 1.0])
-        case "askContext":
-            print("  page: askContext\(answersContext ? "" : " (no reply)")")
-            if answersContext {
-                post(["type": "askContext", "title": "Nimbus Kettle launch", "section": "Timeline",
-                      "lines": ["Beta units ship in March.", "Public launch is the first week of June.", "Retail partners get stock two weeks prior."],
-                      "current": 1])
-            }
-        case "ask":
-            let a = args.first as? [String: Any] ?? [:]
-            let state = a["state"] as? String ?? "?"
-            cardShown = state == "answer" || state == "error"
-            var line = state
-            for k in ["note", "question", "answer"] { if let v = a[k] as? String, !v.isEmpty { line += " \(k)=\"\(v)\"" } }
-            lastAsk = line
-            print("  page: ask \(line)")
-        default:
-            print("  page: \(fn)")
-        }
-    }
-
-    func setStatus(_ text: String, clearAfter: TimeInterval?) { status = text; print("  page: status \"\(text)\"") }
-
-    /// A click on the strip, as strip.js clickAt reports it.
-    func click(_ act: String) {
-        print("  click: \(act)")
-        switch act {
-        case "askClose": closeCard()
-        case "hear": post(["type": "hearSwitch"])
-        case "askCancel": post(["type": "askCancel"])
-        default: post(["type": "askPress"])
-        }
-    }
-
-    /// The next-line key: closes an open card first, as strip.js forward does.
-    func forward() {
-        print("  key: next line")
-        if cardShown { closeCard() }
-    }
-
-    private func closeCard() { cardShown = false; post(["type": "askClose"]) }
-
-    private func post(_ m: [String: Any]) { ask?.handle(m) }
-}
-
-/// Pauses and resumes through the page's pause and play, as VoiceMode does.
-@MainActor private final class StandInVoice: AskVoice {
-    let page: StandInPage
-    var restored: AskPlayback.Running?
-    init(page: StandInPage) { self.page = page }
-    func pauseForAsk() { page.send("pause") }
-    func resumeForAsk() { page.send("play") }
-    func askEndedByRestart(_ was: AskPlayback.Running) {
-        restored = was
-        print("  voice: the page restarted; \(was == .voice ? "voice mode comes back listening" : "steady pace plays once its line is restored")")
-    }
-}
-
-/// A listener fed by the check: Them words always, Me words only while the mic is open (the mic icon, and not
-/// switched to the caller icon in this listen), through the real AskTranscript.
-@MainActor private final class StandInEars: AskEars {
-    var onUpdate: (AskTranscript) -> Void = { _ in }
-    var onNote: (String) -> Void = { _ in }
-    private(set) var listening = false
-    private(set) var micOpen = false
-    private(set) var micOpened = false
-    private var transcript = AskTranscript()
-    private var them = "", me = ""
-    private var at = 0.0
-
-    func start(hearing: Hearing, locale: Locale) async {
-        transcript = AskTranscript()
-        them = ""; me = ""; at = 0
-        listening = true
-        micOpen = hearing == .callerAndMe
-        micOpened = micOpen
-        print("  listener: started, hearing \(AskFlowCheck.name(of: hearing)); mic open: \(micOpen ? "yes" : "no")")
-    }
-
-    func setHearing(_ h: Hearing) {
-        guard h == .caller, listening else { return }
-        micOpen = false
-        transcript.dropMe()
-        me = ""
-        print("  listener: caller icon; mic open: no; the mic's words so far dropped")
-        onUpdate(transcript)
-    }
-
-    @discardableResult func stop() -> AskTranscript {
-        if listening { print("  listener: stopped; mic open: no") }
-        listening = false; micOpen = false
-        return transcript
-    }
-
-    func hear(_ who: Speaker, _ words: String) {
-        guard listening else { return print("  (not listening: \"\(words)\" not heard)") }
-        guard who == .them || micOpen else { return print("  mic closed: \"\(words)\" not heard") }
-        at += 2
-        if who == .them { them += (them.isEmpty ? "" : " ") + words } else { me += (me.isEmpty ? "" : " ") + words }
-        transcript.update(who, running: who == .them ? them : me, at: at)
-        print("  heard \(who == .them ? "Them" : "Me"): \(words)")
-        onUpdate(transcript)
     }
 }

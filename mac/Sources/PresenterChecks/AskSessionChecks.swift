@@ -75,6 +75,32 @@ func askSessionChecks() {
         precondition(!a.isCurrent(fourth), "ended")
     }
 
+    check("Ask answer: a failure after text keeps the text, marked as cut off") {
+        var a = AskAnswer()
+        let q = a.begin()
+        _ = a.take(.text("The kettle launches"), for: q)
+        precondition(a.take(.failed("No answer in 30 s"), for: q) == .cutOff("The kettle launches (cut off)"))
+        precondition(a.text == "The kettle launches (cut off)", "the card shows the marker")
+        precondition(a.take(.text(" in June"), for: q) == .ignore && !a.isCurrent(q))
+        let r = a.begin()
+        precondition(a.take(.failed("No answer in 30 s"), for: r) == .failed("No answer in 30 s"), "no text: an error")
+    }
+
+    check("Ask memory: keeps the last 5 answered exchanges, ignores the rest, clears on a new script") {
+        var m = AskMemory()
+        m.record(question: "q0", .failed("Not signed in"))
+        m.record(question: "q0", .ignore)
+        m.record(question: "q0", .text("partial"))
+        precondition(m.exchanges.isEmpty, "failed, cancelled and unfinished Asks add nothing")
+        m.record(question: "q1", .cutOff("half (cut off)"))
+        precondition(m.exchanges == [AskExchange(question: "q1", answer: "half (cut off)")], "a cut-off answer with its marker")
+        for i in 2...6 { m.record(question: "q\(i)", .done("a\(i)")) }
+        precondition(m.exchanges.count == 5 && m.exchanges.first?.question == "q2" && m.exchanges.last == AskExchange(question: "q6", answer: "a6"),
+                     "the oldest is dropped: \(m.exchanges)")
+        m.clear()
+        precondition(m.exchanges.isEmpty)
+    }
+
     check("Ask key: one key down per physical press; auto-repeat never resets the hold") {
         var k = AskKeyGate()
         precondition(k.down(at: 10))

@@ -131,7 +131,7 @@ already does that with Claude and drops the Markdown file on the strip.
 
 - Any API key, or any Anthropic account other than the user's own Claude Code login.
 - Listening all the time, or answering without the user pressing Ask.
-- Saving audio, transcripts or answers (the last answer stays until the card closes; nothing is written to disk).
+- Saving audio, transcripts or answers (the answers of the current call stay in memory only, see Remember this call; nothing is written to disk).
 - Generating whole scripts (the user does that in Claude already).
 - Windows in the first phase.
 
@@ -285,3 +285,24 @@ scratch folder.
   with `manifest_missing` because the branch has no `.claude-plugin/marketplace.json` yet; nothing is declared or left
   behind when it fails. `--json` prints one result line, for example
   `{"command":"marketplace-add","outcome":"failed","message":"...","failureCode":"manifest_missing"}`.
+
+## Remember this call (decided by the user on 5 Dec 2026)
+
+A follow-up question often only makes sense with the one before it, so Ask remembers the call it is in.
+
+- Each Ask sends the earlier questions and answers of the same call along with the new words heard: the last 5
+  exchanges, each as the question line shown on the card and the answer text as it was shown. An answer that was cut
+  off keeps its "(cut off)" marker.
+- A failed or cancelled Ask, or one where nothing was heard, adds nothing.
+- The memory is kept only in memory. It is gone when the app quits and is cleared when another script is loaded. A
+  restart of the strip's page keeps it. Nothing is written to disk or logged, and Claude Code still runs with
+  `--no-session-persistence`.
+- In the prompt the exchanges come in an "Earlier in this call:" section before the new heard text, each as a "Q: ..."
+  line and an "A: ..." line, as plain text exactly like the heard words.
+- The rules tell Claude that the earlier exchanges are there to help it understand follow-up questions.
+
+The same day the user also changed how Ask treats questions the script does not cover (a general question such as
+"what is the full form of NASA" was turned away). Claude now uses the script when it covers the question and otherwise
+answers from general knowledge, and it may begin such an answer with "Not in your script:". It says it does not know
+only when it truly does not, and it never invents facts about the presenter's company or product that are not in the
+script or the call. An answer that stops part way stays on the card with "(cut off)" after it.

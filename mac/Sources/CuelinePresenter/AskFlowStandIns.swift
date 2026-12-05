@@ -1,0 +1,131 @@
+import Foundation
+import PresenterCore
+
+// The stand-ins --ask-flow-check drives AskController with (see AskFlowCheck.swift).
+
+/// The strip's page: prints each call; pause and play move it and it posts its position back, as strip.js does.
+@MainActor final class StandInPage: AskPage {
+    weak var ask: AskController?
+    var mode = "steady", playing = false
+    var answersContext = true
+    var calls: [String] = []
+    var lastAsk = "idle"
+    var status = ""
+    private var cardShown = false   // an answer or error card is open (keys and clicks close it)
+
+    func set(mode: String, playing: Bool) {
+        self.mode = mode; self.playing = playing; calls = []
+        print("  strip set to: \(mode), \(playing ? "running" : "paused")")
+        post(["type": "position", "mode": mode, "playing": playing, "line": 3, "factor": 1.0])
+    }
+
+    func send(_ fn: String, _ args: Any...) {
+        calls.append(fn)
+        switch fn {
+        case "pause", "play":
+            print("  page: \(fn)")
+            playing = fn == "play"
+            post(["type": "position", "mode": mode, "playing": playing, "line": 3, "factor": 1.0])
+        case "askContext":
+            print("  page: askContext\(answersContext ? "" : " (no reply)")")
+            if answersContext {
+                post(["type": "askContext", "title": "Nimbus Kettle launch", "section": "Timeline",
+                      "lines": ["Beta units ship in March.", "Public launch is the first week of June.", "Retail partners get stock two weeks prior."],
+                      "current": 1])
+            }
+        case "ask":
+            let a = args.first as? [String: Any] ?? [:]
+            let state = a["state"] as? String ?? "?"
+            cardShown = state == "answer" || state == "error"
+            var line = state
+            for k in ["note", "question", "answer"] { if let v = a[k] as? String, !v.isEmpty { line += " \(k)=\"\(v)\"" } }
+            lastAsk = line
+            print("  page: ask \(line)")
+        default:
+            print("  page: \(fn)")
+        }
+    }
+
+    func setStatus(_ text: String, clearAfter: TimeInterval?) { status = text; print("  page: status \"\(text)\"") }
+
+    /// A click on the strip, as strip.js clickAt reports it.
+    func click(_ act: String) {
+        print("  click: \(act)")
+        switch act {
+        case "askClose": closeCard()
+        case "hear": post(["type": "hearSwitch"])
+        case "askCancel": post(["type": "askCancel"])
+        default: post(["type": "askPress"])
+        }
+    }
+
+    /// The next-line key: closes an open card first, as strip.js forward does.
+    func forward() {
+        print("  key: next line")
+        if cardShown { closeCard() }
+    }
+
+    private func closeCard() { cardShown = false; post(["type": "askClose"]) }
+
+    private func post(_ m: [String: Any]) { ask?.handle(m) }
+}
+
+/// Pauses and resumes through the page's pause and play, as VoiceMode does.
+@MainActor final class StandInVoice: AskVoice {
+    let page: StandInPage
+    var restored: AskPlayback.Running?
+    init(page: StandInPage) { self.page = page }
+    func pauseForAsk() { page.send("pause") }
+    func resumeForAsk() { page.send("play") }
+    func askEndedByRestart(_ was: AskPlayback.Running) {
+        restored = was
+        print("  voice: the page restarted; \(was == .voice ? "voice mode comes back listening" : "steady pace plays once its line is restored")")
+    }
+}
+
+/// A listener fed by the check: Them words always, Me words only while the mic is open (the mic icon, and not
+/// switched to the caller icon in this listen), through the real AskTranscript.
+@MainActor final class StandInEars: AskEars {
+    var onUpdate: (AskTranscript) -> Void = { _ in }
+    var onNote: (String) -> Void = { _ in }
+    private(set) var listening = false
+    private(set) var micOpen = false
+    private(set) var micOpened = false
+    private var transcript = AskTranscript()
+    private var them = "", me = ""
+    private var at = 0.0
+
+    func start(hearing: Hearing, locale: Locale) async {
+        transcript = AskTranscript()
+        them = ""; me = ""; at = 0
+        listening = true
+        micOpen = hearing == .callerAndMe
+        micOpened = micOpen
+        print("  listener: started, hearing \(AskFlowCheck.name(of: hearing)); mic open: \(micOpen ? "yes" : "no")")
+    }
+
+    func setHearing(_ h: Hearing) {
+        guard h == .caller, listening else { return }
+        micOpen = false
+        transcript.dropMe()
+        me = ""
+        print("  listener: caller icon; mic open: no; the mic's words so far dropped")
+        onUpdate(transcript)
+    }
+
+    @discardableResult func stop() -> AskTranscript {
+        if listening { print("  listener: stopped; mic open: no") }
+        listening = false; micOpen = false
+        return transcript
+    }
+
+    func hear(_ who: Speaker, _ words: String) {
+        guard listening else { return print("  (not listening: \"\(words)\" not heard)") }
+        guard who == .them || micOpen else { return print("  mic closed: \"\(words)\" not heard") }
+        at += 2
+        if who == .them { them += (them.isEmpty ? "" : " ") + words } else { me += (me.isEmpty ? "" : " ") + words }
+        transcript.update(who, running: who == .them ? them : me, at: at)
+        print("  heard \(who == .them ? "Them" : "Me"): \(words)")
+        onUpdate(transcript)
+    }
+}

@@ -17,7 +17,7 @@ MainActor.assumeIsolated {
     // Drives Ask with a stand-in page and listener: CUELINE_CLAUDE=/path/to/stand-in --ask-flow-check
     if CommandLine.arguments.contains("--ask-flow-check") {
         guard let path = ProcessInfo.processInfo.environment["CUELINE_CLAUDE"] else {
-            print("usage: CUELINE_CLAUDE=/path/to/script --ask-flow-check (the script prints a recorded Claude Code stream)")
+            print("usage: CUELINE_CLAUDE=/path/to/script --ask-flow-check (the script prints a recorded Claude Code stream; only its first 10 lines when the prompt contains CUTOFF)")
             exit(1)
         }
         Task {

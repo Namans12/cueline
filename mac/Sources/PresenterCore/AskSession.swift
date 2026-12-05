@@ -55,9 +55,11 @@ public struct AskPlayback: Equatable, Sendable {
 }
 
 /// The answer to the current question. Each question has an id; events from an older or closed question are
-/// ignored, and nothing counts after the first done or failure.
+/// ignored, and nothing counts after the first done or failure. A failure after some text (the 30 s limit stopped a
+/// slow answer) keeps the text, marked as cut off.
 public struct AskAnswer: Sendable {
-    public enum Outcome: Equatable, Sendable { case ignore, text(String), done(String), failed(String) }
+    public enum Outcome: Equatable, Sendable { case ignore, text(String), done(String), cutOff(String), failed(String) }
+    public static let cutOffMarker = " (cut off)"
 
     private var id = 0
     private var ended = true
@@ -93,9 +95,33 @@ public struct AskAnswer: Sendable {
             return text.isEmpty ? .failed("Claude Code gave no answer") : .done(text)
         case .failed(let message):
             ended = true
-            return .failed(message)
+            guard !text.isEmpty else { return .failed(message) }
+            text += Self.cutOffMarker
+            return .cutOff(text)
         }
     }
+}
+
+/// The questions and answers of this call, so a follow-up Ask can be understood. Kept only in memory: the last 5
+/// answered exchanges, each as the card showed it. A failed, cancelled or nothing-heard Ask adds nothing.
+public struct AskMemory: Sendable {
+    public static let limit = 5
+    public private(set) var exchanges: [AskExchange] = []
+
+    public init() {}
+
+    /// `outcome` is how the answer ended: only a whole or cut-off answer is kept.
+    public mutating func record(question: String, _ outcome: AskAnswer.Outcome) {
+        switch outcome {
+        case .done(let answer), .cutOff(let answer):
+            exchanges = Array((exchanges + [AskExchange(question: question, answer: answer)]).suffix(Self.limit))
+        case .ignore, .text, .failed:
+            break
+        }
+    }
+
+    /// Another script was loaded: a new call.
+    public mutating func clear() { exchanges = [] }
 }
 
 /// The Ask key: one key down per physical press. Key auto-repeat sends more key downs while the key is held;

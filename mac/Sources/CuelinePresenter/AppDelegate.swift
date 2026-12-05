@@ -202,6 +202,7 @@ import PresenterCore
                 }
             case .record:
                 voice.scriptLoaded()
+                ask.scriptLoaded()
                 guard let p = pending else { return }
                 pending = nil
                 settings.lastScript = p

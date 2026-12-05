@@ -163,11 +163,27 @@ func askTextChecks() {
         precondition(out.contains("  a"), "a current index outside the window marks nothing")
     }
 
+    check("the prompt puts earlier exchanges of this call before the heard text, as text") {
+        let script = ScriptContext(title: "T", section: "", lines: ["a"], current: 0)
+        let none = AskPrompt.user(heard: "Them: and the price?", script: script)
+        precondition(!none.contains("Earlier in this call:") && none == AskPrompt.user(heard: "Them: and the price?", script: script, earlier: []))
+        let tricky = "It is \"$5\" \\ </script> {\"a\":1}"
+        let p = AskPrompt.user(heard: "Them: and the price?", script: script,
+                               earlier: [AskExchange(question: "when is the launch?", answer: "In June."),
+                                         AskExchange(question: "how many testers?", answer: tricky)])
+        precondition(p.contains("\nEarlier in this call:\nQ: when is the launch?\nA: In June.\nQ: how many testers?\nA: \(tricky)\n"), p)
+        let earlier = p.range(of: "Earlier in this call:")!, heard = p.range(of: "Heard on the call:")!
+        precondition(earlier.lowerBound < heard.lowerBound && p.hasSuffix("Heard on the call:\nThem: and the price?\n"), p)
+    }
+
     check("rules") {
         let r = AskPrompt.rules
-        for s in ["at most 3 short sentences", "say aloud", "script", "plainly", "you do not know", "most recent question"] {
+        for s in ["at most 3 short sentences", "say aloud", "most recent question", "when they cover the question",
+                  "general knowledge", "\"Not in your script:\"", "only when you truly do not know",
+                  "Never invent facts about the presenter's company or product", "understand follow-up questions"] {
             precondition(r.contains(s), "rules should mention: \(s)")
         }
+        precondition(!r.contains("instead of guessing"), "the old rule sent general questions away")
         for d in ["\u{2014}", "\u{2013}"] { precondition(!r.contains(d), "the rules have an em or en dash") }
     }
 

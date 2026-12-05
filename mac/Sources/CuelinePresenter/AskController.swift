@@ -41,6 +41,7 @@ extension AskListener: AskEars {}
     private var flow = AskFlow()
     private var playback = AskPlayback()
     private var answer = AskAnswer()
+    private var memory = AskMemory()          // this call's earlier exchanges, in memory only
     private var keys = AskKeyGate()
     private var ticker: Task<Void, Never>?
     private var listenSession = 0
@@ -120,6 +121,9 @@ extension AskListener: AskEars {}
 
     /// The page's web process died, or the page started again: Ask goes back to idle with the call tap and microphone
     /// stopped and no answer running, and what Ask paused comes back as it was.
+    /// Another script was loaded: a new call, so the earlier exchanges are forgotten (a page restart keeps them).
+    func scriptLoaded() { memory.clear() }
+
     func pageRestarted() {
         let was = playback.restart()   // first: going idle below forgets it
         event(.pageRestarted)
@@ -247,7 +251,7 @@ extension AskListener: AskEars {}
         waitingForContext = nil
         contextTimeout?.cancel(); contextTimeout = nil
         guard answer.isCurrent(id) else { return }
-        let prompt = AskPrompt.user(heard: heard.text, script: script)
+        let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: memory.exchanges)
         onSend(prompt)
         let stream = claude.ask(user: prompt, model: settings().askModel)
         Task { [weak self] in
@@ -257,10 +261,12 @@ extension AskListener: AskEars {}
     }
 
     private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
-        switch answer.take(e, for: id) {
+        let outcome = answer.take(e, for: id)
+        memory.record(question: question, outcome)
+        switch outcome {
         case .ignore: return
         case .text: event(.answerStarted)
-        case .done: event(.answerDone)
+        case .done, .cutOff: event(.answerDone)   // a cut-off answer keeps its text, marked, on the answer card
         case .failed(let message): event(.failed(message))
         }
     }
