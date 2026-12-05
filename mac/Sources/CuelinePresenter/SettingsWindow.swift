@@ -2,9 +2,9 @@ import AppKit
 import PresenterCore
 
 /// The Settings window, titled "Cueline": the control panel. Everything the menu bar offers is here too, in
-/// sections from top to bottom: Script, Playback, Look, Speech and Keys (built in SettingsSections.swift and
-/// SettingsKeys.swift). A normal window (it may become key so the key recorder works), above the strip and hidden
-/// from screen sharing (AppWindows); the owner reactivates the previous app from `onClose`.
+/// sections from top to bottom: Script, Playback, Look, Speech, Ask Claude and Keys (built in SettingsSections.swift,
+/// SettingsAsk.swift and SettingsKeys.swift). A normal window (it may become key so the key recorder works),
+/// above the strip and hidden from screen sharing (AppWindows); the owner reactivates the previous app from `onClose`.
 @MainActor final class SettingsWindow: NSObject, NSWindowDelegate {
     struct Hooks {
         var get: () -> PresenterSettings
@@ -21,6 +21,8 @@ import PresenterCore
         var copyPrompt: () -> Void
         var loadRecent: (LastScript) -> Void
         var setVoice: (Bool) -> Void
+        /// Ask's hearing, switched the way the strip's hear pill does it (applies at once while Ask listens).
+        var setHearing: (Hearing) -> Void
         var perform: (Action) -> Void
     }
 
@@ -38,6 +40,13 @@ import PresenterCore
     let pauseButton = NSButton(title: "", target: nil, action: nil)
     let stripButton = NSButton(title: "", target: nil, action: nil)
     let look = DownPopUpButton(frame: .zero, pullsDown: false)   // also follows the strip's look pill
+
+    // Ask Claude section
+    let connectButton = NSButton(title: "", target: nil, action: nil)
+    let claudeStatus = NSTextField(wrappingLabelWithString: "")
+    let hearing = NSSegmentedControl()
+    let answers = NSSegmentedControl()
+    var claudeChecked = false   // Connect to Claude was pressed, so the first look-up must not overwrite its result
 
     var sliders: [String: NSSlider] = [:]
     var sliderHandlers: [ObjectIdentifier: (Double) -> Void] = [:]
@@ -109,6 +118,7 @@ import PresenterCore
         buildPlayback()
         buildLook()
         buildSpeech()
+        buildAsk()
         buildKeys()
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
@@ -139,6 +149,7 @@ import PresenterCore
         pauseButton.title = st.pauseTitle
         stripButton.title = st.stripTitle
         stripButton.isEnabled = st.stripUsable
+        refreshAsk()
         let s = hooks.get()
         fillRecents(s.recents)
         let li = s.theme == "glass" ? 1 : 0

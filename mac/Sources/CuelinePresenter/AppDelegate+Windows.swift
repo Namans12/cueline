@@ -84,6 +84,7 @@ extension AppDelegate {
             copyPrompt: { [weak self] in self?.copyAIPrompt() },
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
             setVoice: { [weak self] in self?.voice.choose($0) },
+            setHearing: { [weak self] in self?.ask.setHearing($0) },
             perform: { [weak self] in self?.perform($0) }))
     }
 
