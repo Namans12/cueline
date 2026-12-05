@@ -341,9 +341,9 @@ What differs from, or was added to, the design above. Everything else was built 
   `cueline.sock` in that folder (socket mode 600, folder mode 700).
 - `claude-plugin/.mcp.json` starts the helper with `${HOME}/Library/Application Support/Cueline/cueline-mcp`.
 - The marketplace source is `Namans12/cueline#feat/presenter` for now and becomes `Namans12/cueline` after the
-  branch is merged to main. It appears in 5 places: `PluginInstall.marketplaceSource`, its check in
-  `PluginInstallChecks.swift`, and the install line in `mac/README.md` and `claude-plugin/README.md` (the latter
-  also has a note about the merge).
+  branch is merged to main. It appears on 5 lines in 4 files: `PluginInstall.marketplaceSource` (`PluginInstall.swift`), its two check
+  lines in `PluginInstallChecks.swift`, and the install line in `mac/README.md` and `claude-plugin/README.md` (the
+  latter also has a note about the merge).
 - Ask's own `claude -p` runs with `--strict-mcp-config`, so plugin servers (including Cueline's) are never loaded
   by it.
 
