@@ -14,6 +14,7 @@ import PresenterCore
     var onChange: () -> Void = {}
     private var pageVoice = false       // the page's mode, from its position messages
     private var pagePlaying = true      // in voice mode: listening, not paused
+    private var playAfterRestore = false   // the page restarted while Ask held steady pace paused
     private static var known: [Locale]?
 
     init(controller: StripController, storedLocale: @escaping () -> String?) {
@@ -69,6 +70,29 @@ import PresenterCore
         guard pageVoice, let playing else { return }
         pagePlaying = playing
         if on { speech.setPaused(!playing) }
+    }
+
+    // MARK: Ask
+
+    /// Ask pauses the strip while it listens and while a card shows, through the page's pause and play (never its
+    /// toggle), so the chosen mode never changes: in voice mode the pause stops the microphone, as the pill does.
+    func pauseForAsk() { controller.send("pause") }
+    func resumeForAsk() { controller.send("play") }
+
+    /// The page started again while Ask held the strip paused: it comes back as it was before the Ask. Voice mode
+    /// comes back listening (`pageStarted` sends it); steady pace plays once the script's line is restored.
+    func askEndedByRestart(_ was: AskPlayback.Running) {
+        switch was {
+        case .voice: pagePlaying = true
+        case .steady: playAfterRestore = true
+        }
+    }
+
+    /// The page's script is back at its line after a start (or the page is live with the sample).
+    func scriptRestored() {
+        guard playAfterRestore else { return }
+        playAfterRestore = false
+        if !pageVoice { controller.send("play") }
     }
 
     private func startSpeech() {

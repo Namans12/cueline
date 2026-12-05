@@ -2,24 +2,26 @@ import Carbon.HIToolbox
 import PresenterCore
 
 /// Global keys through Carbon's RegisterEventHotKey. These never take focus and the pressed key is not
-/// passed on to the frontmost app.
+/// passed on to the frontmost app. The handler hears each key go down (`true`) and come up (`false`); only Ask uses
+/// the key up, every other action acts on key down.
 @MainActor final class HotKeys {
-    private let handler: (Action) -> Void
+    private let handler: (Action, Bool) -> Void
     private var refs: [EventHotKeyRef] = []
     private var installed = false
     private static let signature: OSType = 0x43554C4E  // 'CULN'
 
-    init(handler: @escaping (Action) -> Void) { self.handler = handler }
+    init(handler: @escaping (Action, Bool) -> Void) { self.handler = handler }
 
-    fileprivate func fire(_ id: UInt32) {
+    fileprivate func fire(_ id: UInt32, down: Bool) {
         let all = Action.allCases
-        if Int(id) < all.count { handler(all[Int(id)]) }
+        if Int(id) < all.count { handler(all[Int(id)], down) }
     }
 
     private func installHandlerOnce() {
         guard !installed else { return }
         installed = true
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
         let me = Unmanaged.passUnretained(self).toOpaque()
         InstallEventHandler(GetApplicationEventTarget(), { _, event, user in
             guard let event, let user else { return OSStatus(eventNotHandledErr) }
@@ -28,10 +30,11 @@ import PresenterCore
                                            nil, MemoryLayout<EventHotKeyID>.size, nil, &hk)
             guard status == noErr else { return status }
             let id = hk.id
+            let down = GetEventKind(event) == UInt32(kEventHotKeyPressed)
             let keys = Unmanaged<HotKeys>.fromOpaque(user).takeUnretainedValue()
-            MainActor.assumeIsolated { keys.fire(id) }
+            MainActor.assumeIsolated { keys.fire(id, down: down) }
             return noErr
-        }, 1, &spec, me, nil)
+        }, specs.count, &specs, me, nil)
     }
 
     func unregisterAll() {

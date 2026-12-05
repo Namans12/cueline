@@ -9,6 +9,9 @@ import PresenterCore
         /// The live state (mode, pace, strip shown), as Settings and the pill show it.
         var state: () -> PanelState
         var setVoice: (Bool) -> Void
+        /// Ask Claude works on this Mac (macOS 26 or later), and who it hears.
+        var askAvailable: () -> Bool
+        var setHearing: (Hearing) -> Void
         var open: () -> Void
         var paste: () -> Void
         var copyPrompt: () -> Void
@@ -93,6 +96,19 @@ import PresenterCore
         mode.submenu = modes
         menu.addItem(mode)
 
+        if hooks.askAvailable() {
+            let hears = NSMenuItem(title: "Ask Hears", action: nil, keyEquivalent: "")
+            let who = NSMenu()
+            let caller = action("Caller only", #selector(hearCaller))
+            caller.state = s.askHearing == .caller ? .on : .off
+            who.addItem(caller)
+            let both = action("Caller and me", #selector(hearBoth))
+            both.state = s.askHearing == .callerAndMe ? .on : .off
+            who.addItem(both)
+            hears.submenu = who
+            menu.addItem(hears)
+        }
+
         // Voice mode moves with the voice, so pace does not apply: the pace items are disabled there.
         let pace = NSMenuItem(title: st.paceTitle, action: nil, keyEquivalent: "")
         pace.isEnabled = false
@@ -134,6 +150,8 @@ import PresenterCore
     @objc private func quit() { hooks.quit() }
     @objc private func chooseSteady() { hooks.setVoice(false) }
     @objc private func chooseVoice() { hooks.setVoice(true) }
+    @objc private func hearCaller() { hooks.setHearing(.caller) }
+    @objc private func hearBoth() { hooks.setHearing(.callerAndMe) }
     @objc private func openRecent(_ sender: NSMenuItem) {
         if recentsByTag.indices.contains(sender.tag) { hooks.loadRecent(recentsByTag[sender.tag]) }
     }

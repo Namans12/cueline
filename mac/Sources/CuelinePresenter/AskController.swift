@@ -1,0 +1,284 @@
+import Foundation
+import PresenterCore
+
+/// The strip's page as Ask uses it (StripController in the app, a stand-in in --ask-flow-check).
+@MainActor protocol AskPage: AnyObject {
+    func send(_ fn: String, _ args: Any...)
+    func setStatus(_ text: String, clearAfter: TimeInterval?)
+}
+
+/// Pausing and resuming the strip for Ask (VoiceMode in the app).
+@MainActor protocol AskVoice: AnyObject {
+    func pauseForAsk()
+    func resumeForAsk()
+    func askEndedByRestart(_ was: AskPlayback.Running)
+}
+
+/// What hears the call (AskListener in the app).
+@MainActor protocol AskEars: AnyObject {
+    var onUpdate: (AskTranscript) -> Void { get set }
+    var onNote: (String) -> Void { get set }
+    func start(hearing: Hearing, locale: Locale) async
+    func setHearing(_ h: Hearing)
+    @discardableResult func stop() -> AskTranscript
+}
+
+extension StripController: AskPage {}
+extension VoiceMode: AskVoice {}
+extension AskListener: AskEars {}
+
+/// Ask Claude during a call: carries out what `AskFlow` decides. It listens with one `AskListener`, sends the words
+/// heard and the script lines around the presenter's place to the user's own Claude Code, and streams the answer onto
+/// the strip. Voice mode and steady pace pause while Ask listens and while a card shows, and resume only if they ran.
+@MainActor final class AskController {
+    private let page: AskPage
+    private let voice: AskVoice
+    private let settings: () -> PresenterSettings
+    private let setSettings: (PresenterSettings) -> Void
+    private let ears: AskEars
+    private let claude: ClaudeCode
+
+    private var flow = AskFlow()
+    private var playback = AskPlayback()
+    private var answer = AskAnswer()
+    private var keys = AskKeyGate()
+    private var ticker: Task<Void, Never>?
+    private var listenSession = 0
+    private var heardCallSent = false
+    private var heard = AskTranscript()      // what was heard, kept only in memory until the next Ask
+    private var note = ""                    // the listening card's note
+    private var question = ""
+    private var waitingForContext: Int?      // the question waiting for the page's script lines
+    private var contextTimeout: Task<Void, Never>?
+    private var lastShown = ""
+
+    /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
+    var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
+    var locale: (PresenterSettings) async -> Locale = { await VoiceMode.languages(stored: $0.speechLocale).current }
+    var onSend: (String) -> Void = { _ in }
+
+    /// `ears` and `claude` are replaced only by --ask-flow-check; normal running holds one of each for its lifetime.
+    init(controller: AskPage, voice: AskVoice, settings: @escaping () -> PresenterSettings,
+         setSettings: @escaping (PresenterSettings) -> Void, ears: AskEars = AskListener(), claude: ClaudeCode = ClaudeCode()) {
+        page = controller
+        self.voice = voice
+        self.settings = settings
+        self.setSettings = setSettings
+        self.ears = ears
+        self.claude = claude
+        ears.onUpdate = { [weak self] in self?.heardUpdate($0) }
+        ears.onNote = { [weak self] in self?.show(note: $0) }
+    }
+
+    /// Ask needs macOS 26 or later (on-device speech for the call and the system audio tap).
+    var available: Bool {
+        if #available(macOS 26, *) { return true } else { return false }
+    }
+
+    var state: AskFlow.State { flow.state }
+
+    /// What the page needs to show the Ask pills.
+    var pageConfig: [String: Any] { ["available": available, "hearing": settings().askHearing.rawValue] }
+
+    // MARK: input
+
+    func keyDown() {
+        guard available, keys.down(at: now()) else { return }
+        event(.keyDown(now()))
+    }
+
+    func keyUp() {
+        guard available, keys.up() else { return }
+        event(.keyUp(now()))
+    }
+
+    /// A message from the page: Ask's own, and every position message (what the strip is doing).
+    func handle(_ m: [String: Any]) {
+        switch m["type"] as? String {
+        case "position":
+            if let mode = m["mode"] as? String, let playing = m["playing"] as? Bool {
+                playback.observe(voice: mode == "voice", playing: playing)
+            }
+        case "askPress": if available { event(.pillClick(now())) }
+        case "askCancel": event(.cancel)
+        case "askClose": event(.close)
+        case "hearSwitch": setHearing(settings().askHearing == .caller ? .callerAndMe : .caller)
+        case "askContext": contextArrived(m)
+        default: break
+        }
+    }
+
+    /// The hear pill and the status menu: saved, shown on the page and in Settings, and applied at once while listening
+    /// (the caller icon closes the microphone and drops what it heard).
+    func setHearing(_ h: Hearing) {
+        var s = settings()
+        guard s.askHearing != h else { return }
+        s.askHearing = h
+        setSettings(s)
+        if case .listening = flow.state { ears.setHearing(h) }
+    }
+
+    /// The page's web process died, or the page started again: Ask goes back to idle with the call tap and microphone
+    /// stopped and no answer running, and what Ask paused comes back as it was.
+    func pageRestarted() {
+        let was = playback.restart()   // first: going idle below forgets it
+        event(.pageRestarted)
+        endAnswer()
+        if let was { voice.askEndedByRestart(was) }
+        lastShown = ""   // a new page: show the state again
+    }
+
+    // MARK: the flow
+
+    private func event(_ e: AskFlow.Event) {
+        perform(flow.handle(e, playbackWasRunning: playback.wasRunning))
+        switch flow.state {
+        case .idle:
+            playback.end()
+            endAnswer()
+            ticker?.cancel(); ticker = nil
+        case .listening:
+            endAnswer()
+            startTicker()
+        case .thinking, .answer, .error:
+            startTicker()
+        }
+        render()
+    }
+
+    private func perform(_ effects: [AskFlow.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .pausePlayback: if playback.pause() != nil { voice.pauseForAsk() }
+            case .resumePlayback: if playback.resume() != nil { voice.resumeForAsk() }
+            case .startListening: startListening()
+            case .stopListening:
+                listenSession += 1
+                heard = ears.stop()
+            case .send: send()
+            case .cancelAnswer: endAnswer()
+            case .note(let text): show(note: text)
+            }
+        }
+    }
+
+    /// Stops any Claude Code still running for an earlier or closed question; its events are dropped.
+    private func endAnswer() {
+        claude.cancel()
+        answer.drop()
+        waitingForContext = nil
+        contextTimeout?.cancel(); contextTimeout = nil
+    }
+
+    private func startTicker() {
+        guard ticker == nil else { return }
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self else { return }
+                self.event(.tick(self.now()))
+            }
+        }
+    }
+
+    // MARK: listening
+
+    private func startListening() {
+        listenSession += 1
+        let session = listenSession
+        note = ""
+        heardCallSent = false
+        heard = AskTranscript()
+        let s = settings()
+        Task { [weak self] in
+            guard let self else { return }
+            let locale = await self.locale(s)
+            // Stopped (or started again) while the language was looked up: never start a listener nobody will stop.
+            guard session == self.listenSession, case .listening = self.flow.state else { return }
+            await self.ears.start(hearing: self.settings().askHearing, locale: locale)
+        }
+    }
+
+    private func heardUpdate(_ t: AskTranscript) {
+        guard case .listening = flow.state else { return }
+        heard = t
+        event(.sendable(t.hasWords))
+        if t.heardCall, !heardCallSent {
+            heardCallSent = true
+            event(.heardCall)
+        }
+    }
+
+    /// A note goes on the listening card; with no card it shows in the strip's pill for a few seconds.
+    private func show(note text: String) {
+        if case .listening = flow.state {
+            note = text
+            render()
+        } else if case .idle = flow.state {
+            page.setStatus(text, clearAfter: 5)
+        }
+    }
+
+    // MARK: sending
+
+    /// Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without them.
+    private func send() {
+        let id = answer.begin()
+        question = AskQuestion.pick(from: heard.text)
+        waitingForContext = id
+        contextTimeout = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            guard !Task.isCancelled, let self, self.waitingForContext == id else { return }
+            self.ask(id, ScriptContext(title: "", section: "", lines: [], current: 0))
+        }
+        page.send("askContext")
+    }
+
+    private func contextArrived(_ m: [String: Any]) {
+        guard let id = waitingForContext else { return }
+        let lines = (m["lines"] as? [Any] ?? []).map { "\($0)" }
+        let current = (m["current"] as? Int).map { min(max(0, $0), max(0, lines.count - 1)) } ?? 0
+        ask(id, ScriptContext(title: m["title"] as? String ?? "", section: m["section"] as? String ?? "",
+                              lines: lines, current: current))
+    }
+
+    /// Only the words heard and the script lines leave the Mac, through the user's own Claude Code.
+    private func ask(_ id: Int, _ script: ScriptContext) {
+        waitingForContext = nil
+        contextTimeout?.cancel(); contextTimeout = nil
+        guard answer.isCurrent(id) else { return }
+        let prompt = AskPrompt.user(heard: heard.text, script: script)
+        onSend(prompt)
+        let stream = claude.ask(user: prompt, model: settings().askModel)
+        Task { [weak self] in
+            // A cancelled ask's stream just finishes, with no ending event: no card change.
+            for await e in stream { self?.claudeEvent(e, id) }
+        }
+    }
+
+    private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
+        switch answer.take(e, for: id) {
+        case .ignore: return
+        case .text: event(.answerStarted)
+        case .done: event(.answerDone)
+        case .failed(let message): event(.failed(message))
+        }
+    }
+
+    // MARK: the page
+
+    private func render() {
+        var a: [String: Any]
+        switch flow.state {
+        case .idle: a = ["state": "idle"]
+        case .listening: a = ["state": "listening", "note": note]
+        case .thinking: a = ["state": "thinking"]
+        case .answer: a = ["state": "answer", "question": question, "answer": answer.text]
+        case .error(let message): a = ["state": "error", "note": message]
+        }
+        let key = Bridge.call("ask", [a])
+        guard key != lastShown else { return }
+        lastShown = key
+        page.send("ask", a)
+    }
+}

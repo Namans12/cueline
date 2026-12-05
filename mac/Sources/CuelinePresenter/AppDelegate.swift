@@ -24,6 +24,7 @@ import PresenterCore
     private var pending: LastScript?
     var refused: [Action] = []
     var voice: VoiceMode!
+    var ask: AskController!
     /// The page's latest playback state (every position message, trusted or not), for the Settings panel.
     var pagePlaying = false
     lazy var pageFactor = settings.factor
@@ -63,6 +64,8 @@ import PresenterCore
     func applicationDidFinishLaunching(_ n: Notification) {
         voice = VoiceMode(controller: controller, storedLocale: { [weak self] in self?.settings.speechLocale })
         voice.onChange = { [weak self] in self?.settingsWindow?.refresh() }
+        ask = AskController(controller: controller, voice: voice, settings: { [weak self] in self?.settings ?? PresenterSettings() },
+                            setSettings: { [weak self] in self?.apply($0); self?.settingsWindow?.refresh() })
         controller.onMessage = { [weak self] in self?.handle($0) }
         controller.onReadError = { [weak self] in self?.controller.setStatus($0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
@@ -74,12 +77,17 @@ import PresenterCore
         }
         NSApp.mainMenu = makeKeyMenu()   // never shown; gives the windows Command-C, V, X, A, Z and W
         AppWindows.hideMenusAndTips()
-        hotKeys = HotKeys { [weak self] in self?.perform($0) }
+        hotKeys = HotKeys { [weak self] action, down in
+            guard let self else { return }
+            if action == .ask { down ? self.ask.keyDown() : self.ask.keyUp() } else if down { self.perform(action) }
+        }
         refused = hotKeys.register(keyCombos())
         statusMenu = StatusMenu(hooks: .init(
             settings: { [weak self] in self?.settings ?? PresenterSettings() },
             state: { [weak self] in self?.panelState() ?? PanelState(scriptName: nil, voice: false, playing: false, factor: 1, stripVisible: false) },
             setVoice: { [weak self] in self?.voice.choose($0) },
+            askAvailable: { [weak self] in self?.ask.available ?? false },
+            setHearing: { [weak self] in self?.ask.setHearing($0) },
             open: { [weak self] in self?.openScript() },
             paste: { [weak self] in self?.pasteScript() },
             copyPrompt: { [weak self] in self?.copyAIPrompt() },
@@ -105,7 +113,7 @@ import PresenterCore
             if panel.isVisible { panel.orderOut(nil) } else if controller.usable { panel.orderFrontRegardless() }
             settingsWindow?.refresh()
         case .ask:
-            break  // wired to AskFlow in a later task
+            ask.handle(["type": "askPress"])
         }
     }
 
@@ -125,7 +133,8 @@ import PresenterCore
     /// call has run, then one more turn of the run loop for it to draw) the panel's shadow is made again from it.
     private func configurePage(redrawShadow: Bool = false) {
         let cfg: [String: Any] = ["theme": settings.theme, "textSize": settings.textSize, "opacity": settings.opacity,
-                                  "paperOpacity": settings.paperOpacity, "defaultWpm": settings.defaultWpm]
+                                  "paperOpacity": settings.paperOpacity, "defaultWpm": settings.defaultWpm,
+                                  "ask": ask?.pageConfig ?? ["available": false]]
         guard redrawShadow else { controller.send("configure", cfg); return }
         controller.send(then: { [weak self] in
             DispatchQueue.main.async { self?.panel.invalidateShadow() }
@@ -162,6 +171,7 @@ import PresenterCore
         } else {
             phase = .live
             trustPositions = true
+            voice.scriptRestored()
         }
     }
 
@@ -174,6 +184,7 @@ import PresenterCore
             case .restart:
                 // The page started again by itself and this is its sample: bring the look and the script back.
                 startOver()
+                ask.pageRestarted()
                 pageReady()
             case .finishRestore:
                 phase = .live
@@ -182,7 +193,11 @@ import PresenterCore
                     // Positions posted before the restore runs belong to line 0; trust them only afterwards, and
                     // only if the page has not started again since.
                     let gen = generation
-                    controller.send(then: { [weak self] in if self?.generation == gen { self?.trustPositions = true } },
+                    controller.send(then: { [weak self] in
+                        guard let self, self.generation == gen else { return }
+                        self.trustPositions = true
+                        self.voice.scriptRestored()
+                    },
                                     "restore", ["line": s.line, "factor": settings.factor])
                 }
             case .record:
@@ -208,6 +223,7 @@ import PresenterCore
             controller.loadDropped()
         case "position":
             voice.pagePosition(mode: m["mode"] as? String, playing: m["playing"] as? Bool)
+            ask.handle(m)
             if let p = m["playing"] as? Bool { pagePlaying = p }
             if let f = m["factor"] as? Double, f.isFinite { pageFactor = f }
             defer { settingsWindow?.refresh() }
@@ -218,6 +234,8 @@ import PresenterCore
             }
             if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
             settings.save(.standard)
+        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext":
+            ask.handle(m)
         case "log":
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")
         case "error":
@@ -244,6 +262,7 @@ import PresenterCore
     /// again, and `pageReady` restores the look and the script at its line. Dying over and over hides the strip.
     private func pageDied() {
         startOver()
+        ask.pageRestarted()
         if restarts.allow(at: ProcessInfo.processInfo.systemUptime) {
             NSLog("Cueline: the strip's web content stopped; loading it again")
             controller.reload()
