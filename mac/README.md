@@ -33,6 +33,8 @@ Claude Code must be installed and signed in; Cueline uses that login and never a
 
 macOS asks for permission the first time. System Audio Recording is needed to hear the call, and Microphone for the mic icon. While Ask records system audio macOS shows a purple dot in the menu bar, and an orange dot while the microphone is open. Both go away when Ask stops listening.
 
+A copy that is signed ad hoc (the usual build here) looks like a new app to macOS after each rebuild, so it may ask again for Microphone and System Audio Recording. Press Ask once before a call, so the permission dialog never appears during a screen share.
+
 With the mic icon, Bluetooth earbuds switch to call quality while Ask listens, so music or the call may sound flatter until it stops. The caller icon does not do this.
 
 Press the key (default Control-Option-A) to start listening and press it again to get the answer. Holding it for about a second cancels instead.

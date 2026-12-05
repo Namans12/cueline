@@ -3,6 +3,11 @@ import Foundation
 
 public enum Action: String, CaseIterable, Codable, Sendable {
     case toggle, back, forward, slower, faster, showHide, ask
+
+    /// The actions that get a global key and a Settings row. Ask is left out where it is not available (macOS before 26).
+    public static func offered(askAvailable: Bool) -> [Action] {
+        allCases.filter { askAvailable || $0 != .ask }
+    }
 }
 
 public struct KeyCombo: Equatable, Codable, Sendable {

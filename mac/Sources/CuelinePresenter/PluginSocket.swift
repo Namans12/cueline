@@ -57,10 +57,19 @@ final class PluginSocket: @unchecked Sendable {
         listener = fd
         let s = DispatchSource.makeReadSource(fileDescriptor: fd, queue: queue)
         s.setEventHandler { [weak self] in self?.acceptWaiting() }
+        s.setCancelHandler { close(fd) }
         source = s
         s.resume()
         pluginLog.notice("plugin socket listening")
         return true
+    }
+
+    /// Stops listening and removes the socket file, so a plugin call after quitting says Cueline is not running.
+    func stop() {
+        guard let s = source else { return }
+        source = nil
+        s.cancel()
+        unlink(PluginWire.socketPath)
     }
 
     private func fail(_ step: String, _ fd: Int32) -> Bool {

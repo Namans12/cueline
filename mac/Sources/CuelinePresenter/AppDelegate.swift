@@ -103,8 +103,9 @@ import PresenterCore
         if controller.usable { panel.orderFrontRegardless() }
     }
 
-    func keyCombos() -> [Action: KeyCombo] {
-        Dictionary(uniqueKeysWithValues: Action.allCases.map { ($0, settings.combo(for: $0)) })
+    func applicationWillTerminate(_ n: Notification) {
+        ask.quit()      // stops the listener and any running claude
+        plugin.stop()   // closes and removes the plugin socket
     }
 
     // MARK: actions
@@ -299,5 +300,4 @@ import PresenterCore
         // While the grip or an edge is being dragged the frame is saved once, when the drag ends.
         if phase != .waitingForSample, !controller.webView.isResizing, n.object as? NSPanel === panel { saveFrame() }
     }
-
 }

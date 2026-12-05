@@ -238,8 +238,9 @@ import PresenterCore
 }
 
 extension AskListener {
-    /// --hear-check: three listens on one listener while `say` speaks, each printed. Run 3 first plays a sound inside
-    /// Cueline, which the call tap must leave out, then `say` again, which it must hear.
+    /// --hear-check: four listens on one listener while `say` speaks, each printed. Run 3 first plays a sound inside
+    /// Cueline, which the call tap must leave out, then `say` again, which it must hear. Run 4 switches to the caller
+    /// icon partway through.
     static func hearCheck() async {
         print("own process object: \(CallAudioTap.ownProcess().map { String($0) } ?? "none")")
         let l = AskListener()

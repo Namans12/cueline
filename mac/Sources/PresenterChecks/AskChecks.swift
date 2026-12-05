@@ -24,6 +24,13 @@ private func showing(_ end: AskFlow.Event) -> AskFlow {
 
 /// Checks for the Ask settings, the Ask key and the Ask state machine.
 func askChecks() {
+    check("keys: the Ask key is left out where Ask is not available") {
+        let all = Action.allCases
+        precondition(Action.offered(askAvailable: true) == all)
+        let without = Action.offered(askAvailable: false)
+        precondition(!without.contains(.ask) && without == all.filter { $0 != .ask } && without.count == all.count - 1)
+    }
+
     check("settings: Ask fields default and decode from old JSON") {
         let s = PresenterSettings()
         precondition(s.askHearing == .callerAndMe && s.askModel == "haiku")

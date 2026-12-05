@@ -12,7 +12,7 @@ extension SettingsWindow {
     func buildKeys() {
         let s = hooks.get()
         section("Keys")
-        for a in Action.allCases {
+        for a in Action.offered(askAvailable: AskController.supported) {
             let b = NSButton(title: s.combo(for: a).display, target: self, action: #selector(startRecording(_:)))
             b.bezelStyle = .rounded
             b.widthAnchor.constraint(equalToConstant: 140).isActive = true

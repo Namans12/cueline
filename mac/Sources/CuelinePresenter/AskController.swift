@@ -73,9 +73,10 @@ extension AskListener: AskEars {}
     }
 
     /// Ask needs macOS 26 or later (on-device speech for the call and the system audio tap).
-    var available: Bool {
+    nonisolated static var supported: Bool {
         if #available(macOS 26, *) { return true } else { return false }
     }
+    var available: Bool { Self.supported }
 
     var state: AskFlow.State { flow.state }
 
@@ -120,11 +121,19 @@ extension AskListener: AskEars {}
         if case .listening = flow.state { ears.setHearing(h) }
     }
 
-    /// The page's web process died, or the page started again: Ask goes back to idle with the call tap and microphone
-    /// stopped and no answer running, and what Ask paused comes back as it was.
     /// Another script was loaded: a new call, so the earlier exchanges are forgotten (a page restart keeps them).
     func scriptLoaded() { memory.clear() }
 
+    /// The app is quitting: the call tap and microphone stop and any running Claude Code is killed.
+    func quit() {
+        listenSession += 1
+        ears.stop()
+        endAnswer()
+        ticker?.cancel(); ticker = nil
+    }
+
+    /// The page's web process died, or the page started again: Ask goes back to idle with the call tap and microphone
+    /// stopped and no answer running, and what Ask paused comes back as it was.
     func pageRestarted() {
         let was = playback.restart()   // first: going idle below forgets it
         event(.pageRestarted)

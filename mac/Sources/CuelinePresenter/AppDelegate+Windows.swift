@@ -88,6 +88,11 @@ extension AppDelegate {
             perform: { [weak self] in self?.perform($0) }))
     }
 
+    /// The keys to register: every action's own combo, but no Ask key where Ask is not available.
+    func keyCombos() -> [Action: KeyCombo] {
+        Dictionary(uniqueKeysWithValues: Action.offered(askAvailable: AskController.supported).map { ($0, settings.combo(for: $0)) })
+    }
+
     func panelState() -> PanelState {
         PanelState(scriptName: settings.lastScript?.name, voice: voice?.on ?? false, playing: pagePlaying,
                    factor: pageFactor, stripVisible: panel.isVisible, stripUsable: controller.usable)

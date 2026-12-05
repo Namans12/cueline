@@ -29,6 +29,9 @@ import PresenterCore
         PluginSocket.installHelper()
     }
 
+    /// The app is quitting: the socket closes and its file is removed.
+    func stop() { socket?.stop() }
+
     func run(_ tool: String, _ args: [String: Any]) async -> Result<String, String> {
         let known = ["show_on_strip", "load_script", "strip_status"].contains(tool)
         pluginLog.notice("plugin tool call: \(known ? tool : "unknown", privacy: .public)")
