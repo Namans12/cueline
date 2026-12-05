@@ -98,8 +98,8 @@ final class AudioSink: @unchecked Sendable {
         }
         if wakeObserver == nil {
             wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification,
-                                                                             object: nil, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.restartAudio("the Mac woke") }
+                                                                             object: nil, queue: nil) { [weak self] _ in
+                Task { @MainActor in self?.restartAudio("the Mac woke") }
             }
         }
         onStatus(.listening)
@@ -150,8 +150,10 @@ final class AudioSink: @unchecked Sendable {
         Self.installTap(node, sink)
         tapInstalled = true
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
-                                                                object: e, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.restartAudio("the audio input changed") }
+                                                                object: e, queue: nil) { [weak self] _ in
+            // A hop, never assumeIsolated: the change can be posted on any thread (a Bluetooth headset switching
+            // profile does it during start), and the main queue is not always the main thread.
+            Task { @MainActor in self?.restartAudio("the audio input changed") }
         }
         e.prepare()
         do { try e.start() } catch {

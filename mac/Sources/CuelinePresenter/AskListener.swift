@@ -27,8 +27,11 @@ import PresenterCore
     private var mic: SpeechSession?
     private var engine: AVAudioEngine?
     private var configObserver: NSObjectProtocol?
-    private let callSink = AudioSink()
-    private let micSink = AudioSink()
+    private var reopens: [Double] = []      // when the mic engine was last reopened, to stop a loop
+    // A new sink for each session: a session ended while it was starting can still point its sink at its dead
+    // feeder, and that must never be the sink a later session or the audio feeds.
+    private var callSink: AudioSink?
+    private var micSink: AudioSink?
 
     func start(hearing: Hearing, locale: Locale) async {
         stop()
@@ -40,7 +43,7 @@ import PresenterCore
         them = AskRunning()
         me = AskRunning()
         micOpened = false
-        micDropped = false
+        micDropped = false; reopens = []
         running = true
         startedAt = ProcessInfo.processInfo.systemUptime
         guard #available(macOS 26, *) else { return onNote("Ask needs macOS 26 or later") }
@@ -48,7 +51,7 @@ import PresenterCore
         guard gen == generation else { return }
         if self.hearing == .callerAndMe { await startMic(gen) }
         guard gen == generation, !hearsCall else { return }
-        onNote(self.hearing == .callerAndMe ? "Can't hear the call, using your microphone" : "Can't hear the call")
+        onNote(mic != nil ? "Can't hear the call, using your microphone" : "Can't hear the call")
     }
 
     /// The caller icon closes the microphone at once and forgets what it heard. The mic icon opens it, unless the
@@ -77,11 +80,7 @@ import PresenterCore
         generation += 1
         running = false
         closeMic()
-        tap?.stop()
-        tap = nil
-        callSink.set(nil)
-        call?.end()
-        call = nil
+        closeCall()
         return transcript
     }
 
@@ -90,13 +89,15 @@ import PresenterCore
     @available(macOS 26, *)
     private func startCall(_ gen: Int) async -> Bool {
         let s = session(.them, gen: gen, micGen: micGeneration)
+        let sink = AudioSink()
         call = s
+        callSink = sink
         do {
             try await s.prepare(locale: locale) { [weak self] st in if gen == self?.generation { self?.onNote(st.message) } }
             guard gen == generation else { return false }
-            try await s.begin(sink: callSink)
+            try await s.begin(sink: sink)
             guard gen == generation else { return false }
-            let t = CallAudioTap(sink: callSink)
+            let t = CallAudioTap(sink: sink)
             try t.start()
             tap = t
             return true
@@ -119,11 +120,13 @@ import PresenterCore
         guard await Speech.microphoneAllowed() else { if live() { onNote(VoiceStatus.needsMicrophone.message) }; return }
         guard live(), mic == nil else { return }
         let s = session(.me, gen: gen, micGen: micGen)
+        let sink = AudioSink()
         mic = s
+        micSink = sink
         do {
             try await s.prepare(locale: locale) { _ in }
             guard live() else { return }
-            try await s.begin(sink: micSink)
+            try await s.begin(sink: sink)
             guard live() else { return }
             try openEngine()
         } catch {
@@ -173,7 +176,8 @@ import PresenterCore
     private func closeCall() {
         tap?.stop()
         tap = nil
-        callSink.set(nil)
+        callSink?.set(nil)
+        callSink = nil
         call?.end()
         call = nil
     }
@@ -185,21 +189,27 @@ import PresenterCore
         let e = AVAudioEngine()
         let node = e.inputNode
         let hardware = node.inputFormat(forBus: 0)
-        guard hardware.sampleRate > 0, hardware.channelCount > 0 else { throw VoiceStatus.cannotListen }
-        Self.installTap(node, micSink)
+        guard let sink = micSink, hardware.sampleRate > 0, hardware.channelCount > 0 else { throw VoiceStatus.cannotListen }
+        Self.installTap(node, sink)
         engine = e
-        micOpened = true
+        // Posted on any thread, and when a Bluetooth headset switches to its call profile, even during start: always
+        // a hop to the main actor, never assumeIsolated, and only for the engine that is still the current one.
+        let id = ObjectIdentifier(e)
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
-                                                                object: e, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.reopenEngine() }
+                                                                object: e, queue: nil) { [weak self] _ in
+            Task { @MainActor in self?.reopenEngine(id) }
         }
         e.prepare()
         do { try e.start() } catch { throw VoiceStatus.cannotListen }
+        micOpened = true
     }
 
     /// The input changed (a headset plugged in): listen on with a new engine; the session keeps its words.
-    private func reopenEngine() {
-        guard running, hearing == .callerAndMe, mic != nil else { return }
+    private func reopenEngine(_ id: ObjectIdentifier) {
+        guard running, hearing == .callerAndMe, mic != nil, let e = engine, ObjectIdentifier(e) == id else { return }
+        let now = ProcessInfo.processInfo.systemUptime
+        reopens = reopens.filter { now - $0 < 5 } + [now]
+        guard reopens.count <= 3 else { return failed(.me, .cannotListen) }   // the input keeps changing: give up
         closeEngine()
         do { try openEngine() } catch { failed(.me, .cannotListen) }
     }
@@ -216,7 +226,8 @@ import PresenterCore
     private func closeMic() {
         micGeneration += 1
         closeEngine()
-        micSink.set(nil)
+        micSink?.set(nil)
+        micSink = nil
         mic?.end()
         mic = nil
     }
@@ -245,9 +256,11 @@ extension AskListener {
         var notes: [String] = []
         onNote = { notes.append($0) }
         await start(hearing: h, locale: Locale(identifier: "en_US"))
-        print("run \(n) (\(h == .caller ? "caller icon" : "mic icon")): call tap \(tap == nil ? "off" : "on")")
+        print("run \(n) (\(h == .caller ? "caller icon" : "mic icon")): call tap \(tap.map { "on, \($0.streamInfo)" } ?? "off")")
         try? await Task.sleep(for: .seconds(1))
-        if let ownSound, let player = try? AVAudioPlayer(contentsOf: ownSound), player.play() {
+        if let ownSound, !FileManager.default.fileExists(atPath: ownSound.path) {
+            print("  SKIPPED the own-sound proof: say -o made no file")
+        } else if let ownSound, let player = try? AVAudioPlayer(contentsOf: ownSound), player.play() {
             print("  Cueline plays \"this is cueline talking\" itself (\(String(format: "%.1f", player.duration)) s)")
             while player.isPlaying { try? await Task.sleep(for: .milliseconds(100)) }
             try? await Task.sleep(for: .seconds(2))
@@ -255,6 +268,8 @@ extension AskListener {
         }
         await Self.runTool("/usr/bin/say", ["what is the launch timeline"])
         try? await Task.sleep(for: .seconds(6))
+        print("  microphone running anywhere: \(CallAudioTap.defaultInputRunning().map { $0 ? "yes" : "no" } ?? "unknown")"
+              + " (Ask's mic engine running: \(engine?.isRunning == true ? "yes" : "no"))")
         if switchToCaller {
             let before = me.text
             setHearing(.caller)
@@ -264,9 +279,10 @@ extension AskListener {
             try? await Task.sleep(for: .seconds(2))
             print("  switched back to the mic icon: mic engine open: \(engine == nil && mic == nil ? "no" : "yes")")
         }
+        let callSeconds = tap?.secondsHeard ?? 0
         let heard = stop()
         precondition(stop().text == heard.text, "a second stop changed the transcript")
-        print("  mic opened: \(micOpened ? "yes" : "no")")
+        print("  mic opened: \(micOpened ? "yes" : "no"); call audio received: \(String(format: "%.1f", callSeconds)) s")
         for note in notes { print("  note: \(note)") }
         print("  call session heard: \(them.text)\n  mic session heard: \(me.text)\n  transcript:")
         print(heard.text.split(separator: "\n").map { "  " + $0 }.joined(separator: "\n"))
