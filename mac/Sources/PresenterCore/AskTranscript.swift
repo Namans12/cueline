@@ -9,7 +9,8 @@ public enum Speaker: Sendable { case them, me }
 /// the other speaker added words (not an echo of the caller) since this speaker last added words, and this
 /// speaker's previous new words came at least 0.8 s earlier. A turn starts at a word, never inside one.
 public struct AskTranscript: Sendable {
-    private struct Turn { var offset: Int; var start: Double }
+    /// `last`: when this speaker's running text was last updated while this was its current turn.
+    private struct Turn { var offset: Int; var start: Double; var last: Double }
     private struct Stream {
         var running = ""
         var turns: [Turn] = []
@@ -31,8 +32,8 @@ public struct AskTranscript: Sendable {
         case .them: Self.apply(&them, other: &me, running, at) { _ in true }
         case .me:
             guard !meDropped else { return }
-            // New mic words mostly heard from the caller in the same moment are an echo: not the presenter speaking.
-            let near = lines(for: them, label: "Them").filter { abs($0.start - at) <= 2 }
+            // New mic words mostly heard from the caller around the same time are an echo: not the presenter speaking.
+            let near = lines(for: them, label: "Them").filter { Self.overlaps($0, from: at, to: at) }
             let heard = Set(near.flatMap { Self.tokens($0.words) })
             Self.apply(&me, other: &them, running, at) { added in !Self.mostlyIn(added, heard) }
         }
@@ -44,13 +45,14 @@ public struct AskTranscript: Sendable {
                               counts: ([String]) -> Bool) {
         let before = mine.running
         mine.running = running
+        if !mine.turns.isEmpty { mine.turns[mine.turns.count - 1].last = at }
         let added = newWords(from: before, to: running)
         guard !added.isEmpty else { return }
         if mine.turns.isEmpty {
-            mine.turns = [Turn(offset: 0, start: at)]
+            mine.turns = [Turn(offset: 0, start: at, last: at)]
         } else if mine.otherSpoke, let last = mine.lastNewAt, at - last >= turnGap, let floor = mine.turns.last?.offset {
             let offset = wordStart(running, at: before.count)
-            if offset > floor { mine.turns.append(Turn(offset: offset, start: at)) }
+            if offset > floor { mine.turns.append(Turn(offset: offset, start: at, last: at)) }
         }
         mine.otherSpoke = false
         mine.lastNewAt = at
@@ -72,6 +74,12 @@ public struct AskTranscript: Sendable {
         var i = min(offset, chars.count)
         while i > 0, i < chars.count, !chars[i].isWhitespace { i -= 1 }
         return i
+    }
+
+    /// The echo window: a Them line counts for Me words heard from `from` to `to` (seconds) when it started at most
+    /// 2 s after them and was last updated at most 2 s before them, so a long caller turn still going counts.
+    private static func overlaps(_ them: Line, from: Double, to: Double) -> Bool {
+        them.start <= to + 2 && them.end >= from - 2
     }
 
     /// At least 60% of `words` are in `heard`.
@@ -111,7 +119,7 @@ public struct AskTranscript: Sendable {
 
     // MARK: - Private
 
-    private struct Line { var label: String; var words: String; var start: Double }
+    private struct Line { var label: String; var words: String; var start: Double; var end: Double }
 
     private func lines(for stream: Stream, label: String) -> [Line] {
         let chars = Array(stream.running)
@@ -119,7 +127,7 @@ public struct AskTranscript: Sendable {
             let from = min(stream.turns[i].offset, chars.count)
             let to = i + 1 < stream.turns.count ? min(stream.turns[i + 1].offset, chars.count) : chars.count
             let words = String(chars[from..<max(from, to)]).trimmingCharacters(in: .whitespacesAndNewlines)
-            return words.isEmpty ? nil : Line(label: label, words: words, start: stream.turns[i].start)
+            return words.isEmpty ? nil : Line(label: label, words: words, start: stream.turns[i].start, end: stream.turns[i].last)
         }
     }
 
@@ -132,10 +140,10 @@ public struct AskTranscript: Sendable {
         s.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
 
-    /// At least 60% of the mic line's words appear in Them lines that started within 2 s of it.
+    /// At least 60% of the mic line's words appear in Them lines inside its echo window.
     private static func isEcho(_ me: Line, of them: [Line]) -> Bool {
         var heard = Set<String>()
-        for line in them where abs(line.start - me.start) <= 2 { heard.formUnion(tokens(line.words)) }
+        for line in them where overlaps(line, from: me.start, to: me.end) { heard.formUnion(tokens(line.words)) }
         return mostlyIn(tokens(me.words), heard)
     }
 }

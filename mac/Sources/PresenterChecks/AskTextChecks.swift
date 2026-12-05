@@ -78,6 +78,34 @@ func askTextChecks() {
         precondition(micFirst.text == "Them: What is the launch timeline?", "mic heard it first: \(micFirst.text)")
     }
 
+    check("a long caller turn echoed on the mic, with a pause mid-turn, stays one Them line") {
+        let words = ("so the plan is to ship the kettle to beta testers in march and then " +
+                     "open public orders in the first week of june with retail two weeks before").split(separator: " ")
+        var steps: [(Speaker, String, Double)] = []
+        for i in words.indices {
+            let at = Double(i) * 0.25 + (i >= 10 ? 0.9 : 0)          // a 0.9 s pause after the tenth word
+            let running = words[...i].joined(separator: " ")
+            steps += [(.them, running, at), (.me, running, at + 0.4)]
+        }
+        let t = transcript(steps.sorted { $0.2 < $1.2 })
+        precondition(t.text == "Them: " + words.joined(separator: " "), t.text)
+        // The mic opens late (after the call session): it hears only from the twelfth word on.
+        var late: [(Speaker, String, Double)] = []
+        for i in words.indices {
+            let at = Double(i) * 0.25 + (i >= 10 ? 0.9 : 0)
+            late.append((.them, words[...i].joined(separator: " "), at))
+            if i >= 12 { late.append((.me, words[12...i].joined(separator: " "), at + 0.4)) }
+        }
+        let u = transcript(late.sorted { $0.2 < $1.2 })
+        precondition(u.text == "Them: " + words.joined(separator: " "), "late mic: \(u.text)")
+    }
+
+    check("a real reply after the caller stops is its own Me line") {
+        let t = transcript([(.them, "what is the", 0), (.them, "what is the launch timeline", 1),
+                            (.me, "it ships", 3.5), (.me, "it ships in june", 4)])
+        precondition(t.text == "Them: what is the launch timeline\nMe: it ships in june", t.text)
+    }
+
     check("a quick reply over the caller does not split the caller's words") {
         let t = transcript([(.them, "what is the", 0), (.me, "okay", 0.3), (.them, "what is the timeline", 0.5)])
         precondition(t.text == "Them: what is the timeline\nMe: okay", t.text)
