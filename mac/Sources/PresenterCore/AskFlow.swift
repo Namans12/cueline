@@ -14,6 +14,8 @@ public struct AskFlow {
         case heardCall, heardAnything, sendable(Bool)
         case answerStarted, answerDone, failed(String)
         case close, cancel, pageRestarted
+        /// A card from Claude Code (the plugin's show_on_strip): an answer with no question.
+        case show
     }
     public enum Effect: Equatable {
         case startListening, stopListening, send, cancelAnswer, pausePlayback, resumePlayback, note(String)
@@ -71,6 +73,14 @@ public struct AskFlow {
             }
         case .cancel:
             return cancel(resume)
+        case .show:
+            // Like an Ask: what runs pauses, and a close resumes it. It replaces a card; the app refuses it while Ask
+            // listens or thinks, and it changes nothing then.
+            switch state {
+            case .idle: state = .answer; return [.pausePlayback]
+            case .answer, .error: state = .answer; return []
+            case .listening, .thinking: return []
+            }
         case .pageRestarted:
             let was = state
             state = .idle

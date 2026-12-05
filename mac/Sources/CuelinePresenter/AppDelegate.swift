@@ -25,6 +25,7 @@ import PresenterCore
     var refused: [Action] = []
     var voice: VoiceMode!
     var ask: AskController!
+    var plugin: PluginActions!
     /// The page's latest playback state (every position message, trusted or not), for the Settings panel.
     var pagePlaying = false
     lazy var pageFactor = settings.factor
@@ -66,6 +67,8 @@ import PresenterCore
         voice.onChange = { [weak self] in self?.settingsWindow?.refresh() }
         ask = AskController(controller: controller, voice: voice, settings: { [weak self] in self?.settings ?? PresenterSettings() },
                             setSettings: { [weak self] in self?.apply($0); self?.settingsWindow?.refresh() })
+        plugin = PluginActions(app: self)
+        plugin.start()   // the Claude Code plugin's socket, and its helper copied to Application Support
         controller.onMessage = { [weak self] in self?.handle($0) }
         controller.onReadError = { [weak self] in self?.controller.setStatus($0) }
         controller.onScript = { [weak self] name, text in self?.pending = LastScript(name: name, text: text, line: 0) }
@@ -175,9 +178,13 @@ import PresenterCore
         }
     }
 
+    /// The page shows the stored script (or the sample) and is not between loads.
+    var pageLive: Bool { phase == .live }
+
     private func handle(_ m: [String: Any]) {
         switch m["type"] as? String {
         case "loaded":
+            plugin.pageLoaded(m)
             switch loadedStep(phase: phase, hasPending: pending != nil) {
             case .pageReady:
                 pageReady()
@@ -185,6 +192,7 @@ import PresenterCore
                 // The page started again by itself and this is its sample: bring the look and the script back.
                 startOver()
                 ask.pageRestarted()
+                plugin.pageRestarted()
                 pageReady()
             case .finishRestore:
                 phase = .live
@@ -211,6 +219,7 @@ import PresenterCore
                 settings.save(.standard)
                 controller.setStatus("")
                 settingsWindow?.refresh()
+                plugin.scriptRecorded(name: p.name)
             }
         case "openSettings":
             showSettings()   // a click on the strip's logo or wordmark
@@ -225,6 +234,7 @@ import PresenterCore
         case "position":
             voice.pagePosition(mode: m["mode"] as? String, playing: m["playing"] as? Bool)
             ask.handle(m)
+            plugin.position(m)
             if let p = m["playing"] as? Bool { pagePlaying = p }
             if let f = m["factor"] as? Double, f.isFinite { pageFactor = f }
             defer { settingsWindow?.refresh() }
@@ -245,6 +255,7 @@ import PresenterCore
             if phase == .restoring { phase = .live }   // the stored script failed: no restore, positions stay ignored
             pending = nil
             controller.setStatus(msg)
+            plugin.scriptFailed(msg)
         default: break
         }
     }
@@ -264,6 +275,7 @@ import PresenterCore
     private func pageDied() {
         startOver()
         ask.pageRestarted()
+        plugin.pageRestarted()
         if restarts.allow(at: ProcessInfo.processInfo.systemUptime) {
             NSLog("Cueline: the strip's web content stopped; loading it again")
             controller.reload()

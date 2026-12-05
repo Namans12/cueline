@@ -313,3 +313,5 @@ askTextChecks()
 claudeRunChecks()
 
 askSessionChecks()
+
+pluginChecks()

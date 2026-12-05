@@ -9,6 +9,8 @@ APP="$HERE/build/Cueline.app"
 rm -rf "$APP" "$HERE/build/Cueline Presenter.app"   # the old name too: never leave two copies
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/web"
 cp "$BIN" "$APP/Contents/MacOS/CuelinePresenter"
+# The Claude Code plugin's MCP helper; the app copies it to ~/Library/Application Support/Cueline at launch.
+cp "$(dirname "$BIN")/cueline-mcp" "$APP/Contents/MacOS/cueline-mcp"
 cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 cp -R "$HERE/web/." "$APP/Contents/Resources/web/"
 cp "$ROOT/src/parse.js" "$APP/Contents/Resources/web/parse.js"
@@ -27,5 +29,6 @@ done
 cp "$WORK/base.png" "$SET/icon_512x512.png"
 iconutil -c icns "$SET" -o "$APP/Contents/Resources/Cueline.icns"
 
+codesign --force --sign - "$APP/Contents/MacOS/cueline-mcp"   # nested code is signed before the app
 codesign --force --sign - "$APP"
 echo "$APP"

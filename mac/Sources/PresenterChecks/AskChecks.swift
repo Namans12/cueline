@@ -190,4 +190,102 @@ func askChecks() {
         var h = listening()
         precondition(h.handle(.keyUp(50), playbackWasRunning: true) == [] && h.state == .listening(since: 0), "a key up with no key down")
     }
+    check("a card from Claude Code pauses like Ask, replaces a card, and waits while Ask is busy") {
+        var f = AskFlow()
+        precondition(f.handle(.show, playbackWasRunning: false) == [.pausePlayback] && f.state == .answer)
+        precondition(f.handle(.show, playbackWasRunning: true) == [] && f.state == .answer, "replaces its own card")
+        precondition(f.handle(.close, playbackWasRunning: true) == [.resumePlayback] && f.state == .idle)
+        for end in [AskFlow.Event.answerStarted, .failed("x")] {
+            var g = showing(end)
+            precondition(g.handle(.show, playbackWasRunning: true) == [] && g.state == .answer, "replaces an Ask card")
+        }
+        var l = listening()
+        precondition(l.handle(.show, playbackWasRunning: true) == [] && l.state == .listening(since: 0))
+        var t = thinking(since: 0)
+        precondition(t.handle(.show, playbackWasRunning: true) == [] && t.state == .thinking(since: 0))
+    }
+
+    mcpCheck()
+}
+
+/// Encodes a JSON-RPC line, decodes the server's reply line.
+private func rpc(_ server: MCPServer, _ request: [String: Any]) -> [String: Any] {
+    let line = String(data: try! JSONSerialization.data(withJSONObject: request), encoding: .utf8)!
+    let reply = server.handle(line: line)!
+    precondition(!reply.contains("\n"), "one line")
+    return try! JSONSerialization.jsonObject(with: Data(reply.utf8)) as! [String: Any]
+}
+
+private func mcpCheck() {
+    check("MCP: initialize, list, call, notification") {
+        var calls: [(String, [String: Any])] = []
+        let server = MCPServer { name, args in
+            calls.append((name, args))
+            return args["text"] as? String == "fail" ? .failure("Cueline is not running.") : .success("shown: \(args["text"] ?? "")")
+        }
+        let ini = rpc(server, ["jsonrpc": "2.0", "id": 1, "method": "initialize",
+                               "params": ["protocolVersion": "2025-06-18", "capabilities": [:], "clientInfo": ["name": "t", "version": "1"]]])
+        let r = ini["result"] as! [String: Any]
+        precondition(ini["id"] as? Int == 1 && ini["jsonrpc"] as? String == "2.0")
+        precondition(r["protocolVersion"] as? String == "2025-06-18")
+        precondition((r["serverInfo"] as! [String: Any])["name"] as? String == "cueline")
+        precondition(r["capabilities"] as? [String: Any] != nil)
+
+        let list = rpc(server, ["jsonrpc": "2.0", "id": "a", "method": "tools/list"])
+        precondition(list["id"] as? String == "a")
+        let tools = (list["result"] as! [String: Any])["tools"] as! [[String: Any]]
+        let byName = Dictionary(uniqueKeysWithValues: tools.map { ($0["name"] as! String, $0) })
+        precondition(Set(byName.keys) == ["show_on_strip", "load_script", "strip_status"])
+        func schema(_ n: String) -> (props: [String: Any], required: [String]) {
+            let s = byName[n]!["inputSchema"] as! [String: Any]
+            precondition(s["type"] as? String == "object" && !(byName[n]!["description"] as! String).isEmpty)
+            return (s["properties"] as! [String: Any], s["required"] as? [String] ?? [])
+        }
+        precondition(Set(schema("show_on_strip").props.keys) == ["text"] && schema("show_on_strip").required == ["text"])
+        precondition(Set(schema("load_script").props.keys) == ["name", "markdown"])
+        precondition(Set(schema("load_script").required) == ["name", "markdown"])
+        precondition(schema("strip_status").props.isEmpty && schema("strip_status").required.isEmpty)
+        for t in tools { precondition(!"\(t)".contains("\u{2014}") && !"\(t)".contains("\u{2013}"), "no dashes") }
+
+        let call = rpc(server, ["jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                                "params": ["name": "show_on_strip", "arguments": ["text": "Hi"]]])
+        precondition(calls.count == 1 && calls[0].0 == "show_on_strip" && calls[0].1["text"] as? String == "Hi")
+        let cr = call["result"] as! [String: Any]
+        let content = cr["content"] as! [[String: Any]]
+        precondition(content[0]["type"] as? String == "text" && content[0]["text"] as? String == "shown: Hi")
+        precondition(cr["isError"] as? Bool != true)
+
+        let bad = rpc(server, ["jsonrpc": "2.0", "id": 3, "method": "tools/call",
+                               "params": ["name": "show_on_strip", "arguments": ["text": "fail"]]])
+        let br = bad["result"] as! [String: Any]
+        precondition(br["isError"] as? Bool == true)
+        precondition((br["content"] as! [[String: Any]])[0]["text"] as? String == "Cueline is not running.")
+
+        let status = rpc(server, ["jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": ["name": "strip_status"]])
+        precondition(calls.count == 3 && calls[2].0 == "strip_status" && calls[2].1.isEmpty, "no arguments is {}")
+        precondition(status["result"] != nil)
+
+        let unknown = rpc(server, ["jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": ["name": "rm_rf"]])
+        precondition((unknown["error"] as! [String: Any])["code"] as? Int == -32602 && calls.count == 3, "unknown tools never reach the app")
+        let nomethod = rpc(server, ["jsonrpc": "2.0", "id": 6, "method": "resources/list"])
+        precondition((nomethod["error"] as! [String: Any])["code"] as? Int == -32601)
+        let ping = rpc(server, ["jsonrpc": "2.0", "id": 7, "method": "ping"])
+        precondition(ping["result"] as? [String: Any] != nil)
+
+        precondition(server.handle(line: #"{"jsonrpc":"2.0","method":"notifications/initialized"}"#) == nil)
+        precondition(server.handle(line: #"{"jsonrpc":"2.0","method":"tools/call","params":{"name":"show_on_strip","arguments":{"text":"x"}}}"#) == nil)
+        precondition(calls.count == 3, "a notification calls nothing")
+        precondition(server.handle(line: "   ") == nil, "a blank line is ignored")
+
+        for garbage in ["{not json", "[1,2", "\u{0}\u{1}", "{\"id\":1,"] {
+            let e = try JSONSerialization.jsonObject(with: Data(server.handle(line: garbage)!.utf8)) as! [String: Any]
+            precondition((e["error"] as! [String: Any])["code"] as? Int == -32700 && e["id"] is NSNull, "parse error for \(garbage)")
+        }
+        for odd in ["[]", "42", "\"x\"", #"{"id":1}"#, #"{"id":1,"method":7}"#] {
+            let e = try JSONSerialization.jsonObject(with: Data(server.handle(line: odd)!.utf8)) as! [String: Any]
+            precondition((e["error"] as! [String: Any])["code"] as? Int == -32600, "invalid request for \(odd)")
+        }
+        let weird = rpc(server, ["jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": ["name": "load_script", "arguments": "x"]])
+        precondition((weird["error"] as! [String: Any])["code"] as? Int == -32602, "arguments must be an object")
+    }
 }

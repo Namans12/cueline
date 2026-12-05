@@ -52,6 +52,7 @@ extension AskListener: AskEars {}
     private var waitingForContext: Int?      // the question waiting for the page's script lines
     private var contextTimeout: Task<Void, Never>?
     private var lastShown = ""
+    private var shown: String?               // a card from Claude Code (the plugin), in place of an answer
 
     /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
@@ -132,6 +133,18 @@ extension AskListener: AskEars {}
         lastShown = ""   // a new page: show the state again
     }
 
+    /// A card from Claude Code (the plugin's show_on_strip): an answer card with no question, closed like any card.
+    /// Refused while Ask listens or thinks; it replaces an answer or error card. Nil when shown, else why not.
+    func show(text: String) -> String? {
+        guard available else { return "Showing text on the strip needs macOS 26 or later." }
+        if case .listening = flow.state { return PluginTool.busy }
+        if case .thinking = flow.state { return PluginTool.busy }
+        endAnswer()   // an answer still streaming in must not write over it
+        shown = text
+        event(.show)
+        return nil
+    }
+
     // MARK: the flow
 
     private func event(_ e: AskFlow.Event) {
@@ -140,9 +153,11 @@ extension AskListener: AskEars {}
         case .idle:
             playback.end()
             endAnswer()
+            shown = nil
             ticker?.cancel(); ticker = nil
         case .listening:
             endAnswer()
+            shown = nil
             startTicker()
         case .thinking, .answer, .error:
             startTicker()
@@ -279,7 +294,7 @@ extension AskListener: AskEars {}
         case .idle: a = ["state": "idle"]
         case .listening: a = ["state": "listening", "note": note]
         case .thinking: a = ["state": "thinking"]
-        case .answer: a = ["state": "answer", "question": question, "answer": answer.text]
+        case .answer: a = shown.map { ["state": "answer", "answer": $0] } ?? ["state": "answer", "question": question, "answer": answer.text]
         case .error(let message): a = ["state": "error", "note": message]
         }
         let key = Bridge.call("ask", [a])

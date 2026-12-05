@@ -8,7 +8,7 @@ struct ScriptFileError: LocalizedError {
 public enum ScriptFile {
     /// What Open and drops accept (the page's dropCheck in strip.js lists the same).
     public static let allowed = ["md", "markdown", "txt", "docx", "doc", "rtf", "srt", "vtt", "json"]
-    static let typesMessage = "Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts."
+    public static let typesMessage = "Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts."
 
     /// Word and RTF files are converted to plain text with AppKit's own readers (no network, nothing installed).
     private static let documents: [String: NSAttributedString.DocumentType] = [
