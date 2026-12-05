@@ -50,7 +50,7 @@ extension SettingsWindow {
     }
 
     /// A line of text that wraps instead of widening the window.
-    private func wrapping(_ t: String, secondary: Bool) -> NSTextField {
+    func wrapping(_ t: String, secondary: Bool) -> NSTextField {
         let l = NSTextField(wrappingLabelWithString: t)
         if secondary { l.textColor = .secondaryLabelColor }
         l.preferredMaxLayoutWidth = 340

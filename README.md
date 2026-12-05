@@ -13,6 +13,8 @@ Cueline Presenter is a desktop teleprompter for presenting on calls. Your script
 
 The app's code is on the [`feat/presenter`](https://github.com/Namans12/cueline/tree/feat/presenter) branch: the Mac app in `mac/` (see [mac/README.md](mac/README.md)) and the Windows app in `windows/` (see [windows/README.md](windows/README.md)).
 
+On a Mac with Claude Code, the [Claude plugin](claude-plugin/README.md) lets Claude put text and scripts on your strip: press Install in Settings, Claude plugin.
+
 ## Quick start
 
 ```bash

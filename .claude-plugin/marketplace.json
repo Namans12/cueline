@@ -1,0 +1,13 @@
+{
+  "name": "cueline",
+  "owner": { "name": "Namans12" },
+  "metadata": { "description": "Cueline: a teleprompter strip hidden from screen share" },
+  "plugins": [
+    {
+      "name": "cueline",
+      "source": "./claude-plugin",
+      "description": "Put text and scripts on your Cueline strip",
+      "author": { "name": "Namans12" }
+    }
+  ]
+}

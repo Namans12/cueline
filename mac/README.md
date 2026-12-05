@@ -37,6 +37,19 @@ With the mic icon, Bluetooth earbuds switch to call quality while Ask listens, s
 
 Press the key (default Control-Option-A) to start listening and press it again to get the answer. Holding it for about a second cancels instead.
 
+## Claude plugin
+
+A small Claude Code plugin lets you say, in Claude Code, "put these three talking points on my strip" or "load this script". It gives Claude Code three tools: `show_on_strip` (an Answer card with your text), `load_script` (a new script on the strip, as a drop does) and `strip_status` (script name, line and mode). Cueline must be open; if it is not, the tools say so. The live answers during a call do not need the plugin.
+
+Install it in Settings, Claude plugin, by pressing Install. It runs the same two commands you can run yourself (your own Claude Code login, no API key):
+
+```bash
+claude plugin marketplace add Namans12/cueline#feat/presenter --sparse .claude-plugin claude-plugin
+claude plugin install cueline@cueline
+```
+
+Then start a new Claude Code session and run `/mcp`: `cueline` should show as connected. Cueline puts the small helper the plugin starts at `~/Library/Application Support/Cueline/cueline-mcp` each time it opens, and talks to it through a socket in that folder that only you can read. The plugin's files are in [claude-plugin/](../claude-plugin/README.md).
+
 ## Installing on another Mac
 
 This build is signed ad hoc, not by an identified developer, so macOS may refuse the first open of a downloaded copy ("Cueline is damaged" or "Move to Bin"). Nothing is wrong with the app. Use any one of these:

@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "cueline": {
+      "command": "${HOME}/Library/Application Support/Cueline/cueline-mcp"
+    }
+  }
+}

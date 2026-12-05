@@ -46,6 +46,9 @@ import PresenterCore
     let claudeStatus = NSTextField(wrappingLabelWithString: "")
     let hearing = NSSegmentedControl()
     let answers = NSSegmentedControl()
+    let pluginButton = NSButton(title: "", target: nil, action: nil)
+    let pluginStatus = NSTextField(wrappingLabelWithString: "")
+    var pluginBusy = false   // Install is running, so the first look-up must not overwrite its result
     var claudeChecked = false   // Connect to Claude was pressed, so the first look-up must not overwrite its result
 
     var sliders: [String: NSSlider] = [:]
@@ -119,6 +122,7 @@ import PresenterCore
         buildLook()
         buildSpeech()
         buildAsk()
+        buildPlugin()
         buildKeys()
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline

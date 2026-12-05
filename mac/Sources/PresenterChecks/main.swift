@@ -315,3 +315,5 @@ claudeRunChecks()
 askSessionChecks()
 
 pluginChecks()
+
+pluginInstallChecks()
