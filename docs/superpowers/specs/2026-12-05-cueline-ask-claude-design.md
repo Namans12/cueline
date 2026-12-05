@@ -306,3 +306,50 @@ The same day the user also changed how Ask treats questions the script does not 
 answers from general knowledge, and it may begin such an answer with "Not in your script:". It says it does not know
 only when it truly does not, and it never invents facts about the presenter's company or product that are not in the
 script or the call. An answer that stops part way stays on the card with "(cut off)" after it.
+
+## As built (5 Dec 2026)
+
+What differs from, or was added to, the design above. Everything else was built as written.
+
+### Claude Code
+
+- `claude -p` runs with the confirmed flags: `--output-format stream-json --include-partial-messages --verbose
+  --no-session-persistence --tools "" --setting-sources "" --strict-mcp-config --settings
+  '{"alwaysThinkingEnabled":false}' --model <haiku|sonnet> --append-system-prompt <rules>`, prompt on stdin. One
+  fresh process per question; `message_stop` ends the answer.
+- The working folder is `~/Library/Application Support/Cueline/ask` (empty), made if missing.
+- The child environment drops `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_USE_BEDROCK` and
+  `CLAUDE_CODE_USE_VERTEX`, so only the user's Claude Code login is used. The usual install folders are added to PATH.
+- Prompt rules: use the script when it covers the question, otherwise answer from general knowledge (optionally
+  starting "Not in your script:"), and never invent company or product facts.
+- "Remember this call": a follow-up Ask sends the last 5 exchanges, in memory only (see the addendum above).
+
+### Hearing the call
+
+- Transcript turn rule: a new turn needs non-echo words from the other speaker and at least 0.8 s since this
+  speaker's last new words. Splits snap to word boundaries.
+- Echo test: a mic line counts as the caller's echo when 60% or more of its words appear in caller lines inside a
+  window of 2 s either side.
+- The Core Audio tap is tap-only: the aggregate device has no sub-device, so no headset microphone is started by it.
+  There is one `AudioSink` per session.
+- Configuration-change observers (the mic engine) hop to the main actor with a `Task`. This fixed a crash when a
+  Bluetooth headset connected or changed.
+
+### Plugin
+
+- The `cueline-mcp` helper is copied to `~/Library/Application Support/Cueline/` at launch. The app listens on
+  `cueline.sock` in that folder (socket mode 600, folder mode 700).
+- `claude-plugin/.mcp.json` starts the helper with `${HOME}/Library/Application Support/Cueline/cueline-mcp`.
+- The marketplace source is `Namans12/cueline#feat/presenter` for now and becomes `Namans12/cueline` after the
+  branch is merged to main. It appears in 5 places: `PluginInstall.marketplaceSource`, its check in
+  `PluginInstallChecks.swift`, and the install line in `mac/README.md` and `claude-plugin/README.md` (the latter
+  also has a note about the merge).
+- Ask's own `claude -p` runs with `--strict-mcp-config`, so plugin servers (including Cueline's) are never loaded
+  by it.
+
+### Checked
+
+- `swift run PresenterChecks` prints 112 ok lines, every `tests/*.test.js` passes, and both
+  `claude plugin validate` runs pass.
+- Not run here: a real call with a second person, and the signed-in and signed-out Claude Code cases. They are on
+  the hand-test list in the task report.

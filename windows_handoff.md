@@ -276,3 +276,13 @@ Do what you can yourself and list the rest for the user with clear steps.
   - what works;
   - what differs from the Mac;
   - what they still need to check.
+
+## 7. Ask Claude (later phase, not part of the first Windows release)
+
+The Mac app has "Ask Claude during a call" (spec: `docs/superpowers/specs/2026-12-05-cueline-ask-claude-design.md`). The page (`mac/web/ask.js`, `strip.js`) already draws the Ask and hearing pills and the cards. They stay hidden unless the native side sends `ask.available: true` in the `configure` message, so the Windows app does not change until this phase is built. Build it later with:
+
+- **Call audio:** WASAPI loopback of the default output device. It carries the other people on the call and works with headphones or speakers.
+- **Speech:** Vosk on two streams: the loopback ("Them") and the microphone ("Me"). Apply the same transcript turn rule and echo test as `mac/Sources/PresenterCore/AskTranscript.swift`, and never open the microphone when the caller icon is chosen.
+- **Claude Code:** run `claude.exe -p` with the same flags and rules as the Mac (`ClaudeLaunch.swift`, `AskPrompt.swift`), prompt on stdin, an empty working folder, API key variables removed. Only the words heard and the script lines near the current line leave the PC, only after the user presses Ask.
+- **Page messages:** the same ones as the Mac. From the page: `askPress`, `hearSwitch`, `askCancel`, `askClose`, `askContext`. To the page: `configure` (with `ask: { available, hearing }`), `ask` (the card state: `state`, `note`, `question`, `answer`) and `askContext` (a request for the script lines).
+- **Hidden from capture:** every Ask card is part of the strip, so it is covered by the strip's display affinity. Check it in a recording.
