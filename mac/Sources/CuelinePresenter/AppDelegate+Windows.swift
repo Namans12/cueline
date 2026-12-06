@@ -138,8 +138,9 @@ extension AppDelegate {
 
     /// Draws the Settings window's content (never shown) into a PNG.
     func settingsSnapshot(to url: URL) {
-        let w = makeSettingsWindow().window
-        guard let v = w.contentView else { return }
+        let s = makeSettingsWindow()
+        s.window.contentView?.layoutSubtreeIfNeeded()
+        guard let v = s.document else { return }   // all of Settings, not only the part that fits the window
         v.appearance = NSAppearance(named: .aqua)
         v.layoutSubtreeIfNeeded()
         guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return }

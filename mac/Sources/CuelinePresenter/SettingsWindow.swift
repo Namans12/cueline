@@ -127,18 +127,42 @@ import PresenterCore
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
 
-        let content = NSView()
+        // The sections sit in a scroll view, so a screen shorter than Settings scrolls instead of cutting it off.
+        let content = FlippedView()
         grid.translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(grid)
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.drawsBackground = false
+        scroll.documentView = content
+        window.contentView = scroll
         NSLayoutConstraint.activate([
             grid.topAnchor.constraint(equalTo: content.topAnchor, constant: 18),
             grid.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
             grid.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             grid.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -20),
+            content.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            content.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
         ])
-        window.contentView = content
-        window.setContentSize(CGSize(width: grid.fittingSize.width + 40, height: grid.fittingSize.height + 38))
+        fitToScreen(CGSize(width: grid.fittingSize.width + 40, height: grid.fittingSize.height + 38))
     }
+
+    /// Opens at the full height of Settings when the screen has room, else as tall as the screen allows.
+    /// The window can be made shorter or taller (never wider or narrower); the rest scrolls.
+    private func fitToScreen(_ full: CGSize) {
+        window.styleMask.insert(.resizable)
+        let chrome = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 100, height: 100)).height - 100
+        let room = (NSScreen.main?.visibleFrame.height ?? 800) - chrome - 20
+        window.setContentSize(CGSize(width: full.width, height: min(full.height, room)))
+        window.contentMinSize = CGSize(width: full.width, height: min(260, full.height))
+        window.contentMaxSize = CGSize(width: full.width, height: full.height)
+    }
+
+    /// The sections' container in the scroll view; also what `--settings-snapshot` draws.
+    var document: NSView? { (window.contentView as? NSScrollView)?.documentView }
 
     // MARK: in step with the strip
 
@@ -171,6 +195,11 @@ import PresenterCore
         stopRecording()
         hooks.onClose()
     }
+}
+
+/// Lays out from the top, so Settings opens scrolled to Script rather than to Keys.
+final class FlippedView: NSView {
+    override var isFlipped: Bool { true }
 }
 
 /// A dropdown whose list always opens below it (a standard one opens over itself, so a list with the chosen item
