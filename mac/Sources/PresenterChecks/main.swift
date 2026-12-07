@@ -56,7 +56,7 @@ check("bad key strings are rejected") {
 }
 
 check("settings round-trip") {
-    let suite = "cueline.checks.\(UUID().uuidString)"
+    let suite = checkSuite
     let d = UserDefaults(suiteName: suite)!
     defer { d.removePersistentDomain(forName: suite) }
     var s = PresenterSettings()
@@ -71,7 +71,7 @@ check("settings round-trip") {
 }
 
 check("settings clamp") {
-    let suite = "cueline.checks.\(UUID().uuidString)"
+    let suite = checkSuite
     let d = UserDefaults(suiteName: suite)!
     defer { d.removePersistentDomain(forName: suite) }
     var s = PresenterSettings()
@@ -99,7 +99,7 @@ check("settings clamp") {
 }
 
 check("settings load defaults when empty") {
-    let suite = "cueline.checks.\(UUID().uuidString)"
+    let suite = checkSuite
     let d = UserDefaults(suiteName: suite)!
     defer { d.removePersistentDomain(forName: suite) }
     precondition(PresenterSettings.load(d) == PresenterSettings())
@@ -265,7 +265,7 @@ check("theme defaults to paper, including old settings without it") {
     let old = #"{"visible":4,"textSize":30,"opacity":0.6}"#
     let s = try JSONDecoder().decode(PresenterSettings.self, from: Data(old.utf8))
     precondition(s.theme == "paper" && s.textSize == 30 && s.opacity == 0.6)
-    let suite = "cueline.checks.\(UUID().uuidString)"
+    let suite = checkSuite
     let d = UserDefaults(suiteName: suite)!
     defer { d.removePersistentDomain(forName: suite) }
     var g = PresenterSettings()
@@ -317,3 +317,5 @@ askSessionChecks()
 pluginChecks()
 
 pluginInstallChecks()
+
+removeCheckSuiteFile()

@@ -13,7 +13,7 @@ func lookChecks() {
     }
 
     check("both opacities clamp to 10% to 100%") {
-        let suite = "cueline.checks.\(UUID().uuidString)"
+        let suite = checkSuite
         let d = UserDefaults(suiteName: suite)!
         defer { d.removePersistentDomain(forName: suite) }
         var s = PresenterSettings()
