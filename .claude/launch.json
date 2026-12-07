@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "cueline-teleprompter",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve.js", "5174"],
+      "port": 5174
+    },
+    {
+      "name": "cueline-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8767", "--bind", "127.0.0.1", "--directory", "."],
+      "port": 8767
+    }
+  ]
+}
