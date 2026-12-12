@@ -2,7 +2,7 @@ import AppKit
 import PresenterCore
 
 /// The Settings window, titled "Cueline": the control panel. Everything the menu bar offers is here too, in
-/// sections from top to bottom: Script, Playback, Look, Speech, Ask Claude and Keys (built in SettingsSections.swift,
+/// sections from top to bottom: Script, Playback, Look, Speech, Ask and Keys (built in SettingsSections.swift,
 /// SettingsAsk.swift and SettingsKeys.swift). A normal window (it may become key so the key recorder works),
 /// above the strip and hidden from screen sharing (AppWindows); the owner reactivates the previous app from `onClose`.
 @MainActor final class SettingsWindow: NSObject, NSWindowDelegate {
@@ -24,6 +24,8 @@ import PresenterCore
         /// Ask's hearing, switched the way the strip's hear pill does it (applies at once while Ask listens).
         var setHearing: (Hearing) -> Void
         var perform: (Action) -> Void
+        /// This call's saved chat, once Ask has kept one (and the settings are still the call's).
+        var callChat: () -> CallChat?
     }
 
     let hooks: Hooks
@@ -41,15 +43,15 @@ import PresenterCore
     let stripButton = NSButton(title: "", target: nil, action: nil)
     let look = DownPopUpButton(frame: .zero, pullsDown: false)   // also follows the strip's look pill
 
-    // Ask Claude section
+    // Ask section (the chat rows are in SettingsChats.swift)
     let connectButton = NSButton(title: "", target: nil, action: nil)
-    let claudeStatus = NSTextField(wrappingLabelWithString: "")
+    let assistantStatus = NSTextField(wrappingLabelWithString: "")
+    let chatRows = ChatRows()
     let hearing = NSSegmentedControl()
     let answers = NSSegmentedControl()
     let pluginButton = NSButton(title: "", target: nil, action: nil)
     let pluginStatus = NSTextField(wrappingLabelWithString: "")
     var pluginBusy = false   // Install is running, so the first look-up must not overwrite its result
-    var claudeChecked = false   // Connect to Claude was pressed, so the first look-up must not overwrite its result
 
     var sliders: [String: NSSlider] = [:]
     var sliderHandlers: [ObjectIdentifier: (Double) -> Void] = [:]
@@ -73,6 +75,7 @@ import PresenterCore
         build()
         refresh()
         window.center()
+        startChatUpdates()
     }
 
     // MARK: layout
@@ -152,7 +155,7 @@ import PresenterCore
 
     /// Opens at the full height of Settings when the screen has room, else as tall as the screen allows.
     /// The window can be made shorter or taller (never wider or narrower); the rest scrolls.
-    private func fitToScreen(_ full: CGSize) {
+    func fitToScreen(_ full: CGSize) {
         window.styleMask.insert(.resizable)
         let chrome = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 100, height: 100)).height - 100
         let room = (NSScreen.main?.visibleFrame.height ?? 800) - chrome - 20
@@ -193,6 +196,7 @@ import PresenterCore
 
     func windowWillClose(_ n: Notification) {
         stopRecording()
+        stopChatUpdates()
         hooks.onClose()
     }
 }

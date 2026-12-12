@@ -85,7 +85,8 @@ extension AppDelegate {
             loadRecent: { [weak self] in self?.controller.load(name: $0.name, text: $0.text) },
             setVoice: { [weak self] in self?.voice.choose($0) },
             setHearing: { [weak self] in self?.ask.setHearing($0) },
-            perform: { [weak self] in self?.perform($0) }))
+            perform: { [weak self] in self?.perform($0) },
+            callChat: { [weak self] in self?.ask?.currentCallChat }))
     }
 
     /// The keys to register: every action's own combo, but no Ask key where Ask is not available.

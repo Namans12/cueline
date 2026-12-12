@@ -58,6 +58,12 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// The version number in the first line of `<command> --version`: "2.1.292 (Claude Code)" and "codex-cli 0.166.0"
+    /// give "2.1.292" and "0.166.0". Nil when no word starts with a digit.
+    public static func versionNumber(_ text: String) -> String? {
+        text.split(whereSeparator: \.isWhitespace).first { $0.first?.isNumber == true }.map(String.init)
+    }
+
     public var shellLookup: String { "command -v \(binaryName)" }
 
     /// The app's environment without any API key or provider switch, so only the user's own login is used. The folder of

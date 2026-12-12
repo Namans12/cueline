@@ -4,6 +4,15 @@ MainActor.assumeIsolated {
     // Asks an assistant one question and prints the answer and timings:
     // --ask-check "question" [--model sonnet] [--twice] [--second "question"] [--assistant claude|codex|antigravity] [--chat <id>] [--save]
     // It comes first on purpose: no app object or window is made, so it runs as a plain command line tool.
+    // Counts the chats each assistant lists for the picker (counts only, no titles): --chat-list-check
+    if CommandLine.arguments.contains("--chat-list-check") {
+        Task {
+            await ChatFinder.printCounts()
+            fflush(stdout)
+            _exit(0)
+        }
+        dispatchMain()
+    }
     if let i = CommandLine.arguments.firstIndex(of: "--ask-check") {
         guard let options = AskCheckOptions(CommandLine.arguments, at: i) else {
             print("usage: --ask-check \"question\" [--model sonnet] [--twice] [--second \"question\"] [--assistant claude|codex|antigravity] [--chat <id>] [--save]")

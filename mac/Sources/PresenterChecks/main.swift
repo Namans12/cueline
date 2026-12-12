@@ -318,6 +318,7 @@ askFailureChecks()
 
 chatPlanChecks()
 callChatChecks()
+chatListChecks()
 
 commandCaptureChecks()
 

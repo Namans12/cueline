@@ -1,24 +1,32 @@
 import AppKit
 import PresenterCore
 
-/// The Ask Claude section of the Settings window: whether Claude Code is connected, what Ask hears, how smart the
-/// answers are, and what is sent. Hearing changes go through the same path as the strip's hear pill and the status
-/// menu, so all three stay in step (`refresh()` brings the segments back in line).
+/// The Ask section of the Settings window: which assistant answers, whether it is connected, what Ask hears, how
+/// smart the answers are, and what is sent. The chat rows (which chat to continue, saving calls) are in
+/// SettingsChats.swift. Hearing changes go through the same path as the strip's hear pill and the status menu, so all
+/// three stay in step (`refresh()` brings the segments back in line).
 extension SettingsWindow {
     func buildAsk() {
-        section("Ask Claude")
+        section("Ask")
         guard #available(macOS 26, *) else {
             row("", wrapping("Ask needs macOS 26 or later", secondary: false))
             return
         }
-        connectButton.title = "Connect to Claude"
+        let current = hooks.get().askAssistant
+        let assistantPopUp = chatRows.assistant
+        assistantPopUp.addItems(withTitles: Assistant.allCases.map(\.displayName))
+        assistantPopUp.selectItem(at: Assistant.allCases.firstIndex(of: current) ?? 0)
+        assistantPopUp.target = self
+        assistantPopUp.action = #selector(assistantChosen(_:))
+        row("Assistant", assistantPopUp)
+        connectButton.title = "Check connection"
         connectButton.bezelStyle = .rounded
         connectButton.target = self
-        connectButton.action = #selector(connectClaude)
-        row("Claude", connectButton)
-        claudeStatus.textColor = .secondaryLabelColor
-        claudeStatus.stringValue = "Looking for Claude Code..."
-        row("", claudeStatus)
+        connectButton.action = #selector(checkConnection)
+        row("", connectButton)
+        assistantStatus.textColor = .secondaryLabelColor
+        assistantStatus.preferredMaxLayoutWidth = 340
+        row("", assistantStatus)
 
         for (control, labels) in [(hearing, ["Caller only", "Caller and me"]), (answers, ["Faster", "Smarter"])] {
             control.segmentCount = labels.count
@@ -34,19 +42,24 @@ extension SettingsWindow {
         row("Hears", hearing)
         row("", wrapping("With the mic icon, Bluetooth earbuds switch to call quality while Ask listens.", secondary: true))
         row("Answers", answers)
-        row("", wrapping("When you press Ask, the words heard and the nearby lines of your script are sent to Claude, through your own Claude Code. Audio never leaves this Mac.", secondary: true))
+        chatRows.sentNote.stringValue = Self.sentNote(for: current)
+        chatRows.sentNote.textColor = .secondaryLabelColor
+        chatRows.sentNote.preferredMaxLayoutWidth = 340
+        chatRows.sentNote.widthAnchor.constraint(lessThanOrEqualToConstant: 340).isActive = true
+        row("", chatRows.sentNote)
+        buildChats()
+        lookForAssistant()
+    }
 
-        Task { [weak self] in   // fills the label without sending anything
-            let found = await AssistantRunner.find(.claude) != nil
-            let version = found ? await AssistantRunner().version(.claude) : nil
-            guard let self, !self.claudeChecked else { return }
-            if !found {
-                self.claudeStatus.stringValue = AskFailure.notInstalled.message
-            } else {
-                let name = version.map { "Claude Code \(Self.versionNumber($0))" } ?? "Claude Code"
-                self.claudeStatus.stringValue = "\(name) found. Press Connect to Claude to check it."
-            }
+    /// What is sent, in the chosen assistant's name. Claude Code's wording is the one Ask had from the start.
+    static func sentNote(for a: Assistant) -> String {
+        let through: String
+        switch a {
+        case .claude: through = "sent to Claude, through your own Claude Code"
+        case .codex: through = "sent to Codex, through your own ChatGPT login"
+        case .antigravity: through = "sent to Antigravity, through your own Google login"
         }
+        return "When you press Ask, the words heard and the nearby lines of your script are \(through). Audio never leaves this Mac."
     }
 
     /// A line of text that wraps instead of widening the window.
@@ -58,27 +71,49 @@ extension SettingsWindow {
         return l
     }
 
-    /// "2.1.292 (Claude Code)" is shown as "2.1.292".
-    static func versionNumber(_ text: String) -> String {
-        text.split(separator: " ").first.map(String.init) ?? text
+    /// "Codex 0.166.0": the assistant's short name and its version number, when known.
+    static func nameAndVersion(_ a: Assistant, _ version: String?) -> String {
+        guard let number = version.flatMap(Assistant.versionNumber) else { return a.shortName }
+        return "\(a.shortName) \(number)"
     }
 
-    /// Asks Claude Code one tiny question on its own instance, so a live Ask is never cancelled by it.
-    @objc func connectClaude() {
-        guard connectButton.isEnabled else { return }
-        claudeChecked = true
-        connectButton.isEnabled = false
-        claudeStatus.stringValue = "Checking..."
-        let claude = AssistantRunner()
+    /// Fills the status line with whether the chosen assistant is installed, without sending anything.
+    func lookForAssistant() {
+        let a = hooks.get().askAssistant
+        chatRows.statusEpoch += 1
+        let mine = chatRows.statusEpoch
+        assistantStatus.stringValue = "Looking for \(a.shortName)..."
         Task { [weak self] in
-            let result = await claude.test()
-            guard let self else { return }
+            let found = await AssistantRunner.find(a) != nil
+            let version = found ? await AssistantRunner().version(a) : nil
+            guard let self, self.chatRows.statusEpoch == mine else { return }
+            self.assistantStatus.stringValue = found
+                ? "\(Self.nameAndVersion(a, version)) found. Press Check connection to check it."
+                : AskFailure.notInstalled.message(for: a)
+        }
+    }
+
+    /// Asks the chosen assistant one tiny question on its own instance, so a live Ask is never cancelled by it.
+    @objc func checkConnection() {
+        guard connectButton.isEnabled else { return }
+        let a = hooks.get().askAssistant
+        chatRows.statusEpoch += 1
+        let mine = chatRows.statusEpoch
+        connectButton.isEnabled = false
+        assistantStatus.stringValue = "Checking..."
+        let runner = AssistantRunner()
+        chatRows.checking = runner
+        Task { [weak self] in
+            let result = await runner.test(a)
+            guard let self, self.chatRows.statusEpoch == mine else { return }   // the assistant changed meanwhile
+            self.chatRows.checking = nil
             switch result {
             case .success(let version):
-                let n = Self.versionNumber(version)
-                self.claudeStatus.stringValue = "Connected (Claude Code \(n))"
+                var text = "Connected (\(Self.nameAndVersion(a, version)))"
+                if a == .antigravity { text += ". The check made a short chat in Antigravity." }   // it keeps every chat
+                self.assistantStatus.stringValue = text
             case .failure(let failure):
-                self.claudeStatus.stringValue = failure.message
+                self.assistantStatus.stringValue = failure.message(for: a)
             }
             self.connectButton.isEnabled = true
         }
@@ -99,5 +134,6 @@ extension SettingsWindow {
         let s = hooks.get()
         hearing.selectedSegment = s.askHearing == .caller ? 0 : 1
         answers.selectedSegment = s.askModel == "sonnet" ? 1 : 0
+        refreshChats()
     }
 }
