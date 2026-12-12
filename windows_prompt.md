@@ -98,7 +98,7 @@ The Mac now has these. Bring each to Windows, TDD first, in `Cueline.Core` and `
 **Behaviour to match exactly:**
 
 - A call starts at launch and when another script is loaded. It restarts when the assistant, the picked chat, the save switch or the Continue in choice changes. "The chat itself" (Claude and Codex): no fork, no `--no-session-persistence` or `--ephemeral`, no `-n`; the picked chat is kept and becomes the call chat after a whole answer whatever the save switch. The pop-up is disabled for Antigravity (shown as the chat itself) and when no chat is picked. `--ask-check` gains `--in-place`. The default behaviour with nothing changed is Claude Code, nothing saved, no picked chat, and the last 5 exchanges in memory.
-- Claude Code and Codex fork a picked chat, so the original is unchanged. Antigravity adds to it.
+- By default ("A copy of the chat") Claude Code and Codex fork a picked chat, so the original is unchanged; with "The chat itself" they add to it, as Antigravity always does.
 - The call's chat is recorded only after a finished answer, never a cut-off or failed one.
 - Sign-in failures name the assistant and say how to sign in (the Mac wording and the sign-in words are in `P/ClaudeLaunch.swift`, which holds `AskFailure`; "401" counts only as a word of its own, so a chat id that contains it is not a sign-in failure). Claude's not-signed-in text is "Claude Code is not signed in. Open Terminal, run claude and type /login." On Windows say "Open a terminal" if you change it, and tell the user.
 - Cueline itself writes no transcript or answer to disk. A chat is kept only by the assistant.

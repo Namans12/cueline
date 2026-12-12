@@ -21,7 +21,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Run: `open mac/build/Cueline.app`.
   - Self-check: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --self-check` (`level=499`, `sharingType=none`).
 - **Checks:**
-  - `cd mac && swift run PresenterChecks`, which gives 183 ok.
+  - `cd mac && swift run PresenterChecks`, which gives 193 ok.
   - `for f in tests/*.test.js; do node "$f" || break; done`.
   - Real runs through `CuelinePresenter --ask-check "<question>" [--assistant codex|antigravity] [--save] [--twice] [--chat <id>] [--in-place]`.
 - **Windows:** `windows_prompt.md` is the prompt for the Windows agent. It now has a Part 4 that brings the 12 Dec work to Windows.
@@ -32,7 +32,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Both run answer-only, as Claude does with `--tools ""`. Codex: `--ignore-user-config --ignore-rules`, `--disable` for shell_tool, unified_exec, code_mode_host, multi_agent(_v2), sleep_tool, apps, browser_use, computer_use, image_generation, view_image, skill_search, tool_suggest, plugins, hooks and goals, and `-c web_search="disabled"` (`Assistant.codexLockdown`). Antigravity: `--settings` with `toolPermission: strict`, the terminal sandbox, and deny rules for command, read_file, write_file, read_url, execute_url, download_url and mcp (`Assistant.antigravitySettings`). Left over: Antigravity's server-side web search and its `schedule` timer cannot be switched off, and its MCP servers may start (every call is denied).
   - Codex always runs with `-m gpt-6-luna`. The user's config default model is refused on a ChatGPT login. It is found through the login shell (`zsh -lic`, because nvm is set up in `~/.zshrc`) or the nvm folders. Answers arrive whole, not word by word. Fork and resume work from another folder.
   - Antigravity has no fork. Continuing a chat adds the Asks to it. It always keeps its chats, so each call uses one conversation whether or not "Save calls as chats" is on, and Check connection makes a short chat. It is slower (about 7 to 16 seconds). Its prompt is a command-line argument, because `agy -p -` does not read stdin.
-  - A call's chat is recorded only after a finished answer, never a cut-off or failed one. A call restarts at launch, on a new script, and when the assistant, the picked chat or the save switch changes.
+  - A call's chat is recorded only after a finished answer, never a cut-off or failed one. A call restarts at launch, on a new script, and when the assistant, the picked chat, the save switch or the Continue in choice changes.
   - Open-later commands: Claude `cd '<folder>' && claude --resume <id>` (single quotes, `'` written `'\''`); Codex `codex resume <id>`; Antigravity `agy --conversation <id>`.
   - Codex asks before each strip-plugin tool call in an interactive session. In `codex exec` (no one to ask) it refuses unless `[mcp_servers.cueline]` has `default_tools_approval_mode = "approve"`. The Add button does not edit `~/.codex/config.toml`.
 - **Test chats left behind:** the agents made a few short test chats (codewords such as MANGO7, PLUM42, FIG88, LIME55, KIWI31, and "OK" chats) in the user's Codex and Antigravity lists while testing. No real chat was read into a report, changed or deleted.
@@ -40,7 +40,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Everything in `docs/TESTING.md` by hand, including the real Control-Option scrolling keys (the page was checked in a browser, not with the real keys in the app) and clicking the new pop-ups and Copy button in a live Settings window.
   - A strip call from Codex or Antigravity with Cueline running (only the not-running answer was seen from Codex).
   - The 15 older hand tests and the Bluetooth check (appendix).
-- **Known small things:** the down-arrow "more" mark can overlap the last words of a scrolling answer; a picked chat that was deleted shows the assistant's own error; the Chat list is read when Settings opens; Antigravity's own check chat cannot be hidden from its list; `strip.js`, `tests/presenter-ask.test.js` and `AskController.swift` are a little over 300 lines.
+- **Known small things:** a cut-off first Ask in "The chat itself" mode is retried with the earlier Asks sent again, so the picked chat can get them twice; the down-arrow "more" mark can overlap the last words of a scrolling answer; a picked chat that was deleted shows the assistant's own error; the Chat list is read when Settings opens; Antigravity's own check chat cannot be hidden from its list; `strip.js`, `tests/presenter-ask.test.js` and `AskController.swift` are a little over 300 lines.
 
 ## 2. The user's 6 Dec question and the answer, exactly as written (history)
 
@@ -105,7 +105,7 @@ Questions 1 to 6 and 10 were answered by the user's 12 Dec request (they asked f
 1. **Pointers and longer answers: build this first?** Yes. Built (section 1).
 2. **Answer style.** Default taken: Auto. Claude picks spoken or pointers from the question. There is no Spoken, Pointers or Auto setting.
 3. **How many lines may an answer use?** Default taken: about 8 steps, and a longer answer scrolls. Smarter and Faster use the same limits.
-4. **Chat history: which one?** Both, as the user asked on 12 Dec: pick an existing chat (branched for Claude Code and Codex, added to for Antigravity) and save each call as a chat. Both are off by default, which keeps today's behaviour (the last 5 exchanges in memory, nothing saved). Settings tells the user that a long chat makes the first word slower and uses more of their plan, and that Antigravity always keeps its chats.
+4. **Chat history: which one?** Both, as the user asked on 12 Dec: pick an existing chat (a copy of it for Claude Code and Codex by default, or the chat itself if the user picks "The chat itself" in Continue in; always the chat itself for Antigravity) and save each call as a chat. Both are off by default, which keeps today's behaviour (the last 5 exchanges in memory, nothing saved). Settings tells the user that a long chat makes the first word slower and uses more of their plan, and that Antigravity always keeps its chats.
 5. **Where does the picker live?** Default taken: a list of the 25 most recent chats in Settings, Ask, and the chosen chat stays chosen across restarts.
 6. **Plugin install.** Claude Code: already installed on this Mac (`cueline@cueline` 0.1.0, user scope). Codex and Antigravity: added on this Mac because the user asked for the connection. To undo: `codex mcp remove cueline`, `agy mcp remove cueline`, and for Claude `claude plugin uninstall cueline@cueline` then `claude plugin marketplace remove cueline`.
 10. **Windows.** The Mac has pointers, chats and assistants first, so `windows_prompt.md` Part 4 brings them over in one go. Has the Windows agent been given the prompt? That is the only open part.

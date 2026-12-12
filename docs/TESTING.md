@@ -76,8 +76,9 @@ Do:
 You should see: an answer that says PEAR17. Your original chat in Claude Code is unchanged: in Terminal, `cd` to the same folder you used in step 1 (`claude --resume` lists only the current folder's chats), run `claude --resume`, pick it, and its last message is still your own "Reply with only OK."
 
 Then the same with "The chat itself":
-4. In Settings, set Continue in to "The chat itself" (it is enabled only while a chat is picked). Press Ask, say "What is the codeword?", and press Ask again.
-5. In Terminal, in the same folder, run `claude --resume <id of that chat>` (or, for Codex, `codex resume <id>`).
+4. In Settings, with "Save calls as chats" off, set Continue in to "The chat itself" (it is enabled only while a chat is picked). Press Ask, say "What is the codeword?", and press Ask again.
+5. In Terminal, in the same folder, run `claude --resume <id of that chat>`. For Codex, first make a Codex chat (run `codex`, say one line, quit), reopen Settings, pick it, and use `codex resume <id>` instead.
+6. Compare the open-later id in Settings (the "This call is saved." command) with the picked chat's id. They must be the same. If Claude shows a different id, note it: the Asks went to a new chat, not the original.
 
 You should see: an answer that says PEAR17, and at the end of your original chat the Ask's question and its answer. The chat was not copied. Settings shows "This call is saved." with the same chat's id in the open-later command, even with "Save calls as chats" off. Set Continue in back to "A copy of the chat" afterwards.
 

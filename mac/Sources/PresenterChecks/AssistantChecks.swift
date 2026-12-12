@@ -208,6 +208,18 @@ func assistantChecks() {
         precondition(Assistant.codex.stdinText(rules: AskPrompt.rules, user: "x")?.hasPrefix("Instructions:\n" + AskPrompt.rules) == true)
     }
 
+    check("in place: ChatPlan.make for a picked chat gives Claude and Codex arguments that add to it, with no copy, no name, no discarding") {
+        let pick = ChatRef(id: "p1", title: "T", updated: Date(timeIntervalSince1970: 1_800_000_000), folder: nil)
+        for save in [false, true] {
+            let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: pick, save: save, inPlace: true, folderExists: { _ in true }, now: Date())
+            let c = Assistant.claude.arguments(plan: p, askModel: "haiku", rules: "R", prompt: "U")
+            precondition(c == claudeArgs(["--resume", "p1"], "haiku", "R"), "claude save \(save): \(c)")
+            let x = Assistant.codex.arguments(plan: ChatPlan.make(assistant: .codex, callChat: nil, picked: pick, save: save, inPlace: true,
+                                                                  folderExists: { _ in true }, now: Date()), askModel: "haiku", rules: "R", prompt: "U")
+            precondition(x == codexArgs("low", ["resume", "p1"]), "codex save \(save): \(x)")
+        }
+    }
+
     check("the session id is ignored by the answer, which keeps its text") {
         var a = AskAnswer()
         let q = a.begin()
