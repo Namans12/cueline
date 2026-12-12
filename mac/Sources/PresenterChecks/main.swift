@@ -321,6 +321,7 @@ callChatChecks()
 chatListChecks()
 
 commandCaptureChecks()
+spawnChecks()
 
 answerStreamChecks()
 

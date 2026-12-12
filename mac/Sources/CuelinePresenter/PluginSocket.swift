@@ -46,6 +46,7 @@ final class PluginSocket: @unchecked Sendable {
         }
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { return fail("socket", fd) }
+        _ = fcntl(fd, F_SETFD, FD_CLOEXEC)   // never inherited by a process the app starts (an assistant, a lookup)
         // Made with no access for others from the start, then set to exactly 600.
         let mask = umask(0o177)
         let bound = SocketIO.withAddress(address) { bind(fd, $0, $1) }
@@ -82,6 +83,7 @@ final class PluginSocket: @unchecked Sendable {
         while true {
             let c = accept(listener, nil, nil)
             if c < 0 { return }
+            _ = fcntl(c, F_SETFD, FD_CLOEXEC)
             var uid: uid_t = 0, gid: gid_t = 0
             guard getpeereid(c, &uid, &gid) == 0, uid == getuid() else {
                 pluginLog.notice("plugin socket refused a connection from another user")

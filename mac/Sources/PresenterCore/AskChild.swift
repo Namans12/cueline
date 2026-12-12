@@ -3,19 +3,24 @@ import Foundation
 /// One assistant process, started with `posix_spawn` in its own process group so that everything it starts dies with
 /// it: Codex is a node script that starts a native program, and a plain `kill` of the script would leave that running.
 /// The reader thread is the only one that waits for it (`wait`); `stop` is safe from any thread.
-final class AskChild: @unchecked Sendable {
-    struct Spec {
-        var path: String
-        var arguments: [String]
-        var environment: [String: String]
-        var directory: String
-        var input: Data?    // written to its standard input; nil means /dev/null
+public final class AskChild: @unchecked Sendable {
+    public struct Spec {
+        public var path: String
+        public var arguments: [String]
+        public var environment: [String: String]
+        public var directory: String
+        public var input: Data?    // written to its standard input; nil means /dev/null
+
+        public init(path: String, arguments: [String], environment: [String: String], directory: String, input: Data?) {
+            self.path = path; self.arguments = arguments; self.environment = environment
+            self.directory = directory; self.input = input
+        }
     }
 
-    struct Pipes {
-        let output: FileHandle
-        let errors: FileHandle
-        let input: FileHandle?
+    public struct Pipes {
+        public let output: FileHandle
+        public let errors: FileHandle
+        public let input: FileHandle?
     }
 
     private let lock = NSLock()
@@ -26,10 +31,12 @@ final class AskChild: @unchecked Sendable {
     nonisolated(unsafe) private static var liveChildren: [ObjectIdentifier: AskChild] = [:]
     private static let liveLock = NSLock()
 
-    var isRunning: Bool { lock.withLock { pid > 0 && !reaped } }
+    public init() {}
+
+    public var isRunning: Bool { lock.withLock { pid > 0 && !reaped } }
 
     /// Starts the process, or nil if it could not start.
-    func start(_ spec: Spec) -> Pipes? {
+    public func start(_ spec: Spec) -> Pipes? {
         var out: [Int32] = [0, 0], err: [Int32] = [0, 0], inp: [Int32] = [0, 0]
         guard pipe(&out) == 0 else { return nil }
         guard pipe(&err) == 0 else { out.forEach { close($0) }; return nil }
@@ -55,7 +62,8 @@ final class AskChild: @unchecked Sendable {
         sigemptyset(&none)
         posix_spawnattr_setsigdefault(&attributes, &defaults)
         posix_spawnattr_setsigmask(&attributes, &none)
-        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
+        posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK
+                                                       | POSIX_SPAWN_CLOEXEC_DEFAULT))   // only 0 to 2 are inherited
         posix_spawnattr_setpgroup(&attributes, 0)
 
         var argv: [UnsafeMutablePointer<CChar>?] = ([spec.path] + spec.arguments).map { strdup($0) } + [nil]
@@ -78,7 +86,7 @@ final class AskChild: @unchecked Sendable {
     }
 
     /// Waits for the process to end. Called by the reader thread only.
-    func wait() {
+    public func wait() {
         let id = lock.withLock { pid }
         guard id > 0 else { return }
         var status: Int32 = 0
@@ -88,7 +96,7 @@ final class AskChild: @unchecked Sendable {
     }
 
     /// SIGTERM to the whole group, then SIGKILL two seconds later if the process is still there.
-    func stop() {
+    public func stop() {
         let id: pid_t = lock.withLock { (pid > 0 && !reaped) ? pid : 0 }
         guard id > 0 else { return }
         kill(-id, SIGTERM)
@@ -98,7 +106,7 @@ final class AskChild: @unchecked Sendable {
     }
 
     /// The app is quitting: every assistant still running is killed at once, with what it started.
-    static func killAll() {
+    public static func killAll() {
         let all = liveLock.withLock { Array(liveChildren.values) }
         for child in all {
             let id = child.lock.withLock { (child.pid > 0 && !child.reaped) ? child.pid : 0 }
