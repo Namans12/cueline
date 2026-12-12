@@ -48,7 +48,7 @@ import PresenterCore
             return .success(app.panel.isVisible ? "Shown on the strip."
                             : "Shown on the strip, but the strip is hidden. The presenter can show it from the menu bar.")
         case "load_script":
-            guard ask.state == .idle else { return .failure(PluginTool.busy) }
+            if let why = PluginTool.loadRefusal(ask.state) { return .failure(why) }
             guard app.pageLive, load == nil else { return .failure("Cueline is still loading a script. Try again in a moment.") }
             let name: String
             switch PluginTool.scriptName(args["name"]) {
@@ -58,6 +58,7 @@ import PresenterCore
             case .success(let n): name = n
             }
             let text = PluginTool.markdown(args["markdown"])
+            ask.closeCard()   // a card on the strip (a plugin card, an answer, an error) goes as a click on it would
             return await withCheckedContinuation { reply in
                 let timeout = Task { [weak self] in
                     try? await Task.sleep(for: Self.loadLimit)

@@ -16,6 +16,14 @@ func pluginChecks() {
         precondition(PluginTool.notRunning == "Cueline is not running. Open Cueline and try again.")
     }
 
+    check("plugin: load_script is refused only while Ask listens or thinks") {
+        precondition(PluginTool.loadRefusal(.listening(since: 0)) == PluginTool.busy)
+        precondition(PluginTool.loadRefusal(.thinking(since: 0)) == PluginTool.busy)
+        precondition(PluginTool.loadRefusal(.idle) == nil)
+        precondition(PluginTool.loadRefusal(.answer) == nil, "a card showing (a plugin card or an answer) does not refuse it")
+        precondition(PluginTool.loadRefusal(.error("No answer in 30 s")) == nil)
+    }
+
     check("plugin: a script name gets the drop's checks") {
         precondition(PluginTool.scriptName("pitch.md") == .success("pitch.md"))
         precondition(PluginTool.scriptName(" Pitch ") == .success("Pitch.md"), "no extension is markdown")

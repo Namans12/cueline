@@ -30,8 +30,8 @@ The plugin is already installed here (`cueline@cueline`). Cueline must be open.
 Do: start a new Claude Code session. Type: `Use the cueline tools: show 'Hello from Claude' on my strip, then load a script called plugin-test.md that says 'First line. Second line.', then tell me the strip status.`
 
 You should see:
-- a card on the strip that says "Hello from Claude" (close it with Control-Option-Up or Down);
-- the strip now showing "First line. Second line.";
+- a card on the strip that says "Hello from Claude";
+- the card goes by itself when the script loads (you do not click it away), and the strip now shows "First line. Second line.";
 - Claude's reply naming plugin-test.md and a line number, as in "plugin-test.md, line 1 of 2, Steady pace, playing".
 
 Then quit Cueline (menu bar icon, Quit) and ask Claude Code for the strip status again.
@@ -62,6 +62,7 @@ You should see:
 - the answer as a numbered list, with one short line per step (up to 8), not one big paragraph;
 - no `**` or `#` marks in the text;
 - if the list is longer than the card, it moves up about two lines each press, and a small down arrow shows while there is more below;
+- a click on that down arrow scrolls the list the same way and does not close the card; a click anywhere else on the card closes it;
 - at the bottom, one more press closes the card.
 
 Then Ask a plain question such as "What is the full form of NASA?". You should see a short spoken answer of up to three sentences, not a list.

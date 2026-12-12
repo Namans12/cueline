@@ -186,6 +186,19 @@ import PresenterCore
                && prompts[1].contains(" (cut off)\n\nHeard on the call:"),
                "the cut-off answer is remembered with its marker")
 
+        print("== 11. A plugin card is on the strip; load_script closes it as a click does (steady pace playing)")
+        page.set(mode: "steady", playing: true)
+        ask.closeCard()
+        expect(page.playing, "closeCard with no card does nothing")
+        expect(ask.show(text: "Hello from Claude") == nil, "a plugin card shows")
+        await settle()
+        expect(page.lastAsk.hasPrefix("answer") && !page.playing, "the card shows and playback is paused")
+        expect(PluginTool.loadRefusal(ask.state) == nil, "load_script is not refused with a card up")
+        ask.closeCard()
+        await settle()
+        expect(page.lastAsk == "idle" && page.playing, "the page is told the card is gone and the playback it paused resumes")
+        expect(ask.state == .idle, "the flow is idle")
+
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0
     }

@@ -69,7 +69,8 @@
     }
     if (a.state === 'answer') {
       return '<div data-k="ask" class="askcard answer" data-act="askClose">'
-        + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa">${formatAnswer(a.answer)}</div></div>`;
+        + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa">${formatAnswer(a.answer)}</div>`
+        + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
     if (a.state === 'error') return `<div data-k="ask" class="askcard error" data-act="askClose">${note || '<div class="an">Ask did not work.</div>'}</div>`;
     return '';

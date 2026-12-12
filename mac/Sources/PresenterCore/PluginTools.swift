@@ -17,6 +17,15 @@ public enum PluginTool {
         return .success(t)
     }
 
+    /// load_script's rule: refused (with `busy`) only while Ask is listening or thinking. A card that is showing (a
+    /// plugin card, an answer, an error) does not refuse it; the app closes the card first, as a click on it does.
+    public static func loadRefusal(_ state: AskFlow.State) -> String? {
+        switch state {
+        case .listening, .thinking: return busy
+        case .idle, .answer, .error: return nil
+        }
+    }
+
     /// load_script's name, as a drop would have it: only the file name, `.md` when it has no extension, and refused
     /// (with the drop's message) when its extension is not one Cueline opens.
     public static func scriptName(_ value: Any?) -> Result<String, String> {

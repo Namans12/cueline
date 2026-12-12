@@ -88,7 +88,7 @@
       + `<div class="prog"><i style="width:${done}%"></i></div>`;
   }
 
-  const ACTS = ['toggle', 'settings', 'look', 'ask', 'hear', 'askCancel', 'askClose'];
+  const ACTS = ['toggle', 'settings', 'look', 'ask', 'hear', 'askCancel', 'askClose', 'askMore'];
 
   // See-through looks: each look's background opacity (10% to 100%); the words, pills and progress line stay opaque.
   // At or above its default a look is exactly as before; below it the border fades in proportion; below 60% the
@@ -258,7 +258,10 @@
         else if (act === 'hear') post({ type: 'hearSwitch' });
         else if (act === 'askCancel') post({ type: 'askCancel' });
         else if (act === 'askClose') api.askClose();
+        else if (act === 'askMore') api.askMore();
       },
+      /** The "more" mark on a long answer: scrolls it down one step, as the forward key does, and never closes the card. */
+      askMore() { if (ask.view().state === 'answer' && scroll) scroll(1); },
       // A key on a long answer scrolls it; at its end, or on a short answer or an error, it closes the card (and goes
       // no further). Then keys move as usual.
       back() { if (ask.closable()) keyOnCard(-1); else goto(cur - 1); },

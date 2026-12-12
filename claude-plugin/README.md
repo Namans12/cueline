@@ -5,7 +5,7 @@ Lets Claude Code, Codex and Antigravity put text and scripts on your Cueline str
 Tools:
 
 - `show_on_strip(text)`: shows the text on an Answer card on the strip (up to 2000 characters).
-- `load_script(name, markdown)`: loads a new script on the strip, as dropping a file does.
+- `load_script(name, markdown)`: loads a new script on the strip, as dropping a file does. A card that is showing (from `show_on_strip` or an Ask answer) is closed first, as a click on it would; the tool is refused only while Ask is listening or thinking.
 - `strip_status()`: the script name, the current line and the mode.
 
 Cueline must be open. If it is not, the tools say "Cueline is not running".

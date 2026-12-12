@@ -49,7 +49,7 @@ t('the hear pill shows the caller icon or the mic icon', () => {
   assert.match(m.html(), /hear caller/, 'an unknown value is the caller only');
 });
 t('clickAct knows ask, hear and the card acts', () => {
-  for (const a of ['ask', 'hear', 'askCancel', 'askClose']) assert.strictEqual(P.clickAct(elem(null, elem(a))), a);
+  for (const a of ['ask', 'hear', 'askCancel', 'askClose', 'askMore']) assert.strictEqual(P.clickAct(elem(null, elem(a))), a);
 });
 t('clicks on the Ask and hear pills post their messages and never pause or play', () => {
   const m = mk(); const before = m.posted('position').length;
@@ -216,7 +216,9 @@ t('the page CSS lets `hide` and the clamp take effect on the card (a later `.aq 
   assert.match(css, /\.askcard \.hide\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.an\.clamp\s*\{[^}]*-webkit-line-clamp:\s*var\(--lines/);
   assert.doesNotMatch(css, /\.aa\.clamp/, 'an answer is never clamped');
-  assert.match(css, /\.askcard\.more::after\s*\{[^}]*\\25BE/);
+  assert.doesNotMatch(css, /::after/, 'the more mark is a real element, not a pseudo-element a click cannot tell from the card');
+  assert.match(css, /\.more-mark\s*\{[^}]*display:\s*none/, 'hidden unless the card has more below');
+  assert.match(css, /\.askcard\.more \.more-mark\s*\{[^}]*display:\s*block[^}]*right:\s*0[^}]*bottom:\s*0[^}]*padding:/, 'shown bottom right with room to click');
   assert.match(css, /\.askcard\.more \.aa\s*\{[^}]*padding-right:/, 'while the mark shows, the answer leaves its column free');
 });
 
@@ -316,6 +318,33 @@ t('keys scroll an overflowing answer card and close it at the ends; short answer
   const plain = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0 });
   plain.load('a.md', script(3)); plain.configure({ ask: ASK }); plain.ask({ state: 'answer', answer: 'a' }); plain.forward();
   assert.strictEqual(closes(), 3, 'with no scroller the key closes as before');
+});
+
+t('the answer card has a real more mark (askMore); an error card has none', () => {
+  const html = A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'answer', question: 'q', answer: '1. a\n2. b' } });
+  assert.match(html, /<span class="more-mark" data-act="askMore">\u25BE<\/span><\/div>$/, 'inside the card, after the answer');
+  assert.match(html, /^<div data-k="ask" class="askcard answer" data-act="askClose">/, 'the card itself still closes');
+  assert.strictEqual((html.match(/data-act="askMore"/g) || []).length, 1);
+  assert.doesNotMatch(A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'error', note: 'x' } }), /more-mark|askMore/);
+  assert.doesNotMatch(A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'thinking' } }), /more-mark|askMore/);
+});
+t('a click on the more mark scrolls the answer one step and never closes the card; elsewhere on the card it closes', () => {
+  const scrolled = [], msgs = []; let target = null;
+  const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, hit: () => target, scroll: d => { scrolled.push(d); return false; } });
+  c.load('a.md', script(5)); c.configure({ ask: ASK });
+  const closes = () => msgs.filter(m => m.type === 'askClose').length, click = el => { target = el; c.clickAt(1, 1); };
+  const card = elem('askClose');
+  c.ask({ state: 'answer', answer: '1. a\n2. b' });
+  click(elem('askMore', card));
+  assert.deepStrictEqual(scrolled, [1], 'scrolled down one step, as the forward key does'); assert.strictEqual(closes(), 0, 'not closed');
+  click(elem('askMore', card));   // already at the end: scroll declines, and the card still stays
+  assert.strictEqual(scrolled.length, 2); assert.strictEqual(closes(), 0);
+  click(elem(null, card)); assert.strictEqual(closes(), 1, 'a click on the card body closes it');
+  assert.deepStrictEqual(msgs.at(-1), { type: 'askClose' });
+  c.ask({ state: 'error', note: 'x' }); click(elem('askMore', card)); assert.strictEqual(scrolled.length, 2, 'an error card never scrolls'); assert.strictEqual(closes(), 1);
+  const plain = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, hit: () => elem('askMore', card) });
+  plain.load('a.md', script(3)); plain.configure({ ask: ASK }); plain.ask({ state: 'answer', answer: 'a' }); plain.clickAt(1, 1);
+  assert.strictEqual(closes(), 1, 'with no scroller the mark does nothing and never closes');
 });
 
 console.log(`${n} passed`);

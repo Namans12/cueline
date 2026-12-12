@@ -103,7 +103,9 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .aa ol.steps li::marker, .aa ul.points li::marker { color: var(--ink); }
 .aa p { overflow-wrap: anywhere; }
 .askcard.more .aa { padding-right: calc(var(--font) * .7); }  /* room for the mark, so it never covers a letter */
-.askcard.more::after { content: '\25BE'; position: absolute; right: 0; bottom: 0; color: var(--ink); font: 700 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; }
+.more-mark { display: none; }
+.askcard.more .more-mark { display: block; position: absolute; right: 0; bottom: 0; padding: calc(var(--font) * .12) calc(var(--font) * .1); color: var(--ink);
+  font: 700 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }  /* a real element, so a click on it shows more instead of closing the card */
 /* fitCard hides the question with `hide`; the question sets its own display, so this must be as specific as it is */
 .askcard .hide { display: none; }
 /* Ellipsis clamp (fitCard sets --lines): notes only, when too long */
