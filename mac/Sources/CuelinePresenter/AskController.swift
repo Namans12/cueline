@@ -27,21 +27,22 @@ extension StripController: AskPage {}
 extension VoiceMode: AskVoice {}
 extension AskListener: AskEars {}
 
-/// Ask Claude during a call: carries out what `AskFlow` decides. It listens with one `AskListener`, sends the words
-/// heard and the script lines around the presenter's place to the user's own Claude Code, and streams the answer onto
-/// the strip. Voice mode and steady pace pause while Ask listens and while a card shows, and resume only if they ran.
+/// Ask during a call: carries out what `AskFlow` decides. It listens with one `AskListener`, sends the words heard
+/// and the script lines around the presenter's place to the user's own Claude Code, Codex or Antigravity, and streams
+/// the answer onto the strip. Voice mode and steady pace pause while Ask listens and while a card shows, and resume only if they ran.
 @MainActor final class AskController {
     private let page: AskPage
     private let voice: AskVoice
     private let settings: () -> PresenterSettings
     private let setSettings: (PresenterSettings) -> Void
     private let ears: AskEars
-    private let claude: ClaudeCode
+    private let runner: AssistantRunner
 
     private var flow = AskFlow()
     private var playback = AskPlayback()
     private var answer = AskAnswer()
     private var memory = AskMemory()          // this call's earlier exchanges, in memory only
+    private lazy var chats = AskChats(settings: settings)   // which chat this call is in, once its first Ask has answered
     private var keys = AskKeyGate()
     private var ticker: Task<Void, Never>?
     private var listenSession = 0
@@ -59,15 +60,16 @@ extension AskListener: AskEars {}
     var locale: (PresenterSettings) async -> Locale = { await VoiceMode.languages(stored: $0.speechLocale).current }
     var onSend: (String) -> Void = { _ in }
 
-    /// `ears` and `claude` are replaced only by --ask-flow-check; normal running holds one of each for its lifetime.
+    /// `ears` and `runner` are replaced only by --ask-flow-check; normal running holds one of each for its lifetime.
     init(controller: AskPage, voice: AskVoice, settings: @escaping () -> PresenterSettings,
-         setSettings: @escaping (PresenterSettings) -> Void, ears: AskEars = AskListener(), claude: ClaudeCode = ClaudeCode()) {
+         setSettings: @escaping (PresenterSettings) -> Void, ears: AskEars = AskListener(),
+         runner: AssistantRunner = AssistantRunner()) {
         page = controller
         self.voice = voice
         self.settings = settings
         self.setSettings = setSettings
         self.ears = ears
-        self.claude = claude
+        self.runner = runner
         ears.onUpdate = { [weak self] in self?.heardUpdate($0) }
         ears.onNote = { [weak self] in self?.show(note: $0) }
     }
@@ -121,8 +123,20 @@ extension AskListener: AskEars {}
         if case .listening = flow.state { ears.setHearing(h) }
     }
 
-    /// Another script was loaded: a new call, so the earlier exchanges are forgotten (a page restart keeps them).
-    func scriptLoaded() { memory.clear() }
+    /// Another script was loaded: a new call, so the earlier exchanges and the call's chat are forgotten (a page
+    /// restart keeps them).
+    func scriptLoaded() {
+        memory.clear()
+        chats.reset()
+    }
+
+    /// Posted when `currentCallChat` changes through Ask itself (see `AskChats.changed`). Settings listens to show
+    /// "open this call later"; a change of assistant, picked chat or save switch is Settings' own, and it asks again.
+    static let callChatChanged = AskChats.changed
+
+    /// This call's chat, if Ask kept it and the settings are still the ones the call started with.
+    /// `currentCallChat?.openLater(askFolder: ClaudeLaunch.askFolderPath(home: NSHomeDirectory()))` is the command.
+    var currentCallChat: CallChat? { chats.current }
 
     /// The app is quitting: the call tap and microphone stop and any running Claude Code is killed.
     func quit() {
@@ -192,7 +206,7 @@ extension AskListener: AskEars {}
 
     /// Stops any Claude Code still running for an earlier or closed question; its events are dropped.
     private func endAnswer() {
-        claude.cancel()
+        runner.cancel()
         answer.drop()
         waitingForContext = nil
         contextTimeout?.cancel(); contextTimeout = nil
@@ -270,14 +284,16 @@ extension AskListener: AskEars {}
                               lines: lines, current: current))
     }
 
-    /// Only the words heard and the script lines leave the Mac, through the user's own Claude Code.
+    /// Only the words heard and the script lines leave the Mac, through the user's own assistant. The call's earlier
+    /// exchanges go along only when the chat it continues does not already hold them.
     private func ask(_ id: Int, _ script: ScriptContext) {
         waitingForContext = nil
         contextTimeout?.cancel(); contextTimeout = nil
         guard answer.isCurrent(id) else { return }
-        let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: memory.exchanges)
+        let plan = chats.begin()
+        let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: plan.includeEarlier ? memory.exchanges : [])
         onSend(prompt)
-        let stream = claude.ask(user: prompt, model: settings().askModel)
+        let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: settings().askModel, plan: plan)
         Task { [weak self] in
             // A cancelled ask's stream just finishes, with no ending event: no card change.
             for await e in stream { self?.claudeEvent(e, id) }
@@ -285,12 +301,15 @@ extension AskListener: AskEars {}
     }
 
     private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
-        let outcome = answer.take(e, for: id)
+        if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
+        let outcome = answer.take(e, for: id, assistant: chats.assistant)
         memory.record(question: question, outcome)
         switch outcome {
         case .ignore: return
         case .text: event(.answerStarted)
-        case .done, .cutOff: event(.answerDone)   // a cut-off answer keeps its text, marked, on the answer card
+        case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
+            chats.answered()
+            event(.answerDone)
         case .failed(let message): event(.failed(message))
         }
     }

@@ -19,7 +19,7 @@ import PresenterCore
         let ears = StandInEars()
         let ask = AskController(controller: page, voice: voice, settings: { settings },
                                 setSettings: { settings = $0; print("  settings saved: Ask hears \(name(of: $0.askHearing))") },
-                                ears: ears, claude: ClaudeCode(override: claude))
+                                ears: ears, runner: AssistantRunner(override: claude))
         var clock = 100.0
         ask.now = { clock }
         ask.locale = { _ in Locale(identifier: "en_US") }

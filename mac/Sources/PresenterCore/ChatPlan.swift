@@ -27,21 +27,26 @@ public struct ChatPlan: Equatable, Sendable {
     /// Whether this call's earlier questions and answers must be sent again (the chat does not hold them).
     public var includeEarlier: Bool
 
+    /// A plain Ask: a new chat that is not kept, with earlier Asks sent again. What Ask did before chats existed.
+    public static let plain = ChatPlan(continueId: nil, fork: false, save: false, name: nil, folder: nil, includeEarlier: true)
+
     public init(continueId: String?, fork: Bool, save: Bool, name: String?, folder: String?, includeEarlier: Bool) {
         self.continueId = continueId; self.fork = fork; self.save = save
         self.name = name; self.folder = folder; self.includeEarlier = includeEarlier
     }
 
-    /// `callChat` is this call's own saved chat, once its first Ask reported an id. For Antigravity, which adds to
-    /// the picked chat itself, the caller passes the id once the call has added an Ask to it.
+    /// `callChat` is this call's own chat, once its first Ask reported an id (kept only when saving, except for
+    /// Antigravity, which keeps every chat: for it the caller passes the id whatever the switch, and the picked
+    /// chat's id once the call has added an Ask to it).
     public static func make(assistant: Assistant, callChat: String?, picked: ChatRef?, save: Bool,
                             folderExists: (String) -> Bool, now: Date) -> ChatPlan {
         // Claude finds a picked chat (or a fork of it) only from that chat's own folder.
         var folder: String?
         if assistant == .claude, let path = picked?.folder, !path.isEmpty, folderExists(path) { folder = path }
 
-        if save, let call = callChat {
-            return ChatPlan(continueId: call, fork: false, save: true, name: nil, folder: folder, includeEarlier: false)
+        // Antigravity keeps every chat whatever the switch, so once the call has its conversation it stays in it.
+        if let call = callChat, save || assistant == .antigravity {
+            return ChatPlan(continueId: call, fork: false, save: save, name: nil, folder: folder, includeEarlier: false)
         }
         if let picked {
             let fork = assistant != .antigravity

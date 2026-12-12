@@ -95,7 +95,12 @@ func assistantChecks() {
     check("Claude: the default plan gives exactly today's arguments") {
         for model in ["haiku", "sonnet"] {
             let now = Assistant.claude.arguments(plan: plan(), askModel: model, rules: "RULES", prompt: "ignored")
-            precondition(now == ClaudeLaunch.arguments(model: model, rules: "RULES"), "got \(now)")
+            let today = ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
+                         "--no-session-persistence", "--tools", "", "--setting-sources", "",
+                         "--strict-mcp-config", "--settings", jsonSetting,
+                         "--model", model, "--append-system-prompt", "RULES"]
+            precondition(now == today, "got \(now)")
+            precondition(ClaudeLaunch.arguments(model: model, rules: "RULES") == today, "the old entry point is the same list")
         }
     }
 

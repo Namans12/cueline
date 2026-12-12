@@ -72,6 +72,9 @@ public struct AntigravityStream: Sendable {
                 let response = r["response"] as? String ?? ""
                 return (wrote || response.isEmpty ? [] : [.text(response)]) + [.done]
             }
+            if (r["status"] as? String)?.uppercased() == "TIMEOUT" {
+                return [.failed(AskFailure.timedOut(seconds: Assistant.antigravity.timeoutSeconds).message(for: .antigravity))]
+            }
             let error = (r["error"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return [.failed(error.isEmpty ? AskFailure.stoppedText(for: .antigravity) : error)]
         default:

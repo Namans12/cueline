@@ -1,0 +1,71 @@
+import Foundation
+
+/// The chat of the current call, as Settings shows it ("open this call later").
+public struct CallChat: Equatable, Sendable {
+    public var assistant: Assistant
+    public var id: String
+    /// Claude only: the folder the chat runs in, when it is not the ask folder.
+    public var folder: String?
+
+    public init(assistant: Assistant, id: String, folder: String?) {
+        self.assistant = assistant; self.id = id; self.folder = folder
+    }
+
+    /// The command to type in Terminal to open this call's chat later.
+    public func openLater(askFolder: String) -> String {
+        ChatPlan.openLaterCommand(assistant: assistant, id: id, folder: folder, askFolder: askFolder)
+    }
+}
+
+/// Which chat the current call is in. A call starts at app launch and when another script is loaded (`reset`), and
+/// starts over when the assistant, the picked chat or the save switch changes. Pure: the app passes the settings and
+/// what each Ask reported.
+public struct CallChats: Sendable {
+    struct Config: Equatable, Sendable {
+        var assistant: Assistant
+        var pickedId: String?
+        var save: Bool
+    }
+
+    private var config: Config?
+    private var asking: Config?
+    private var epoch = 0
+    private var asked = 0
+    private var chat: CallChat?
+
+    public init() {}
+
+    /// A new call (another script was loaded).
+    public mutating func reset() {
+        epoch += 1
+        config = nil
+        chat = nil
+    }
+
+    /// What the next Ask does about chats. Starts the call over first if the settings differ from the call's.
+    public mutating func plan(assistant: Assistant, picked: ChatRef?, save: Bool,
+                              folderExists: (String) -> Bool, now: Date) -> ChatPlan {
+        let wanted = Config(assistant: assistant, pickedId: picked?.id, save: save)
+        if config != wanted { config = wanted; chat = nil }
+        asking = wanted
+        asked = epoch
+        // Only Antigravity keeps a chat it was not told to save (and it keeps every one).
+        let known = chat?.assistant == assistant ? chat?.id : nil
+        return ChatPlan.make(assistant: assistant, callChat: known, picked: picked, save: save,
+                             folderExists: folderExists, now: now)
+    }
+
+    /// The Ask that `plan` made has answered (whole or cut off): `session` is the chat's id it reported. It becomes
+    /// the call's chat when the chat is kept: saving, or Antigravity, which keeps every chat. Ignored if the call
+    /// was reset or started over since the plan was made.
+    public mutating func answered(session: String?, plan: ChatPlan) {
+        guard let session, !session.isEmpty, asked == epoch, let c = asking, c == config,
+              c.save || c.assistant == .antigravity else { return }
+        chat = CallChat(assistant: c.assistant, id: session, folder: plan.folder)
+    }
+
+    /// The call's chat, if the settings are still the ones it started with.
+    public func current(assistant: Assistant, pickedId: String?, save: Bool) -> CallChat? {
+        config == Config(assistant: assistant, pickedId: pickedId, save: save) ? chat : nil
+    }
+}

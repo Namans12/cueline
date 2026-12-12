@@ -37,8 +37,8 @@ extension SettingsWindow {
         row("", wrapping("When you press Ask, the words heard and the nearby lines of your script are sent to Claude, through your own Claude Code. Audio never leaves this Mac.", secondary: true))
 
         Task { [weak self] in   // fills the label without sending anything
-            let found = await ClaudeCode.find() != nil
-            let version = found ? await ClaudeCode().version() : nil
+            let found = await AssistantRunner.find(.claude) != nil
+            let version = found ? await AssistantRunner().version(.claude) : nil
             guard let self, !self.claudeChecked else { return }
             if !found {
                 self.claudeStatus.stringValue = AskFailure.notInstalled.message
@@ -69,7 +69,7 @@ extension SettingsWindow {
         claudeChecked = true
         connectButton.isEnabled = false
         claudeStatus.stringValue = "Checking..."
-        let claude = ClaudeCode()
+        let claude = AssistantRunner()
         Task { [weak self] in
             let result = await claude.test()
             guard let self else { return }

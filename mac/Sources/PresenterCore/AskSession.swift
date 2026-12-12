@@ -84,7 +84,9 @@ public struct AskAnswer: Sendable {
     public func isCurrent(_ question: Int) -> Bool { question == id && !ended }
 
     /// `.text` carries the whole answer so far.
-    public mutating func take(_ event: ClaudeEvent, for question: Int) -> Outcome {
+    /// `assistant` names whose empty answer it was. A finished answer loses its trailing blank space (Antigravity
+    /// ends with a newline), before it is shown and recorded.
+    public mutating func take(_ event: ClaudeEvent, for question: Int, assistant: Assistant = .claude) -> Outcome {
         guard isCurrent(question) else { return .ignore }
         switch event {
         case .session:
@@ -94,14 +96,20 @@ public struct AskAnswer: Sendable {
             return .text(text)
         case .done:
             ended = true
-            return text.isEmpty ? .failed("Claude Code gave no answer") : .done(text)
+            trimEnd()
+            return text.isEmpty ? .failed("\(assistant.shortName) gave no answer") : .done(text)
         case .failed(let message):
             ended = true
+            trimEnd()
             guard !text.isEmpty else { return .failed(message) }
             text += Self.cutOffMarker
             return .cutOff(text)
         }
     }
+}
+
+extension AskAnswer {
+    fileprivate mutating func trimEnd() { while let last = text.last, last.isWhitespace { text.removeLast() } }
 }
 
 /// The questions and answers of this call, so a follow-up Ask can be understood. Kept only in memory: the last 5

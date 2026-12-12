@@ -75,6 +75,24 @@ func askSessionChecks() {
         precondition(!a.isCurrent(fourth), "ended")
     }
 
+    check("Ask answer: the finished answer loses its trailing blank space, before it is shown and recorded") {
+        var a = AskAnswer()
+        let q = a.begin()
+        _ = a.take(.text("Say it twice"), for: q)
+        _ = a.take(.text(".\n"), for: q)
+        precondition(a.take(.done, for: q) == .done("Say it twice."))
+        precondition(a.text == "Say it twice.", "the card shows it trimmed")
+        let lead = a.begin()
+        _ = a.take(.text("  indented \n\n  "), for: lead)
+        precondition(a.take(.done, for: lead) == .done("  indented"), "only the end is trimmed")
+        let blank = a.begin()
+        _ = a.take(.text(" \n"), for: blank)
+        precondition(a.take(.done, for: blank, assistant: .antigravity) == .failed("Antigravity gave no answer"), "only blank space is no answer")
+        let cut = a.begin()
+        _ = a.take(.text("half\n"), for: cut)
+        precondition(a.take(.failed("No answer in 60 s"), for: cut) == .cutOff("half (cut off)"), "no blank line before the marker")
+    }
+
     check("Ask answer: a failure after text keeps the text, marked as cut off") {
         var a = AskAnswer()
         let q = a.begin()

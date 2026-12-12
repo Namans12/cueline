@@ -1,0 +1,58 @@
+import Foundation
+import PresenterCore
+
+/// Which chat this call is in, for Ask: builds each Ask's chat plan from the settings, notes the chat id the Ask
+/// reported, and keeps the chat once the Ask has answered.
+@MainActor final class AskChats {
+    /// Posted (on the main thread) when `current` changes through Ask itself: a first answer in a kept chat, or a new call.
+    static let changed = Notification.Name("CuelineAskCallChatChanged")
+
+    private let settings: () -> PresenterSettings
+    private var calls = CallChats()
+    private var session: String?
+    private var shown: CallChat?
+    /// The assistant and the plan of the Ask in flight.
+    private(set) var assistant = Assistant.claude
+    private(set) var plan = ChatPlan.plain
+
+    init(settings: @escaping () -> PresenterSettings) { self.settings = settings }
+
+    /// The plan for the next Ask, from the settings now.
+    func begin() -> ChatPlan {
+        let s = settings()
+        assistant = s.askAssistant
+        plan = calls.plan(assistant: s.askAssistant, picked: s.askChat(for: s.askAssistant), save: s.askSaveChats,
+                          folderExists: { FileManager.default.fileExists(atPath: $0) }, now: Date())
+        session = nil
+        return plan
+    }
+
+    /// The Ask in flight reported its chat's id.
+    func reported(_ id: String) { session = id }
+
+    /// The Ask in flight answered, whole or cut off.
+    func answered() {
+        calls.answered(session: session, plan: plan)
+        notify()
+    }
+
+    /// Another script was loaded: a new call.
+    func reset() {
+        calls.reset()
+        notify()
+    }
+
+    /// This call's chat, if Ask kept it (Claude and Codex when saving, Antigravity always) and the settings are still
+    /// the ones the call started with.
+    var current: CallChat? {
+        let s = settings()
+        return calls.current(assistant: s.askAssistant, pickedId: s.askChat(for: s.askAssistant)?.id, save: s.askSaveChats)
+    }
+
+    private func notify() {
+        let now = current
+        guard now != shown else { return }
+        shown = now
+        NotificationCenter.default.post(name: Self.changed, object: self)
+    }
+}

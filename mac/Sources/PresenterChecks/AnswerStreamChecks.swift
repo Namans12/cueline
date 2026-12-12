@@ -76,8 +76,11 @@ func answerStreamChecks() {
     check("Antigravity: a result that is not SUCCESS fails with its error text, else a plain sentence") {
         let bad = #"{"event":"result","result":{"conversation_id":"","status":"ERROR","response":"","error":"invalid model selection","finished_reason":"error"}}"#
         precondition(agy([bad]) == [.failed("invalid model selection")])
-        let none = #"{"event":"result","result":{"status":"TIMEOUT","response":""}}"#
+        let none = #"{"event":"result","result":{"status":"ERROR","response":""}}"#
         precondition(agy([none]) == [.failed("Antigravity stopped without an answer")])
+        let timeout = #"{"event":"result","result":{"status":"TIMEOUT","response":""}}"#
+        precondition(agy([timeout]) == [.failed("No answer in 60 s")], "a timed-out result is the timed-out failure")
+        precondition(agy([agyDelta, timeout]) == [.text("PINE"), .failed("No answer in 60 s")])
         let blankError = #"{"event":"result","result":{"status":"ERROR","error":"  "}}"#
         precondition(agy([blankError]) == [.failed("Antigravity stopped without an answer")])
         precondition(agy([bad, agyOK]) == [.failed("invalid model selection")], "nothing counts after the end")

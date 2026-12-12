@@ -64,6 +64,19 @@ func chatPlanChecks() {
         precondition(savedFirst.continueId == "g1" && !savedFirst.fork && savedFirst.save && savedFirst.name == nil && savedFirst.includeEarlier)
     }
 
+    check("Antigravity continues this call's chat once it is known, whatever the save switch (it keeps every chat anyway)") {
+        let p = make(.antigravity, call: "g1", save: false)
+        precondition(p == ChatPlan(continueId: "g1", fork: false, save: false, name: nil, folder: nil, includeEarlier: false), "\(p)")
+        let picked = make(.antigravity, call: "g1", picked: ref("g1"), save: false)
+        precondition(picked.continueId == "g1" && !picked.fork && !picked.includeEarlier, "\(picked)")
+        let other = make(.antigravity, call: "g2", picked: ref("g1"), save: false)
+        precondition(other.continueId == "g2", "the call's own chat wins over the picked one")
+        for a in [Assistant.claude, .codex] {
+            let n = make(a, call: "c1", save: false)
+            precondition(n.continueId == nil && n.includeEarlier, "\(a) not saving has no chat to continue")
+        }
+    }
+
     check("Claude runs a picked chat in its own folder when that folder exists, else in the ask folder") {
         var asked: [String] = []
         let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: ref("p1", folder: "/Users/x/proj"), save: false,

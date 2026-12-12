@@ -1,14 +1,16 @@
 import AppKit
 
 MainActor.assumeIsolated {
-    // Asks Claude Code one question and prints the answer and timings: --ask-check "question" [--model sonnet] [--twice]
+    // Asks an assistant one question and prints the answer and timings:
+    // --ask-check "question" [--model sonnet] [--twice] [--second "question"] [--assistant claude|codex|antigravity] [--chat <id>] [--save]
     // It comes first on purpose: no app object or window is made, so it runs as a plain command line tool.
     if let i = CommandLine.arguments.firstIndex(of: "--ask-check") {
-        let args = CommandLine.arguments
-        guard i + 1 < args.count else { print("usage: --ask-check \"question\" [--model sonnet] [--twice]"); exit(1) }
-        let model = args.firstIndex(of: "--model").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "haiku"
+        guard let options = AskCheckOptions(CommandLine.arguments, at: i) else {
+            print("usage: --ask-check \"question\" [--model sonnet] [--twice] [--second \"question\"] [--assistant claude|codex|antigravity] [--chat <id>] [--save]")
+            exit(1)
+        }
         Task {
-            let answered = await ClaudeCode.askCheck(question: args[i + 1], model: model, twice: args.contains("--twice"))
+            let answered = await AssistantRunner.askCheck(options)
             fflush(stdout)
             _exit(answered ? 0 : 1)   // straight out: no teardown to assert in
         }

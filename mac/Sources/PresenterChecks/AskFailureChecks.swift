@@ -33,12 +33,22 @@ func askFailureChecks() {
         for text in ["Failed to authenticate: OAuth session expired and could not be refreshed",
                      "Not logged in", "please LOG IN", "You are logged in elsewhere", "Could not authenticate this request",
                      "oauth token invalid", "Error: not signed in", "Unauthorized", "HTTP 401 from server",
-                     "Invalid credentials. Please login again"] {
+                     "Invalid credentials. Please login again", "Authentication required",
+                     "AUTHENTICATION failed"] {
             precondition(AskFailure(failureText: text) == .notSignedIn, "\(text)")
         }
         precondition(AskFailure(failureText: "Claude AI usage limit reached") == .limitReached)
         precondition(AskFailure(failureText: "boom") == .other("boom"))
         precondition(AskFailure.afterExit(stderr: "Failed to authenticate: OAuth session expired and could not be refreshed\n") == .notSignedIn)
+    }
+
+    check("the short names used in sentences, and the empty-answer text per assistant") {
+        precondition(Assistant.allCases.map(\.shortName) == ["Claude Code", "Codex", "Antigravity"])
+        for a in Assistant.allCases {
+            var answer = AskAnswer()
+            let q = answer.begin()
+            precondition(answer.take(.done, for: q, assistant: a) == .failed("\(a.shortName) gave no answer"))
+        }
     }
 
     check("a failure message of any assistant maps back to its failure") {

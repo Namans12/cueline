@@ -18,7 +18,7 @@ extension SettingsWindow {
         row("", wrapping("Lets Claude Code put text and scripts on your strip while Cueline is open.", secondary: true))
 
         Task { [weak self] in   // only reads the list of installed plugins; changes nothing
-            let claude = await ClaudeCode.find()
+            let claude = await AssistantRunner.find(.claude)
             let installed = if let claude { await PluginInstaller.isInstalled(claude) } else { false }
             guard let self, !self.pluginBusy else { return }
             if claude == nil {
@@ -45,7 +45,7 @@ extension SettingsWindow {
         pluginButton.title = "Installing..."
         pluginStatus.stringValue = "Installing..."
         Task { [weak self] in
-            let claude = await ClaudeCode.find()
+            let claude = await AssistantRunner.find(.claude)
             let failure: String? = if let claude { await PluginInstaller.install(claude) } else { AskFailure.notInstalled.message }
             guard let self else { return }
             self.pluginBusy = false

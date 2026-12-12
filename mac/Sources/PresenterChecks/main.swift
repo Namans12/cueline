@@ -317,6 +317,7 @@ assistantChecks()
 askFailureChecks()
 
 chatPlanChecks()
+callChatChecks()
 
 answerStreamChecks()
 

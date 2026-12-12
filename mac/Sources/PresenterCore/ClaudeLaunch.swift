@@ -12,7 +12,7 @@ public enum AskFailure: Error, Equatable, Sendable {
     public func message(for assistant: Assistant) -> String {
         switch self {
         case .notInstalled:
-            return "\(Self.name(assistant)) is not installed"
+            return "\(assistant.shortName) is not installed"
         case .notSignedIn:
             switch assistant {
             case .claude: return "Claude Code is not signed in. Open Terminal, run claude and type /login."
@@ -30,21 +30,12 @@ public enum AskFailure: Error, Equatable, Sendable {
         }
     }
 
-    /// "Claude Code", "Codex" or "Antigravity": the short names used in sentences.
-    private static func name(_ assistant: Assistant) -> String {
-        switch assistant {
-        case .claude: return "Claude Code"
-        case .codex: return "Codex"
-        case .antigravity: return "Antigravity"
-        }
-    }
-
     /// Maps the text of a failed result (or the assistant's stderr) to a failure. Not signed in is read from these
-    /// words, whatever the assistant: login, logged in, log in, authenticate, oauth, not signed in, unauthorized, 401.
+    /// words, whatever the assistant: login, logged in, log in, authenticate, authentication, oauth, not signed in, unauthorized, 401.
     public init(failureText: String, assistant: Assistant = .claude) {
         let text = failureText.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased()
-        let signIn = ["login", "logged in", "log in", "authenticate", "oauth", "not signed in", "unauthorized", "401"]
+        let signIn = ["login", "logged in", "log in", "authenticate", "authentication", "oauth", "not signed in", "unauthorized", "401"]
         if signIn.contains(where: lower.contains) {
             self = .notSignedIn
         } else if lower.contains("limit") {
@@ -54,7 +45,7 @@ public enum AskFailure: Error, Equatable, Sendable {
         }
     }
 
-    static func stoppedText(for assistant: Assistant) -> String { "\(name(assistant)) stopped without an answer" }
+    static func stoppedText(for assistant: Assistant) -> String { "\(assistant.shortName) stopped without an answer" }
 
     /// The failure for an assistant that exited before any answer or error result: a sign-in or limit message
     /// on stderr, else stderr's last non-empty line (cut to about 120 characters), else a plain sentence.
@@ -86,12 +77,10 @@ public enum AskFailure: Error, Equatable, Sendable {
 
 /// The fixed parts of starting `claude -p`: arguments, environment and where to look for it.
 public enum ClaudeLaunch {
-    /// Every flag is its own argument (no shell). `--bare` is never used: it needs an API key.
+    /// Claude's arguments for a plain Ask (nothing saved, no chat continued), the list that `Assistant.claude`
+    /// builds for the default plan. `model` is "haiku" or "sonnet".
     public static func arguments(model: String, rules: String) -> [String] {
-        ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose",
-         "--no-session-persistence", "--tools", "", "--setting-sources", "",
-         "--strict-mcp-config", "--settings", #"{"alwaysThinkingEnabled":false}"#,
-         "--model", model, "--append-system-prompt", rules]
+        Assistant.claude.arguments(plan: .plain, askModel: model, rules: rules, prompt: "")
     }
 
     static let droppedVariables = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",

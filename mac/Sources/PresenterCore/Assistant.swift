@@ -12,6 +12,15 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// "Claude Code", "Codex" or "Antigravity": the short names used in sentences.
+    public var shortName: String {
+        switch self {
+        case .claude: return "Claude Code"
+        case .codex: return "Codex"
+        case .antigravity: return "Antigravity"
+        }
+    }
+
     /// The command's file name.
     public var binaryName: String {
         switch self {
