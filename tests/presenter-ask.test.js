@@ -217,6 +217,7 @@ t('the page CSS lets `hide` and the clamp take effect on the card (a later `.aq 
   assert.match(css, /\.an\.clamp\s*\{[^}]*-webkit-line-clamp:\s*var\(--lines/);
   assert.doesNotMatch(css, /\.aa\.clamp/, 'an answer is never clamped');
   assert.match(css, /\.askcard\.more::after\s*\{[^}]*\\25BE/);
+  assert.match(css, /\.askcard\.more \.aa\s*\{[^}]*padding-right:/, 'while the mark shows, the answer leaves its column free');
 });
 
 
