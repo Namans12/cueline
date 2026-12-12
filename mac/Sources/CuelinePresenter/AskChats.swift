@@ -30,9 +30,9 @@ import PresenterCore
     /// The Ask in flight reported its chat's id.
     func reported(_ id: String) { session = id }
 
-    /// The Ask in flight answered, whole or cut off.
-    func answered() {
-        calls.answered(session: session, plan: plan)
+    /// The Ask in flight ended as `outcome`: only a whole answer keeps the chat.
+    func finished(_ outcome: AskAnswer.Outcome) {
+        calls.finished(outcome, session: session, plan: plan)
         notify()
     }
 

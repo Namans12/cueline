@@ -49,7 +49,7 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
         }
     }
 
-    /// Where to look first. Then run `/bin/zsh -lc <shellLookup>` and read its last line (`ClaudeLaunch.path(fromShell:)`).
+    /// Where to look first. Then run `/bin/zsh -lic <shellLookup>` (interactive: nvm lives in ~/.zshrc) and read its last line (`ClaudeLaunch.path(fromShell:)`).
     public func candidates(home: String) -> [String] {
         switch self {
         case .claude: return ClaudeLaunch.candidates(home: home)

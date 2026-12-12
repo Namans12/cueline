@@ -18,7 +18,7 @@ func callChatChecks() {
         for a in [Assistant.claude, .codex] {
             let p = plan(&calls, a)
             precondition(p == .plain, "\(a) \(p)")
-            calls.answered(session: "s1", plan: p)
+            calls.finished(.done("ok"), session: "s1", plan: p)
             precondition(calls.current(assistant: a, pickedId: nil, save: false) == nil, "\(a): not saved, nothing to open later")
             precondition(plan(&calls, a) == .plain, "\(a): the next Ask is plain again")
         }
@@ -28,28 +28,48 @@ func callChatChecks() {
         var calls = CallChats()
         let first = plan(&calls, .codex, save: true)
         precondition(first.continueId == nil && first.save && first.includeEarlier)
-        calls.answered(session: "t1", plan: first)
+        calls.finished(.done("ok"), session: "t1", plan: first)
         precondition(calls.current(assistant: .codex, pickedId: nil, save: true) == CallChat(assistant: .codex, id: "t1", folder: nil))
         let second = plan(&calls, .codex, save: true)
         precondition(second.continueId == "t1" && !second.fork && !second.includeEarlier, "\(second)")
-        calls.answered(session: "t1", plan: second)
+        calls.finished(.done("ok"), session: "t1", plan: second)
         precondition(plan(&calls, .codex, save: true).continueId == "t1")
-        calls.answered(session: "t2", plan: second)
+        calls.finished(.done("ok"), session: "t2", plan: second)
         precondition(calls.current(assistant: .codex, pickedId: nil, save: true)?.id == "t2", "the latest id the assistant reports")
     }
 
     check("call chat: an Ask that gave no id or did not answer leaves no chat") {
         var calls = CallChats()
         let p = plan(&calls, .claude, save: true)
-        calls.answered(session: nil, plan: p)
+        calls.finished(.done("ok"), session: nil, plan: p)
         precondition(calls.current(assistant: .claude, pickedId: nil, save: true) == nil)
         precondition(plan(&calls, .claude, save: true).continueId == nil)
+    }
+
+    check("call chat: a cut-off Ask (timed out after some text) never records the chat, and nor does one that failed") {
+        for a in Assistant.allCases {
+            var calls = CallChats()
+            let p = plan(&calls, a, save: true)
+            calls.finished(.cutOff("half (cut off)"), session: "s1", plan: p)
+            precondition(calls.current(assistant: a, pickedId: nil, save: true) == nil, "\(a) cut off")
+            calls.finished(.failed("No answer in 30 s"), session: "s1", plan: p)
+            calls.finished(.text("half"), session: "s1", plan: p)
+            calls.finished(.ignore, session: "s1", plan: p)
+            precondition(calls.current(assistant: a, pickedId: nil, save: true) == nil, "\(a) failed or unfinished")
+            precondition(plan(&calls, a, save: true).continueId == nil, "\(a): the next Ask starts a new chat")
+        }
+        var calls = CallChats()
+        let first = plan(&calls, .codex, save: true)
+        calls.finished(.done("ok"), session: "t1", plan: first)
+        let second = plan(&calls, .codex, save: true)
+        calls.finished(.cutOff("x (cut off)"), session: "t2", plan: second)
+        precondition(calls.current(assistant: .codex, pickedId: nil, save: true)?.id == "t1", "a cut-off later Ask keeps the chat as it was")
     }
 
     check("call chat: a changed assistant, picked chat or save switch starts the call over") {
         var calls = CallChats()
         let p = plan(&calls, .codex, save: true)
-        calls.answered(session: "t1", plan: p)
+        calls.finished(.done("ok"), session: "t1", plan: p)
         precondition(calls.current(assistant: .claude, pickedId: nil, save: true) == nil, "another assistant")
         precondition(calls.current(assistant: .codex, pickedId: "x", save: true) == nil, "another picked chat")
         precondition(calls.current(assistant: .codex, pickedId: nil, save: false) == nil, "the switch turned off")
@@ -64,10 +84,10 @@ func callChatChecks() {
         var calls = CallChats()
         let p = plan(&calls, .codex, save: true)
         calls.reset()
-        calls.answered(session: "late", plan: p)
+        calls.finished(.done("ok"), session: "late", plan: p)
         precondition(calls.current(assistant: .codex, pickedId: nil, save: true) == nil, "an answer from the old call is not this call's chat")
         let q = plan(&calls, .codex, save: true)
-        calls.answered(session: "t1", plan: q)
+        calls.finished(.done("ok"), session: "t1", plan: q)
         calls.reset()
         precondition(calls.current(assistant: .codex, pickedId: nil, save: true) == nil)
     }
@@ -77,7 +97,7 @@ func callChatChecks() {
         let pick = ref("p1", folder: "/Users/x/proj")
         let first = plan(&calls, .claude, picked: pick, save: true)
         precondition(first.continueId == "p1" && first.fork && first.folder == "/Users/x/proj")
-        calls.answered(session: "fork1", plan: first)
+        calls.finished(.done("ok"), session: "fork1", plan: first)
         precondition(calls.current(assistant: .claude, pickedId: "p1", save: true)
                      == CallChat(assistant: .claude, id: "fork1", folder: "/Users/x/proj"))
         let second = plan(&calls, .claude, picked: pick, save: true)
@@ -88,7 +108,7 @@ func callChatChecks() {
         var calls = CallChats()
         let first = plan(&calls, .antigravity)
         precondition(first.continueId == nil && first.includeEarlier)
-        calls.answered(session: "g1", plan: first)
+        calls.finished(.done("ok"), session: "g1", plan: first)
         precondition(calls.current(assistant: .antigravity, pickedId: nil, save: false) == CallChat(assistant: .antigravity, id: "g1", folder: nil))
         let second = plan(&calls, .antigravity)
         precondition(second.continueId == "g1" && !second.fork && !second.includeEarlier, "\(second)")
@@ -99,7 +119,7 @@ func callChatChecks() {
         let pick = ref("g9")
         let first = plan(&calls, .antigravity, picked: pick)
         precondition(first.continueId == "g9" && !first.fork && first.includeEarlier)
-        calls.answered(session: "g9", plan: first)
+        calls.finished(.done("ok"), session: "g9", plan: first)
         let second = plan(&calls, .antigravity, picked: pick)
         precondition(second.continueId == "g9" && !second.includeEarlier, "\(second)")
         calls.reset()

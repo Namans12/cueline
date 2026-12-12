@@ -40,7 +40,10 @@ extension AssistantRunner {
         guard let url = await runner.resolve(assistant) else { print(AskFailure.notInstalled.message(for: assistant)); return false }
         print("\(assistant.binaryName): \(url.path)")
         print("version: \(await runner.version(assistant) ?? "unknown")")
-        let picked = options.chat.map { ChatRef(id: $0, title: "", updated: Date(), folder: nil) }
+        let picked = options.chat.map {
+            ChatRef(id: $0, title: "", updated: Date(), folder: assistant == .claude ? ClaudeChatFolder.find(id: $0, home: ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()) : nil)
+        }
+        if let folder = picked?.folder { print("chat folder: \(folder)") }
         var calls = CallChats()
         var allAnswered = true
         let runs = options.twice || env != nil ? 2 : 1
@@ -65,9 +68,10 @@ extension AssistantRunner {
             }
             let secs = { (t: Double?) in t.map { String(format: "%.2f s", $0) } ?? "none" }
             print("session: \(session ?? "none")")
+            calls.finished(outcome, session: session, plan: plan)
             switch outcome {
-            case .done(let text): print("answer: \(text)"); calls.answered(session: session, plan: plan)
-            case .cutOff(let text): print("answer: \(text)"); calls.answered(session: session, plan: plan)
+            case .done(let text): print("answer: \(text)")
+            case .cutOff(let text): print("answer: \(text)")
             case .failed(let message): print(message); allAnswered = false
             case .ignore, .text: print("no answer"); allAnswered = false
             }

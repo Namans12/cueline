@@ -141,33 +141,12 @@ final class AskRun: @unchecked Sendable {
     }
 }
 
-/// Runs a short command and gives its status and output, or nil if it did not finish in `timeout` seconds.
+/// Runs a short command and gives its status and output, or nil if it did not start or did not finish in `timeout`
+/// seconds (then it and what it started are killed: see `CommandCapture`).
 func captureOutput(_ path: String, _ args: [String], environment: [String: String], timeout: Double) async -> (status: Int32, text: String)? {
     await withCheckedContinuation { continuation in
         DispatchQueue.global().async {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: path)
-            p.arguments = args
-            p.environment = environment
-            let out = Pipe()
-            p.standardOutput = out
-            p.standardError = FileHandle.nullDevice
-            p.standardInput = FileHandle.nullDevice
-            let exited = DispatchSemaphore(value: 0), read = DispatchSemaphore(value: 0)
-            p.terminationHandler = { _ in exited.signal() }
-            guard (try? p.run()) != nil else { continuation.resume(returning: nil); return }
-            nonisolated(unsafe) var data = Data()
-            Thread.detachNewThread {
-                data = out.fileHandleForReading.readDataToEndOfFile()
-                read.signal()
-            }
-            if exited.wait(timeout: .now() + timeout) == .timedOut {
-                p.terminate()
-                continuation.resume(returning: nil)
-                return
-            }
-            _ = read.wait(timeout: .now() + 1)
-            continuation.resume(returning: (p.terminationStatus, String(decoding: data, as: UTF8.self)))
+            continuation.resume(returning: CommandCapture.run(path, args, environment: environment, timeout: timeout))
         }
     }
 }

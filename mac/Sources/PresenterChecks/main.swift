@@ -319,6 +319,8 @@ askFailureChecks()
 chatPlanChecks()
 callChatChecks()
 
+commandCaptureChecks()
+
 answerStreamChecks()
 
 askSessionChecks()

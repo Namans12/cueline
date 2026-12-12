@@ -138,7 +138,7 @@ extension AskListener: AskEars {}
     /// `currentCallChat?.openLater(askFolder: ClaudeLaunch.askFolderPath(home: NSHomeDirectory()))` is the command.
     var currentCallChat: CallChat? { chats.current }
 
-    /// The app is quitting: the call tap and microphone stop and any running Claude Code is killed.
+    /// The app is quitting: the call tap and microphone stop and any running assistant is killed.
     func quit() {
         listenSession += 1
         ears.stop()
@@ -204,7 +204,7 @@ extension AskListener: AskEars {}
         }
     }
 
-    /// Stops any Claude Code still running for an earlier or closed question; its events are dropped.
+    /// Stops any assistant still running for an earlier or closed question; its events are dropped.
     private func endAnswer() {
         runner.cancel()
         answer.drop()
@@ -308,7 +308,7 @@ extension AskListener: AskEars {}
         case .ignore: return
         case .text: event(.answerStarted)
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
-            chats.answered()
+            chats.finished(outcome)
             event(.answerDone)
         case .failed(let message): event(.failed(message))
         }

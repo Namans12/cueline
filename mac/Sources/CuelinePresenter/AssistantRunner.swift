@@ -5,6 +5,7 @@ import PresenterCore
 @MainActor
 final class AssistantRunner {
     private static var found: [Assistant: URL] = [:]
+    private static var missing: [Assistant: Date] = [:]   // when a lookup found nothing: not run again for a minute
     private let override: URL?
     private var current: AskRun?
     private var timer: Task<Void, Never>?
@@ -21,6 +22,7 @@ final class AssistantRunner {
     /// Codex from nvm is found only that way.
     static func find(_ assistant: Assistant) async -> URL? {
         if let known = found[assistant] { return known }
+        if let when = missing[assistant], Date().timeIntervalSince(when) < 60 { return nil }
         let fm = FileManager.default
         let home = NSHomeDirectory()
         var path = assistant.candidates(home: home).first(where: fm.isExecutableFile)
@@ -31,6 +33,7 @@ final class AssistantRunner {
         }
         if path == nil { path = nvmInstall(assistant, home: home) }
         found[assistant] = path.map { URL(fileURLWithPath: $0) }
+        missing[assistant] = path == nil ? Date() : nil
         return found[assistant]
     }
 
