@@ -31,18 +31,23 @@ public enum AskFailure: Error, Equatable, Sendable {
     }
 
     /// Maps the text of a failed result (or the assistant's stderr) to a failure. Not signed in is read from these
-    /// words, whatever the assistant: login, logged in, log in, authenticate, authentication, oauth, not signed in, unauthorized, 401.
+    /// words, whatever the assistant: login, logged in, log in, authenticate, authentication, oauth, not signed in, unauthorized, and 401 as a word of its own (not inside an id).
     public init(failureText: String, assistant: Assistant = .claude) {
         let text = failureText.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased()
-        let signIn = ["login", "logged in", "log in", "authenticate", "authentication", "oauth", "not signed in", "unauthorized", "401"]
-        if signIn.contains(where: lower.contains) {
+        let signIn = ["login", "logged in", "log in", "authenticate", "authentication", "oauth", "not signed in", "unauthorized"]
+        if signIn.contains(where: lower.contains) || Self.hasWord401(lower) {
             self = .notSignedIn
         } else if lower.contains("limit") {
             self = .limitReached
         } else {
             self = .other(text.isEmpty ? Self.stoppedText(for: assistant) : text)
         }
+    }
+
+    /// "401" as a word of its own ("HTTP 401", "(401)"), not inside a longer run of letters or digits such as a chat id.
+    static func hasWord401(_ lower: String) -> Bool {
+        lower.range(of: "(?<![a-z0-9])401(?![a-z0-9])", options: .regularExpression) != nil
     }
 
     static func stoppedText(for assistant: Assistant) -> String { "\(assistant.shortName) stopped without an answer" }

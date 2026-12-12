@@ -10,6 +10,7 @@ public enum ChatPicker {
     @MainActor public static func fill(_ popUp: NSPopUpButton, choices: [ChatRef], loading: Bool, timeZone: TimeZone = .current) {
         popUp.removeAllItems()
         guard let menu = popUp.menu else { return }
+        popUp.autoenablesItems = false   // else AppKit enables the note, and picking it would silently clear the chat
         menu.addItem(NSMenuItem(title: newChat, action: nil, keyEquivalent: ""))
         if !choices.isEmpty { menu.addItem(.separator()) }
         for ref in choices {

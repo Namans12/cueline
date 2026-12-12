@@ -183,6 +183,9 @@ func chatListChecks() {
         precondition(popUp.itemArray.map(\.title) == ["New chat each call", "Looking for chats..."] && !popUp.itemArray[1].isEnabled)
         ChatPicker.fill(popUp, choices: [], loading: false)
         precondition(popUp.itemArray.last?.title == "No earlier chats found")
+        precondition(!popUp.autoenablesItems, "AppKit must not re-enable the note on its own (picking it would clear the chat)")
+        popUp.menu?.update()
+        precondition(!popUp.itemArray.last!.isEnabled, "still disabled after AppKit validates the menu")
         ChatPicker.fill(popUp, choices: [ref("A", "hi")], loading: true)
         precondition(popUp.itemArray.map(\.title) == ["New chat each call", "", "hi, 12 Dec", "Looking for chats..."])
 }

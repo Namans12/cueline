@@ -37,6 +37,13 @@ func askFailureChecks() {
                      "AUTHENTICATION failed"] {
             precondition(AskFailure(failureText: text) == .notSignedIn, "\(text)")
         }
+        for text in ["Status: 401", "error 401.", "(401)", "HTTP/1.1 401 Unauthorized", "code=401"] {
+            precondition(AskFailure(failureText: text) == .notSignedIn, "\(text)")
+        }
+        for text in ["Could not find chat 2c401f3a-9b1e-4d6a-8e77-0a1b2c3d4e5f", "Chat 7e8a4012-1111-4222-8333-444455556666 is empty",
+                     "order 14015 failed", "the 4010 id", "id 0401"] {
+            precondition(AskFailure(failureText: text) == .other(text), "401 inside a longer id is not a sign-in: \(text)")
+        }
         precondition(AskFailure(failureText: "Claude AI usage limit reached") == .limitReached)
         precondition(AskFailure(failureText: "boom") == .other("boom"))
         precondition(AskFailure.afterExit(stderr: "Failed to authenticate: OAuth session expired and could not be refreshed\n") == .notSignedIn)

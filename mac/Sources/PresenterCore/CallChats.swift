@@ -58,10 +58,11 @@ public struct CallChats: Sendable {
     /// The Ask that `plan` made has ended as `outcome`; `session` is the chat's id it reported. Only a whole answer
     /// (`.done`) makes it the call's chat, and only when the chat is kept: saving, or Antigravity, which keeps every
     /// chat. A cut-off, failed or cancelled Ask never records one, and nothing counts if the call was reset or
-    /// started over since the plan was made.
+    /// started over since the plan was made. A fork that reports the id it was forked from is not recorded: the next
+    /// Ask would continue the user's own chat instead of forking it again.
     public mutating func finished(_ outcome: AskAnswer.Outcome, session: String?, plan: ChatPlan) {
         guard case .done = outcome, let session, !session.isEmpty, asked == epoch, let c = asking, c == config,
-              c.save || c.assistant == .antigravity else { return }
+              c.save || c.assistant == .antigravity, !(plan.fork && session == plan.continueId) else { return }
         chat = CallChat(assistant: c.assistant, id: session, folder: plan.folder)
     }
 

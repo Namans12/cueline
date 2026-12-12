@@ -68,10 +68,15 @@ public struct ChatPlan: Equatable, Sendable {
         return "Cueline call, " + f.string(from: now)
     }
 
+    /// The folder in single quotes, where nothing is special (not a quote, `$` or a backtick); a `'` in it is written `'\''`.
+    static func shellQuoted(_ path: String) -> String {
+        "'" + path.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
     /// The command to type in Terminal to open this call's chat later.
     public static func openLaterCommand(assistant: Assistant, id: String, folder: String?, askFolder: String) -> String {
         switch assistant {
-        case .claude: return "cd \"\(folder ?? askFolder)\" && claude --resume \(id)"
+        case .claude: return "cd \(shellQuoted(folder ?? askFolder)) && claude --resume \(id)"
         case .codex: return "codex resume \(id)"
         case .antigravity: return "agy --conversation \(id)"
         }

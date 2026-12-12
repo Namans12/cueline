@@ -24,6 +24,18 @@ func callChatChecks() {
         }
     }
 
+    check("call chat: a fork that reports the chat it was forked from is not recorded (the next Ask would append to the user's own chat)") {
+        var calls = CallChats()
+        let p = plan(&calls, .claude, picked: ref("orig"), save: true)
+        precondition(p.fork && p.continueId == "orig")
+        calls.finished(.done("ok"), session: "orig", plan: p)
+        precondition(calls.current(assistant: .claude, pickedId: "orig", save: true) == nil, "same id: nothing recorded")
+        let p2 = plan(&calls, .claude, picked: ref("orig"), save: true)
+        precondition(p2.fork && p2.continueId == "orig", "so the next Ask forks again")
+        calls.finished(.done("ok"), session: "new1", plan: p2)
+        precondition(calls.current(assistant: .claude, pickedId: "orig", save: true)?.id == "new1", "a new id is kept")
+    }
+
     check("call chat: saving keeps the first Ask's chat, and later Asks continue it with nothing sent again") {
         var calls = CallChats()
         let first = plan(&calls, .codex, save: true)
@@ -128,7 +140,7 @@ func callChatChecks() {
 
     check("call chat: the open-later command for the chat shown") {
         let ask = "/Users/x/Library/Application Support/Cueline/ask"
-        precondition(CallChat(assistant: .claude, id: "s1", folder: nil).openLater(askFolder: ask) == "cd \"\(ask)\" && claude --resume s1")
+        precondition(CallChat(assistant: .claude, id: "s1", folder: nil).openLater(askFolder: ask) == "cd '\(ask)' && claude --resume s1")
         precondition(CallChat(assistant: .codex, id: "t1", folder: nil).openLater(askFolder: ask) == "codex resume t1")
         precondition(CallChat(assistant: .antigravity, id: "g1", folder: nil).openLater(askFolder: ask) == "agy --conversation g1")
     }

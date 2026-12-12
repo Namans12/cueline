@@ -102,9 +102,13 @@ func chatPlanChecks() {
     check("the open-later command per assistant") {
         let ask = "/Users/x/Library/Application Support/Cueline/ask"
         precondition(ChatPlan.openLaterCommand(assistant: .claude, id: "s1", folder: nil, askFolder: ask)
-                     == "cd \"\(ask)\" && claude --resume s1")
+                     == "cd '\(ask)' && claude --resume s1")
         precondition(ChatPlan.openLaterCommand(assistant: .claude, id: "s1", folder: "/Users/x/proj", askFolder: ask)
-                     == "cd \"/Users/x/proj\" && claude --resume s1")
+                     == "cd '/Users/x/proj' && claude --resume s1")
+        let odd = #"/Users/x/it's "a" $HOME `b`"#
+        precondition(ChatPlan.openLaterCommand(assistant: .claude, id: "s1", folder: odd, askFolder: ask)
+                     == #"cd '/Users/x/it'\''s "a" $HOME `b`' && claude --resume s1"#,
+                     "single quotes keep a quote, a dollar sign and a backtick plain, and ' is closed, escaped and reopened")
         precondition(ChatPlan.openLaterCommand(assistant: .codex, id: "t1", folder: "/Users/x/proj", askFolder: ask) == "codex resume t1")
         precondition(ChatPlan.openLaterCommand(assistant: .antigravity, id: "g1", folder: nil, askFolder: ask) == "agy --conversation g1")
     }
