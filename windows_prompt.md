@@ -1,10 +1,10 @@
-# Prompt for the Windows agent: catch up with the Mac, then build Ask Claude
+# Prompt for the Windows agent: catch up with the Mac, then build Ask and the plugin
 
 Paste everything below the line into Claude Code on the Windows PC, opened in your clone of `https://github.com/Namans12/cueline`.
 
 ---
 
-You are the agent who builds and maintains the Windows version of Cueline Presenter, in `windows/` on the `feat/presenter` branch. Version 0.1.0 shipped on 1 Dec 2026: it was built from `windows_handoff.md`, verified in `windows/VERIFY.md`, merged into `feat/presenter` and published on the GitHub release `presenter-v0.1.0`. Since then the Mac app has gained two things. This job brings Windows level with the Mac.
+You are the agent who builds and maintains the Windows version of Cueline Presenter, in `windows/` on the `feat/presenter` branch. Version 0.1.0 shipped on 1 Dec 2026: it was built from `windows_handoff.md`, verified in `windows/VERIFY.md`, merged into `feat/presenter` and published on the GitHub release `presenter-v0.1.0`. Since then the Mac app has gained a lot: three small changes, Ask Claude, the plugin, and (on 12 Dec 2026) steps and pointers, Codex and Antigravity as assistants, continuing and saving chats, and the plugin in Codex and Antigravity. This job brings Windows level with the Mac. Parts 1 to 3 are the older work. Part 4 is the 12 Dec work. Build Parts 2 and 3 with Part 4 in mind, so Claude Code is just one of three assistants from the start.
 
 ## Get set up
 
@@ -13,7 +13,7 @@ You are the agent who builds and maintains the Windows version of Cueline Presen
    - `windows_handoff.md`: the original brief. Sections 1 to 6 still hold: the rules, the stack, the strip, capture hiding, and the verify standard. Section 7 is the outline of this job.
    - `docs/superpowers/specs/2026-12-05-cueline-ask-claude-design.md`: the Ask Claude design. Its "Spike results", "Remember this call" and "As built" sections at the end say what the Mac actually does. Where they differ from the earlier text, they win.
    - `docs/superpowers/plans/2026-12-05-cueline-ask-claude.md`: how the Mac built it, task by task. Use it as the order of work.
-   - `mac/README.md`: the "Ask Claude" and "Claude plugin" sections, as the user sees them.
+   - `mac/README.md`: the "Ask" and "Plugin for Claude Code, Codex and Antigravity" sections, as the user sees them. Also `docs/TESTING.md` (the Mac hand tests, to mirror in `windows/VERIFY.md`), `ask_handoff.md`, and the "As built, 12 Dec 2026" section at the end of the design spec.
 3. Check what is on this PC before you install anything: the .NET SDK, Vosk models, Claude Code (`claude --version`), and Node. Ask the user before any download.
 
 ## Part 1: Mac changes since 0.1.0 (small, do these first)
@@ -57,7 +57,7 @@ The native side:
   - On cancel, timeout or quit, kill the whole process tree (use a Job Object). A process that exits early fails at once, with the mapped message.
 - **The page:** it already has the pills and cards (`mac/web/ask.js`). They show only when `configure` sends `ask: { available: true, hearing }`. The messages from the page are `askPress`, `hearSwitch`, `askCancel`, `askClose` and `askContext`. To the page, call `ask` (`state`, `note`, `question`, `answer`) and `askContext`. Mirror `AskController.swift` for the order of events.
 - **Settings:** add an Ask section like `SettingsAsk.swift`, with:
-  - Connect to Claude (shows "Connected (Claude Code x.y.z)" or a plain reason);
+  - Check connection (shows "Connected (Claude Code x.y.z)" or a plain reason; Part 4 adds the Assistant pop-up and renames the section Ask);
   - Hears (Caller only, or Caller and me);
   - Answers (Faster or Smarter);
   - the privacy line;
@@ -71,7 +71,38 @@ The native side:
 - **App side:** port `PluginSocket.swift` and `SocketIO.swift`. Use a named pipe, or an AF_UNIX socket under `%LOCALAPPDATA%\Cueline`, readable only by the current user. Check the peer is the same user, cap requests at 1 MB, and use one line in and one line out.
 - **The plugin file is shared with the Mac.** `claude-plugin/.mcp.json` points at `${HOME}/Library/Application Support/Cueline/cueline-mcp`. Find a form that works on both, for example a launcher both platforms can run, or a path Claude Code expands on each. Prove it with `claude plugin validate` and `claude -p --plugin-dir claude-plugin`. Ask the user before you change the Mac's plugin files, and keep the Mac working.
 - **Settings:** add the "Claude plugin" row with an Install button, porting `PluginInstall.swift` and `PluginInstaller.swift`. The marketplace source is one constant. It is `Namans12/cueline#feat/presenter` until the branch is merged to main.
-- **Do not install the plugin into the user's real Claude Code without asking.** Test the install in a scratch `CLAUDE_CONFIG_DIR`.
+- **Do not install the plugin into the user's real Claude Code without asking.** Test the install in a scratch `CLAUDE_CONFIG_DIR`. Part 4 adds the Codex and Antigravity rows.
+
+## Part 4: Steps and pointers, assistants, chats and the plugin rows (12 Dec 2026)
+
+The Mac now has these. Bring each to Windows, TDD first, in `Cueline.Core` and `Cueline.Checks`. Read the Mac file and its checks in `mac/Sources/PresenterChecks/` before writing the Windows one, and keep the same behaviour and the same user-facing words. The user's own Mac hand tests are in `docs/TESTING.md`; write the Windows ones into `windows/VERIFY.md`. Do not paste the content of the user's real chats into any report or commit. Do not delete or edit the user's real chats. Run real assistants from an empty scratch folder with a clean environment.
+
+**Shared page, already done: do not rebuild.** `mac/web/ask.js` (the `formatAnswer` list drawing and the scroll helpers), `mac/web/strip.js` (the `scroll(dir)` hook for the back and forward keys) and `mac/web/strip.css` are shared. The page draws steps and bullets, scrolls a long answer, and closes the card at the top or bottom, with nothing more for the native side to send. Check it looks right in WebView2, and that the back-a-line and forward-a-line keys reach the page while an answer card is up.
+
+**Port these Mac files** (`P` = `mac/Sources/PresenterCore/`, `A` = `mac/Sources/CuelinePresenter/`):
+
+| Mac file | What it holds | Windows notes |
+|---|---|---|
+| `P/AskPrompt.swift` | The new rules text: 3 short spoken sentences by default, at most 8 numbered one-line steps when asked for steps, pointers or how to do something, no headings, bold, tables or code blocks | Copy the text exactly. The Mac check pins phrases of it. |
+| `P/Assistant.swift` | `Assistant` (Claude Code, Codex (ChatGPT), Antigravity (Gemini)): display and short names, binary names, time limits 30, 45 and 60 s, the Faster and Smarter model mapping, argument builders, the child environment (also drop `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `GEMINI_API_KEY`, `GOOGLE_API_KEY`, `GOOGLE_GENAI_USE_VERTEXAI`), the stdin text | Binary names on Windows: `claude.exe` or `claude.cmd`, `codex.cmd` or `codex.exe` (a global npm install gives `%APPDATA%\npm\codex.cmd`), `agy.exe` or `agy.cmd`. Look in the usual folders, then on PATH (`where`), and put the found binary's own folder first on PATH (Codex from npm or nvm needs `node` beside it). Pass every flag as its own argument. Do not go through `cmd /c` with string-joined text. |
+| `P/ChatPlan.swift`, `P/CallChats.swift` | `ChatRef`, `ChatPlan.make` (continue, fork, save, name, folder, include earlier Asks), `openLaterCommand`, and which chat the call keeps and when | Pure logic: port as is. The open-later commands: `cd "<folder>" && claude --resume <id>` becomes the PowerShell form `cd "<folder>"; claude --resume <id>`, and `codex resume <id>` and `agy --conversation <id>` stay. Say in the report which shell form you used. |
+| `P/AnswerStreams.swift`, `P/ClaudeStream.swift` | Codex `exec --json` lines, Antigravity stream-json lines and Claude's stream, all giving the same events, plus the new session id event (`.session`) | Pure: port as is, with the same recorded-line fixtures. |
+| `P/ChatFolder.swift`, `A/ClaudeChatFolder.swift` | A Claude chat's own folder (its first `cwd`), looked up by chat id | Claude chats are under `%USERPROFILE%\.claude\projects\<folder-key>\<session-id>.jsonl`. Claude only resumes a chat from the folder it started in, so a picked chat runs there when the folder still exists. |
+| `P/ChatLists.swift`, `P/ChatPicker.swift`, `A/ChatFinder.swift` | The pure parsers for the three chat lists (newest first, at most 25, titles cut to 60 characters) and the Settings pop-up fill; the app side reads the files | Claude: `%USERPROFILE%\.claude\projects\*\*.jsonl` (read at most the first and last 64 KB of each file). Codex: `%USERPROFILE%\.codex\session_index.jsonl` (the last line for an id wins). Antigravity: the SQLite file `%USERPROFILE%\.gemini\antigravity-cli\conversation_summaries.db`, opened read only (use `immutable=1` if the write-ahead log cannot be read). Check these paths on the PC first and say in the report if one differs. A Windows pop-up must not drop items that share a title. |
+| `P/CommandCapture.swift` | Run a short command, read its output and kill the whole process tree on a time limit | Use a Job Object. This is how binary lookup and version checks stay from leaking a process. |
+| `A/AssistantRunner.swift`, `A/AssistantProcess.swift`, `A/AskChats.swift`, `A/AskCheck.swift` | Finding and running each assistant, reading its stream, the call's chat bookkeeping, and the `--ask-check` mode | Working folder `%LOCALAPPDATA%\Cueline\ask` for all three, except a picked Claude chat (its own folder). Keep the Mac's decisions: Codex always runs with `-m gpt-6-luna`; Antigravity's prompt is a `-p` argument; a call's chat is kept only after a whole answer; Antigravity always continues the call's own conversation. Extend `--ask-check` with `--assistant`, `--save`, `--twice` and `--chat <id>`, and run it for all three, as the Mac report did. |
+| `P/Settings.swift` | `askAssistant`, `askSaveChats`, `askChats` (the picked chat per assistant), read leniently | Old settings files must still load. |
+| `A/SettingsAsk.swift`, `A/SettingsChats.swift` | The Ask section: the Assistant pop-up, Check connection, the Chat pop-up, "Save calls as chats", the "This call is saved." line with a Copy button, and the two notes | Rename the section "Ask" and the Keys row "Ask". Keep the words. |
+| `A/SettingsStripPlugins.swift`, `P/PluginInstall.swift`, `A/PluginInstaller.swift` | "Codex plugin" and "Antigravity plugin" rows with an Add button and a status line; `codex mcp add cueline -- <helper>` and `agy mcp add cueline <helper>`; added or not is read from `codex mcp list --json` and `agy mcp list` | Use "the Windows helper path": the absolute path of the `cueline-mcp` helper the Windows app installs (Part 3). Do not invent a path. The Add button does not edit Codex's config. Removing is `codex mcp remove cueline` and `agy mcp remove cueline`. Test the Add in a scratch `CODEX_HOME` and a scratch Antigravity home if you can, and ask the user before adding to their real ones. |
+
+**Behaviour to match exactly:**
+
+- A call starts at launch and when another script is loaded. It restarts when the assistant, the picked chat or the save switch changes. The default behaviour with nothing changed is Claude Code, nothing saved, no picked chat, and the last 5 exchanges in memory.
+- Claude Code and Codex fork a picked chat, so the original is unchanged. Antigravity adds to it.
+- The call's chat is recorded only after a finished answer, never a cut-off or failed one.
+- Sign-in failures name the assistant and say how to sign in (the Mac wording is in `P/Assistant.swift` and `P/AskSession.swift`). Claude's not-signed-in text is "Claude Code is not signed in. Open Terminal, run claude and type /login." On Windows say "Open a terminal" if you change it, and tell the user.
+- Cueline itself writes no transcript or answer to disk. A chat is kept only by the assistant.
+- The Windows app shows nothing new in the strip unless the native side asks for it.
 
 ## Rules (on top of `windows_handoff.md` section 4)
 
@@ -85,7 +116,7 @@ The native side:
   - Keep files around 300 lines.
   - Commit in small steps on `feat/presenter-windows-ask`.
 - **Pushing and publishing:** push your branch when done. Ask the user before merging into `feat/presenter`, and before uploading release files.
-- **Things the Mac may still change:** the Mac may add answer formatting (steps as pointers, longer answers) and an option to save or continue Claude Code chats. If those have landed on `feat/presenter` when you start, include them. Otherwise leave them out.
+- **Answer formatting, chats, assistants and the plugin rows have landed on the Mac** (12 Dec 2026). Build them as Part 4 says.
 
 ## Verify and report
 
@@ -107,7 +138,9 @@ The native side:
   - Claude Code signed out;
   - Wi-Fi off, where the strip keeps working;
   - a paused strip stays paused;
-  - the plugin from Claude Code.
+  - the plugin from Claude Code, Codex and Antigravity;
+  - steps as a numbered list, scrolled with the back-a-line and forward-a-line keys;
+  - continuing a chat, saving a call and opening it later, with each assistant.
 - **When done, tell the user:**
   - what works;
   - what differs from the Mac, and why;

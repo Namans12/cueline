@@ -21,15 +21,37 @@ Default keys, which work while any app is in front (change them in Settings, Key
 
 Choose Follow my voice under Mode in the menu and the strip moves word by word as you read. When you say a line's last word, the next line comes up at once, ready to read; words and lines ease into place (no motion if Reduce motion is on in System Settings, Accessibility). It asks for the microphone and speech recognition the first time. Speech is recognised on this Mac only (Apple's SpeechAnalyzer on macOS 26 and later, otherwise SFSpeechRecognizer with on-device recognition required); it never falls back to a server, and if your language has no on-device speech the strip says so and stays on Steady pace. The first time you use a language, macOS may need the internet once to download its speech model; after that it works offline. Pause with the pause key or the pill: the microphone stops until you resume. Settings, Speech language lists only languages this Mac can recognise on-device. To see what voice mode would use without starting it: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --speech-check`.
 
-## Ask Claude
+## Ask
 
-Press Ask on the strip (or Control-Option-A) while you are on a call and a question comes up. Cueline listens, then Claude answers on the strip, using the nearby lines of your script. Ask needs macOS 26 or later; on older macOS the rest of Cueline works as before and Settings says so.
+Press Ask on the strip (or Control-Option-A) while you are on a call and a question comes up. Cueline listens, then your assistant answers on the strip, using the nearby lines of your script. Ask needs macOS 26 or later; on older macOS the rest of Cueline works as before and Settings says so.
 
-The strip has two Ask icons. The caller icon hears only the call. The mic icon hears the call and you. Switch between them on the strip, in the menu bar menu (Caller only, Caller and me) or in Settings, Ask Claude, Hears; all three stay in step.
+The strip has two Ask icons. The caller icon hears only the call. The mic icon hears the call and you. Switch between them on the strip, in the menu bar menu (Caller only, Caller and me) or in Settings, Ask, Hears; all three stay in step.
 
-What is sent, and when: only when you press Ask, the words heard and the nearby lines of your script go to Claude, through your own Claude Code. Audio never leaves this Mac; it is turned into words on the Mac. Follow-up Asks remember the last 5 questions of the call so you can say "and what about the second one?". That memory lives only in the app: nothing is saved to disk or to Claude Code's history, and it is cleared when you quit or load another script.
+### Which assistant
 
-Claude Code must be installed and signed in; Cueline uses that login and never asks for an API key. In Settings, Ask Claude, press Connect to Claude to check it. It shows `Connected (Claude Code <version>)`, or what is wrong. Answers can be Faster (a quicker, lighter model) or Smarter (slower, more careful), also in that section.
+In Settings, Ask, the Assistant pop-up chooses who answers. Each one uses your own login, and Cueline never asks for an API key:
+
+- **Claude Code** (the default). Must be installed and signed in. If it says it is not signed in, open Terminal, run `claude` and type `/login`.
+- **Codex (ChatGPT).** Must be installed and signed in with ChatGPT (`codex login`). Answers arrive whole rather than word by word.
+- **Antigravity (Gemini).** Must be installed (`agy`) and signed in with Google. It is slower, about 7 to 16 seconds.
+
+Press Check connection to check the chosen one. It shows `Connected (Claude Code <version>)`, or what is wrong. Antigravity keeps the short chat that check makes. Answers can be Faster (a quicker, lighter model) or Smarter (slower, more careful), also in that section.
+
+### Answers as steps or pointers
+
+By default answers are short and spoken: up to three sentences. Ask for steps, pointers or "how do I", and you get up to 8 numbered one-line steps, drawn as a real list. A long answer is never cut: it shrinks, then scrolls. While an answer is up, Control-Option-Up and Down scroll it by about two lines, and the same key closes the card when it is already at the top or the bottom. A small down arrow shows while there is more below.
+
+### Chats
+
+- **Continue a chat.** In Settings, Ask, the Chat pop-up lists your 25 most recent chats for the chosen assistant (read from your own Claude Code, Codex or Antigravity chat store when Settings opens; nothing is sent anywhere). Pick one and every Ask sees that chat's history. Claude Code and Codex branch it, so your original chat stays as it was. Antigravity has no branch: your Asks are added to the chat itself. The pick stays across restarts. "New chat each call" is the default.
+- **Save calls as chats.** Tick "Save calls as chats" and each call is kept by the assistant as one chat. A call starts when Cueline opens or you load another script, and starts again when you change the assistant, the picked chat or this switch. Claude Code names it "Cueline call, 12 Dec 14:05".
+- **Open it later.** Once a call has a chat, Settings shows "This call is saved." and a Copy button for the command: `cd "<folder>" && claude --resume <id>` (Claude Code), `codex resume <id>` (Codex) or `agy --conversation <id>` (Antigravity). A chat is recorded only after a whole answer arrives.
+- **Antigravity always keeps its chats**, so each call is one conversation whether or not the switch is on.
+- A long chat makes the first word slower and uses more of your plan.
+
+### What is sent, and when
+
+Only when you press Ask, the words heard and the nearby lines of your script go to the assistant you chose, through your own login. Audio never leaves this Mac; it is turned into words on the Mac. Follow-up Asks remember the last 5 questions of the call so you can say "and what about the second one?". That memory lives only in the app. Cueline itself writes no transcript or answer to disk; a chat is kept only by the assistant, and only when you turn on "Save calls as chats" or pick an Antigravity chat. With the defaults (Claude Code, nothing saved, no chat picked), nothing is kept anywhere, and the memory is cleared when you quit or load another script.
 
 macOS asks for permission the first time. System Audio Recording is needed to hear the call, and Microphone for the mic icon. While Ask records system audio macOS shows a purple dot in the menu bar, and an orange dot while the microphone is open. Both go away when Ask stops listening.
 
@@ -39,18 +61,24 @@ With the mic icon, Bluetooth earbuds switch to call quality while Ask listens, s
 
 Press the key (default Control-Option-A) to start listening and press it again to get the answer. Holding it for about a second cancels instead.
 
-## Claude plugin
+Hand tests for all of this are in [docs/TESTING.md](../docs/TESTING.md).
 
-A small Claude Code plugin lets you say, in Claude Code, "put these three talking points on my strip" or "load this script". It gives Claude Code three tools: `show_on_strip` (an Answer card with your text), `load_script` (a new script on the strip, as a drop does) and `strip_status` (script name, line and mode). Cueline must be open; if it is not, the tools say so. The live answers during a call do not need the plugin.
+## Plugin for Claude Code, Codex and Antigravity
 
-Install it in Settings, Claude plugin, by pressing Install. It runs the same two commands you can run yourself (your own Claude Code login, no API key):
+A small plugin lets you say, in Claude Code, Codex or Antigravity, "put these three talking points on my strip" or "load this script". It gives the assistant three tools: `show_on_strip` (an Answer card with your text), `load_script` (a new script on the strip, as a drop does) and `strip_status` (script name, line and mode). Cueline must be open; if it is not, the tools say so. The live answers during a call do not need the plugin.
 
-```bash
-claude plugin marketplace add Namans12/cueline#feat/presenter --sparse .claude-plugin claude-plugin
-claude plugin install cueline@cueline
-```
+- **Claude Code:** Settings, Claude plugin, press Install. It runs the same two commands you can run yourself (your own Claude Code login, no API key):
 
-Then start a new Claude Code session and run `/mcp`: `cueline` should show as connected. Cueline puts the small helper the plugin starts at `~/Library/Application Support/Cueline/cueline-mcp` each time it opens, and talks to it through a socket in that folder that only you can read. The plugin's files are in [claude-plugin/](../claude-plugin/README.md).
+  ```bash
+  claude plugin marketplace add Namans12/cueline#feat/presenter --sparse .claude-plugin claude-plugin
+  claude plugin install cueline@cueline
+  ```
+
+  Then start a new Claude Code session and run `/mcp`: `cueline` should show as connected.
+- **Codex and Antigravity:** Settings, press Add on the Codex plugin or Antigravity plugin row. It runs `codex mcp add cueline -- <helper>` or `agy mcp add cueline <helper>`. Start a new session to use it. Codex asks before each strip tool call; to stop that, see the optional config line in the plugin README.
+- **Take it away:** `codex mcp remove cueline`, `agy mcp remove cueline`, or `claude plugin uninstall cueline@cueline` then `claude plugin marketplace remove cueline`.
+
+Cueline puts the small helper at `~/Library/Application Support/Cueline/cueline-mcp` each time it opens, and talks to it through a socket in that folder that only you can read. The plugin's files and the by-hand steps are in [claude-plugin/](../claude-plugin/README.md).
 
 ## Installing on another Mac
 

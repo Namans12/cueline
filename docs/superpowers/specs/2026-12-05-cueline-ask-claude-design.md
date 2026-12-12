@@ -353,3 +353,36 @@ What differs from, or was added to, the design above. Everything else was built 
   `claude plugin validate` runs pass.
 - Not run here: a real call with a second person, and the signed-in and signed-out Claude Code cases. They are on
   the hand-test list in the task report.
+
+## As built, 12 Dec 2026
+
+On 12 Dec 2026 the user asked for four more things: answers as steps or pointers, continuing an existing chat and
+saving each call as a chat, Codex and Antigravity as assistants, and the strip plugin in both. They are built on the
+Mac. The design that was followed is the "Design (binding)" section of
+`docs/superpowers/plans/2026-12-12-cueline-chats-and-assistants.md`. The rulings and what changed while building are in
+`.superpowers/sdd/2026-12-12-cueline-chats-and-assistants/` (`progress.md` and `task-1-report.md` to
+`task-6-report.md`). The user's own checks are in `docs/TESTING.md`. What this document says above about "no chats saved"
+and "plain text only" is now true only for the defaults.
+
+What differs from the 5 Dec text above:
+
+- **Rules and card.** The rules give 3 short spoken sentences by default and at most 8 numbered one-line steps when
+  asked for steps, pointers or how to do something. The card draws numbered and bulleted lists. A long answer scrolls
+  (Control-Option-Up and Down, which close the card at the top or bottom); there is no "..." cut.
+- **Assistants.** `Assistant` is Claude Code, Codex (ChatGPT login) or Antigravity (Google login). Codex always runs
+  with `-m gpt-6-luna` because the user's config default is refused on a ChatGPT login, and is found through the login
+  shell (`zsh -lic`) or nvm folders. Codex answers arrive whole. Antigravity's prompt is a `-p` argument (it reads no
+  stdin). Time limits: 30, 45 and 60 seconds.
+- **Chats.** A picked chat is continued: Claude Code and Codex fork it, Antigravity adds to it (no fork, and it always
+  keeps its chats, so a call is one conversation whether or not "Save calls as chats" is on). A call's chat is recorded
+  only after a whole answer. A call restarts at launch, on a new script, and when the assistant, picked chat or save
+  switch changes. Claude resumes a picked chat from that chat's own folder. The chat list is the 25 most recent, read
+  from each assistant's own store, only when Settings opens or the assistant changes.
+- **Plugin.** Settings has Add rows for Codex and Antigravity (`codex mcp add`, `agy mcp add`); the Claude Code row
+  still installs the marketplace plugin. The Add button does not change Codex's approval setting.
+- **Sign-in wording.** Claude's not-signed-in text is now "Claude Code is not signed in. Open Terminal, run claude and
+  type /login.", and an expired login ("OAuth session expired") maps to it. The earlier wording elsewhere in this
+  document is out of date.
+- **Not yet run for real:** Claude Code's continue, fork and save paths (its login on the Mac was expired on 12 Dec);
+  they are checked through argument builders and recorded streams. Codex and Antigravity were run for real.
+

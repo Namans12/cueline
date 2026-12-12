@@ -1,0 +1,122 @@
+# Hand tests for Ask: pointers, chats and assistants
+
+These are your own checks for what was added on 12 Dec 2026. Do them on the latest build (`./mac/build.sh`, then open `mac/build/Cueline.app`). Keep the strip on a script. They take about 30 minutes. Do them in order: check 1 unlocks checks 5 and 6.
+
+The older 15 hand tests (a real Teams call, hiding in a share and so on) are in the appendix of `ask_handoff.md`. They are still open.
+
+A few words used below:
+
+- Settings is the window you open by clicking the Cueline logo on the strip.
+- Ask is the pill on the strip, or Control-Option-A. Press it once to listen and again to send.
+- A "call" is everything you Ask between launching Cueline (or loading a new script) and the next time that happens.
+
+## 1. Sign Claude Code back in
+
+Claude Code's login on this Mac has expired, so Ask through Claude shows "Claude Code is not signed in. Open Terminal, run claude and type /login."
+
+Do:
+1. Open Terminal. Run `claude`.
+2. Type `/login` and finish the sign-in in the browser. Then type `/exit`.
+3. Run `claude -p "Reply OK"`.
+
+You should see: `OK` printed in Terminal. Then in Settings, Ask, set Assistant to Claude Code and press Check connection. It says "Connected (Claude Code 2.1.292)" or a newer number.
+
+Note: the Claude paths for continuing a chat and saving a call have only been checked on paper. Checks 5 and 6 are the first real runs. Tell the next agent if they fail.
+
+## 2. The plugin in Claude Code
+
+The plugin is already installed here (`cueline@cueline`). Cueline must be open.
+
+Do: start a new Claude Code session. Type: `Use the cueline tools: show 'Hello from Claude' on my strip, then load a script called plugin-test.md that says 'First line. Second line.', then tell me the strip status.`
+
+You should see:
+- a card on the strip that says "Hello from Claude" (close it with Control-Option-Up or Down);
+- the strip now showing "First line. Second line.";
+- Claude's reply naming plugin-test.md and a line number, as in "plugin-test.md, line 1 of 2, Steady pace, playing".
+
+Then quit Cueline (menu bar icon, Quit) and ask Claude Code for the strip status again.
+
+You should see: it says Cueline is not running. Open Cueline again before the next check. Reload your real script after this (the test one replaced it).
+
+## 3. The plugin in Codex and in Antigravity
+
+Do:
+1. In Settings, Ask, find the "Codex plugin" row. Its status should say "Added. Start a new Codex session to use it." (It was added on this Mac. If it says "Not added", press Add.) Do the same for the "Antigravity plugin" row.
+2. Start a new Codex session in Terminal with `codex`. Type: `Use the cueline tools: show 'Hello from Codex' on my strip, then tell me the strip status.`
+3. Codex asks before it runs each tool. Approve each one.
+4. Start Antigravity with `agy` and type: `Use the cueline tools: show 'Hello from Antigravity' on my strip, then tell me the strip status.`
+
+You should see: in each case a card with that text on the strip, and a reply that names your script and its line. Then, for each assistant, quit Cueline and ask only: `Use the cueline tools to tell me the strip status.` It should say Cueline is not running. Open Cueline again.
+
+To stop Codex asking each time, see the optional config line in `claude-plugin/README.md`.
+
+## 4. Pointers: steps as a list
+
+Do:
+1. Open Cueline with a script on the strip. In Settings, Ask, set Assistant to Codex (it works without Claude). Leave Chat on "New chat each call".
+2. Press Ask, say "What are the steps to check access on an Azure resource group?", and press Ask again.
+3. When the answer is up, press Control-Option-Down.
+4. Keep pressing Control-Option-Down.
+
+You should see:
+- the answer as a numbered list, with one short line per step (up to 8), not one big paragraph;
+- no `**` or `#` marks in the text;
+- if the list is longer than the card, it moves up about two lines each press, and a small down arrow shows while there is more below;
+- at the bottom, one more press closes the card.
+
+Then Ask a plain question such as "What is the full form of NASA?". You should see a short spoken answer of up to three sentences, not a list.
+
+## 5. Continue an existing chat
+
+Do:
+1. In Terminal, in any folder, run `claude`. Type: `The codeword is PEAR17. Reply with only OK.` Wait for the reply, then type `/exit`.
+2. In Cueline, Settings, Ask, set Assistant to Claude Code. Open the Chat pop-up (it reads your recent chats when Settings opens, so reopen Settings if the chat is missing). Pick that chat. It is listed by its first message, with the date.
+3. Press Ask, say "What is the codeword?", and press Ask again.
+
+You should see: an answer that says PEAR17. Your original chat in Claude Code is unchanged: run `claude --resume`, pick it, and its last message is still your own "Reply with only OK."
+
+Set the pop-up back to "New chat each call" afterwards.
+
+## 6. Save a call, then open it later
+
+Do:
+1. In Settings, Ask, with Assistant set to Claude Code, tick "Save calls as chats".
+2. Press Ask, say "Remember the codeword MANGO22", and press Ask again. Then Ask a second time: "What was the codeword?"
+3. In Settings, a line says "This call is saved." with a command under it. Press Copy.
+4. Open Terminal and paste. The command looks like `cd "<folder>" && claude --resume <id>`.
+
+You should see: the second answer says MANGO22. In Terminal, Claude Code opens the chat named "Cueline call, 12 Dec 14:05" (your date and time) with both Asks in it.
+
+Then untick "Save calls as chats". Loading another script, or changing the assistant, the chat or this switch, starts a new call, and the saved line goes away.
+
+## 7. The same with Codex and with Antigravity
+
+Codex:
+1. Set Assistant to Codex (ChatGPT). Tick "Save calls as chats". Ask twice, as in check 6.
+2. Press Copy on the saved line and paste it in Terminal. It looks like `codex resume <id>`.
+3. To continue a chat instead, make one first: in Terminal run `codex`, type `The codeword is PLUM9. Reply with only OK.`, then exit. Reopen Settings, pick it in the Chat pop-up, untick Save, and Ask "What is the codeword?".
+
+You should see: both Asks in the resumed Codex chat; PLUM9 in the second case. Codex answers arrive whole rather than word by word, and the first Ask takes a few seconds.
+
+Antigravity:
+1. Set Assistant to Antigravity (Gemini). Settings says Antigravity always keeps its chats.
+2. Ask twice (the save switch can be on or off). Answers take about 7 to 16 seconds.
+3. Press Copy on the saved line. It looks like `agy --conversation <id>`. Paste it in Terminal.
+
+You should see: one conversation with both Asks, whether the switch was on or off. If you pick an existing Antigravity chat, your Asks are added to that chat (there is no copy). Press Check connection once: Settings says it made a short chat in Antigravity. That is expected.
+
+A chat that stops part way or fails is never recorded as the call's chat. That is by design.
+
+## 8. Defaults are unchanged
+
+Do:
+1. In Settings, Ask: set Assistant to Claude Code, set Chat to "New chat each call", and untick "Save calls as chats".
+2. Quit and reopen Cueline.
+3. Ask a question, then a follow-up that needs the first ("and when is that?").
+
+You should see: the answer as before, and the follow-up uses the first exchange. No "This call is saved." line. Nothing new in `claude --resume`. The Keys row in Settings is called "Ask" and still shows Control-Option-A.
+
+## Things worth telling the next agent
+
+- If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in, and the chat id after a branch, have not yet been seen with a real login.
+- If an assistant says "is not installed" though it works in Terminal, say which one.

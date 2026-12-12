@@ -1,46 +1,55 @@
-# Ask Claude: handoff and open questions (6 Dec 2026)
+# Ask: handoff and open questions (12 Dec 2026)
 
-This file is for the next agent working on Cueline Presenter's "Ask Claude during a call" feature, on the Mac or on Windows. Read it first. It has three parts:
+This file is for the next agent working on Cueline Presenter's "Ask during a call" feature, on the Mac or on Windows. Read it first. It has three parts, then an appendix:
 
 1. Where things stand.
-2. The user's last question and the full answer to it, kept exactly as written.
-3. The questions to ask the user before building anything more.
+2. The user's 6 Dec question and the answer to it, kept exactly as written (history; the "not built yet" parts are built now).
+3. The questions, with what is answered and what is still open.
 
-## 1. Where things stand
+The appendix lists the 15 older hand tests. The new hand tests are in `docs/TESTING.md`.
 
-- **Repository:** `https://github.com/Namans12/cueline`, branch `feat/presenter`. On the Mac, the clone lives at `/Users/naman/cueline`.
-- **Ask Claude:**
-  - Phase 1 is Ask on the Mac. Phase 2 is the Claude Code plugin.
-  - Both are built, reviewed and pushed.
-  - Spec: `docs/superpowers/specs/2026-12-05-cueline-ask-claude-design.md`, including its "As built" section.
-  - Plan: `docs/superpowers/plans/2026-12-05-cueline-ask-claude.md`.
+## 1. Where things stand (12 Dec 2026)
+
+- **Repository:** `https://github.com/Namans12/cueline`, branch `feat/presenter`. On the Mac, the clone lives at `/Users/naman/cueline`. The 12 Dec work is committed locally and not pushed.
+- **What the user asked for on 12 Dec, and what is built** (plan: `docs/superpowers/plans/2026-12-12-cueline-chats-and-assistants.md`; per-task reports and rulings: `.superpowers/sdd/2026-12-12-cueline-chats-and-assistants/`):
+  - **Pointers and longer answers** (commit `c0a95f8`). Claude's rules now give short spoken answers by default and up to 8 numbered one-line steps when asked for steps or pointers. The card draws real numbered and bulleted lists. A long answer shrinks, then scrolls; it is never cut with "...". Control-Option-Up and Down scroll it by about two lines, and close it at the top or bottom. The "I don't have your script" opener is gone from the rules.
+  - **Three assistants** (`30de649`, `c1170a0`, `3ed6122`). Ask runs through Claude Code, Codex (the user's ChatGPT login) or Antigravity (the user's Google login). Settings, Ask has an Assistant pop-up and a Check connection button. Faster and Smarter map to a model for each assistant. No API keys.
+  - **Chats** (`de9bcdc`, `a4faf55`). The Chat pop-up in Settings lists the 25 most recent chats of the chosen assistant, or "New chat each call". A picked chat is continued (Claude Code and Codex branch it, so the original is unchanged; Antigravity adds the Asks to it). "Save calls as chats" keeps each call as one chat. Once a call has a chat, Settings shows "This call is saved." with a Copy button for the command that opens it later. The picked chat stays picked across restarts.
+  - **The strip plugin in Codex and Antigravity** (`578a106`). Settings has "Codex plugin" and "Antigravity plugin" rows with an Add button, next to the Claude one. They were added on this Mac, as the user asked. `claude-plugin/README.md` has the by-hand and remove commands.
 - **Build and run the Mac app:**
   - Build: `./mac/build.sh`. It writes `mac/build/Cueline.app`.
   - Run: `open mac/build/Cueline.app`.
-  - Self-check: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --self-check`.
+  - Self-check: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --self-check` (`level=499`, `sharingType=none`).
 - **Checks:**
-  - `cd mac && swift run PresenterChecks`, which gives 113 ok.
-  - `for f in tests/*.test.js; do node "$f"; done`.
-- **Windows:** `windows_prompt.md` is the prompt for the Windows agent. It covers catching up with the Mac and building Ask Claude and the plugin.
-- **Done on 6 Dec:**
-  - Rebuild and bundle self-check (hidden from capture).
-  - Signatures.
-  - A real Ask: about 1 s to the first word.
-  - A plugin round trip with the running app.
-  - Settings now scrolls when the window is shorter than its contents.
-- **Not done:**
-  - The user's 15 hand tests, listed in full in the appendix at the end of this file.
-  - The real plugin Install, which waits for the user's yes.
-  - Answer formatting.
-  - Chat history.
+  - `cd mac && swift run PresenterChecks`, which gives 183 ok.
+  - `for f in tests/*.test.js; do node "$f" || break; done`.
+  - Real runs through `CuelinePresenter --ask-check "<question>" [--assistant codex|antigravity] [--save] [--twice] [--chat <id>]`.
+- **Windows:** `windows_prompt.md` is the prompt for the Windows agent. It now has a Part 4 that brings the 12 Dec work to Windows.
+- **Claude Code's login is expired on this Mac.** Any `claude -p` fails with an "OAuth session expired" message, and Ask through Claude shows "Claude Code is not signed in. Open Terminal, run claude and type /login." The user must run `claude`, then `/login`, once. Until then:
+  - Claude's continue-a-chat (`--resume`, `--fork-session`), save-a-call (`-n`, the session id from the stream) and chat-folder paths are built and checked through the argument builders and recorded streams, but have never run against a real Claude. The first checks in `docs/TESTING.md` (1, 5, 6) cover them. A fork's session id is the part most likely to surprise.
+  - Codex and Antigravity were run for real (new chat, continue, fork, save, open-later commands, recall of a codeword).
+- **Codex and Antigravity facts that are easy to forget:**
+  - Codex always runs with `-m gpt-6-luna`. The user's config default model is refused on a ChatGPT login. It is found through the login shell (`zsh -lic`, because nvm is set up in `~/.zshrc`) or the nvm folders. Answers arrive whole, not word by word. Fork and resume work from another folder.
+  - Antigravity has no fork. Continuing a chat adds the Asks to it. It always keeps its chats, so each call uses one conversation whether or not "Save calls as chats" is on, and Check connection makes a short chat. It is slower (about 7 to 16 seconds). Its prompt is a command-line argument, because `agy -p -` does not read stdin.
+  - A call's chat is recorded only after a finished answer, never a cut-off or failed one. A call restarts at launch, on a new script, and when the assistant, the picked chat or the save switch changes.
+  - Open-later commands: Claude `cd "<folder>" && claude --resume <id>`; Codex `codex resume <id>`; Antigravity `agy --conversation <id>`.
+  - Codex asks before each strip-plugin tool call in an interactive session. In `codex exec` (no one to ask) it refuses unless `[mcp_servers.cueline]` has `default_tools_approval_mode = "approve"`. The Add button does not edit `~/.codex/config.toml`.
+- **Test chats left behind:** the agents made a few short test chats (codewords such as MANGO7, PLUM42, FIG88, LIME55, KIWI31, and "OK" chats) in the user's Codex and Antigravity lists while testing. No real chat was read into a report, changed or deleted.
+- **Not verified yet:**
+  - Everything in `docs/TESTING.md` by hand, including the real Control-Option scrolling keys (the page was checked in a browser, not with the real keys in the app) and clicking the new pop-ups and Copy button in a live Settings window.
+  - A strip call from Codex or Antigravity with Cueline running (only the not-running answer was seen from Codex).
+  - The 15 older hand tests and the Bluetooth check (appendix).
+- **Known small things:** the down-arrow "more" mark can overlap the last words of a scrolling answer; a picked chat that was deleted shows the assistant's own error; the Chat list is read when Settings opens; Antigravity's own check chat cannot be hidden from its list; `strip.js`, `tests/presenter-ask.test.js` and `AskController.swift` are a little over 300 lines.
 
-## 2. The user's last question and the answer, exactly as written
+## 2. The user's 6 Dec question and the answer, exactly as written (history)
 
 ### The user asked
 
 > Yes, rebuild. Also, some of the things that I wanted is, can you share me the details of which Claude code it's connected to, and whether me asking any questions or anything, it's storing them in a chat so I can continue with them in Claude code or not. And if it can pick up from an existing chart, so if I have done a chart somewhere in Claude code and I want that chart's information or history, so that whenever I ask questions, it refers to that and it has all the history so it can answer questions accordingly. So, are all these things done and everything? Don't start anything, just give me answers to that so then I can eventually have it picked up accordingly whenever I want. And also, if you can do check whether everything has been pushed properly to branch and everything is done after you're done with your rebuilding and everything. So I have the rebuilding application and all those things, and a prompt for Windows with all the things from previous and now. So the Windows app can also pick it up and start with this accordingly. And also, one of the things I noticed is that when I asked it to give information, it's just giving a limited lines for any question, and when I asked it to give me that steps in pointers, it was not able to do that. So can you look into that also, and check for the formatting? If, let's say, ask something and if I want those things in pointers, let's say steps to open some particular thing in cloud, or just having fast information at my fingertips. Let's say I want to check the management access for Azure resource groups. So, I just speak and it listens and gives me answers and pointers and all. So, accordingly, if those things can be done, just check into it if it's doing it. And if not, what's the proposed solution for that? Don't start with any development. I just need you to do the rebuilding and that. And then eventually just get it handled accordingly.
 
-### The answer
+### The answer (6 Dec)
+
+Since then, pointers, chats, Codex and Antigravity are built (section 1). What this answer says is "not built yet" is built now; the rest is kept as it was.
 
 (The repo then lived at `/Users/naman/Documents/ChatGPT/cueline`. It has since moved to `/Users/naman/cueline`.)
 
@@ -86,80 +95,27 @@ It also says to include formatting and chat history if those land on the Mac fir
 
 The plugin is already proven working with the app; Install just makes it permanent in your Claude Code.
 
-## 3. Questions to ask the user before building more
+## 3. Questions: what is answered and what is open
 
-Ask these one at a time, in this order. Each answer changes what gets built. Recommendations are marked; the user decides.
+Questions 1 to 6 and 10 were answered by the user's 12 Dec request (they asked for pointers, chat continuing, saved calls, Codex and Antigravity, and the plugin in all three) or by the rulings in the 12 Dec ledger. They are listed so nobody asks them again. Questions 7, 8 and 9 are still open. Ask the open ones one at a time. Recommendations are marked; the user decides.
 
-1. **Pointers and longer answers: build this first?**
-   - (Recommended) Yes: build it.
-   - Not now.
+### Answered
 
-   It covers three pieces:
-   - Claude's rules change to short spoken answers by default, and up to about 8 numbered one-line steps when asked for steps or pointers, or asked how to do something. The "I don't have your script" opener goes.
-   - The card draws real numbered and bulleted lists.
-   - Control-Option-Up and Down scroll a long answer instead of cutting it with "…".
+1. **Pointers and longer answers: build this first?** Yes. Built (section 1).
+2. **Answer style.** Default taken: Auto. Claude picks spoken or pointers from the question. There is no Spoken, Pointers or Auto setting.
+3. **How many lines may an answer use?** Default taken: about 8 steps, and a longer answer scrolls. Smarter and Faster use the same limits.
+4. **Chat history: which one?** Both, as the user asked on 12 Dec: pick an existing chat (branched for Claude Code and Codex, added to for Antigravity) and save each call as a chat. Both are off by default, which keeps today's behaviour (the last 5 exchanges in memory, nothing saved). Settings tells the user that a long chat makes the first word slower and uses more of their plan, and that Antigravity always keeps its chats.
+5. **Where does the picker live?** Default taken: a list of the 25 most recent chats in Settings, Ask, and the chosen chat stays chosen across restarts.
+6. **Plugin install.** Claude Code: already installed on this Mac (`cueline@cueline` 0.1.0, user scope). Codex and Antigravity: added on this Mac because the user asked for the connection. To undo: `codex mcp remove cueline`, `agy mcp remove cueline`, and for Claude `claude plugin uninstall cueline@cueline` then `claude plugin marketplace remove cueline`.
+10. **Windows.** The Mac has pointers, chats and assistants first, so `windows_prompt.md` Part 4 brings them over in one go. Has the Windows agent been given the prompt? That is the only open part.
 
-2. **Answer style:**
-   - (Recommended) Auto: Claude picks spoken or pointers from the question.
-   - Add a Settings choice: Spoken, Pointers or Auto.
-   - Always pointers.
-
-3. **How many lines may an answer use?**
-   - (Recommended) About 8 steps, scrollable.
-   - Up to the strip's height only.
-   - No limit, scroll everything.
-
-   A follow-up for this question: should Smarter (Sonnet) allow longer answers than Faster (Haiku)?
-
-4. **Chat history: which one, if any?**
-   - Save each call as a named Claude Code chat (for example "Cueline call, 6 Dec") that the user can open later with `claude --resume`.
-   - Let the user pick an existing Claude Code chat in Settings, so every Ask runs as a branch of it with its full history. The original chat stays unchanged (`--resume <id> --fork-session`).
-   - Both.
-   - Neither: keep today's behaviour, which is the last 5 exchanges in memory only, with nothing saved.
-
-   Tell them before they choose:
-   - A long chat makes the first word slower and uses more of their Claude usage.
-   - Saving means the heard call text is stored on disk by Claude Code.
-   - Chats belong to the folder they started in, so continuing a chat from another project needs a quick test first.
-
-5. **If they pick an existing chat: where should the picker live?**
-   - (Recommended) A list of recent Claude Code chats in Settings, Ask section.
-   - Paste a session id.
-
-   A follow-up for this question: should the chosen chat stay chosen across app restarts?
-
-6. **Plugin install:** may the agent run Install on the Mac now? It runs:
-
-   ```bash
-   claude plugin marketplace add Namans12/cueline#feat/presenter --json --sparse .claude-plugin claude-plugin
-   ```
-
-   ```bash
-   claude plugin install cueline@cueline --json
-   ```
-
-   It adds the plugin to the user's Claude Code at user scope. To undo it, run `claude plugin uninstall cueline@cueline`, then `claude plugin marketplace remove cueline`.
+### Still open
 
 7. **Old test file in git history:** the first commit (`d6b4c48`) on the public branch contains a test file with the user's Claude Code skill and plugin names, session ids and org overage setting. It holds no passwords, tokens, email or real paths. The current version is trimmed.
    - (Recommended) Leave the history alone.
    - Rewrite the history and force-push to scrub it.
 
-8. **Hand tests:** has the user run the 15 hand tests and the Bluetooth check on the latest build? If not, offer to walk through them one at a time. Their outline:
-   1. a real Teams call on speakers;
-   2. the same call on headphones;
-   3. the caller icon;
-   4. first-run permissions;
-   5. hidden in a share and a recording;
-   6. hold to cancel while listening;
-   7. nothing heard;
-   8. a follow-up;
-   9. a general question;
-   10. Faster and Smarter;
-   11. Claude Code signed out;
-   12. Wi-Fi off;
-   13. a paused strip stays paused;
-   14. the plugin from Claude Code;
-   15. older macOS.
+8. **Hand tests:** has the user run the new checks in `docs/TESTING.md`, the 15 older hand tests and the Bluetooth check on the latest build? If not, offer to walk through them one at a time. Start with check 1 of `docs/TESTING.md` (sign Claude Code back in). The 15 older tests are in the appendix.
 
    Bluetooth check: Follow my voice on, the mic icon and the Buds, two Asks in a row, then check that voice following picks up again.
 
@@ -171,10 +127,9 @@ Ask these one at a time, in this order. Each answer changes what gets built. Rec
 
    Then rerun PresenterChecks. Also grep the repo for `feat/presenter`.
 
-10. **Windows:** has the Windows agent been given `windows_prompt.md`? Should formatting and chat history be built on the Mac first, so Windows copies them in one go?
+## Appendix: the 15 older hand tests, in full
 
-## Appendix: the 15 hand tests, in full
-
+The newer checks (pointers, chats, Codex, Antigravity and the plugin in all three) are in `docs/TESTING.md`.
 
 Do these with the latest build (`./mac/build.sh`, then open it). Keep the strip on a script.
 
@@ -188,9 +143,9 @@ Do these with the latest build (`./mac/build.sh`, then open it). Keep the strip 
 8. Follow-ups: ask a question (press Ask, speak or have them speak, press Ask again to send), then a short follow-up that only makes sense with the first ("and when is that?"). The answer should use the first exchange. Quit and reopen: that memory is gone.
 9. General question: press Ask, say or have them say something your script does not cover ("what is the full form of NASA"), and press Ask again to send. You should get an answer, possibly starting "Not in your script:", and never invented facts about your own company.
 10. Faster and Smarter: in Settings, Ask section, switch the model, then ask the same question under each (press, speak, press again). Faster should answer quicker; Smarter should still work.
-11. Claude Code signed out: sign out in Claude Code (or run `claude /logout`), press Ask. The card should say Claude Code is not signed in and to open it once and sign in. Sign in again and ask once more to confirm recovery.
+11. Claude Code signed out: sign out in Claude Code (or run `claude /logout`), press Ask. The card should say Claude Code is not signed in, and to open Terminal, run claude and type /login. Sign in again and ask once more to confirm recovery.
 12. Wi-Fi off: turn Wi-Fi off, press Ask. You should see a plain error card (no crash), and the strip must keep scrolling and following your voice as before. Turn Wi-Fi on and Ask works again.
 13. Pace and voice: with steady pace paused, press Ask and close the card. The strip should still be paused. With Follow my voice on, it should resume after the card closes.
-14. The plugin from Claude Code: in Settings, press Install for the Claude Code plugin (or run the command in `claude-plugin/README.md` yourself; it uses the `feat/presenter` branch until merged). In Claude Code, ask it to use the cueline tools while the app is running: show a short text on the strip, load a small markdown script, and report the strip status. The text should appear as a card on the strip, the script should replace the current one, and the status should name the script and line. With the app quit, it should say Cueline is not running. (There is no tool to read the script back.)
+14. The plugin from Claude Code: in Settings, press Install for the Claude Code plugin (or run the command in `claude-plugin/README.md` yourself; it uses the `feat/presenter` branch until merged). In Claude Code, ask it to use the cueline tools while the app is running: show a short text on the strip, load a small markdown script, and report the strip status. The text should appear as a card on the strip, the script should replace the current one, and the status should name the script and line. With the app quit, it should say Cueline is not running. (There is no tool to read the script back.) The same check for Codex and Antigravity is in `docs/TESTING.md`.
 15. Older macOS (if you have access): on macOS 14 or 15 the Ask and hearing pills and the Ask Settings section should be absent, with Settings saying "Ask needs macOS 26 or later", and the strip should work as before.
 

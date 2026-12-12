@@ -13,7 +13,7 @@ Cueline Presenter is a desktop teleprompter for presenting on calls. Your script
 
 The app's code is on the [`feat/presenter`](https://github.com/Namans12/cueline/tree/feat/presenter) branch: the Mac app in `mac/` (see [mac/README.md](mac/README.md)) and the Windows app in `windows/` (see [windows/README.md](windows/README.md)).
 
-On a Mac with Claude Code, the [Claude plugin](claude-plugin/README.md) lets Claude put text and scripts on your strip: press Install in Settings, Claude plugin.
+On a Mac, Ask answers questions during a call through your own Claude Code, Codex (ChatGPT login) or Antigravity (Google login), as numbered steps when you ask for them, and can continue one of your chats or save each call as a chat to open later: see [mac/README.md](mac/README.md#ask). The [plugin](claude-plugin/README.md) lets Claude Code, Codex or Antigravity put text and scripts on your strip: press Install or Add in Settings. Hand tests: [docs/TESTING.md](docs/TESTING.md).
 
 ## Quick start
 

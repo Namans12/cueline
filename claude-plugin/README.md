@@ -45,6 +45,7 @@ To take it away again:
 codex mcp remove cueline
 agy mcp remove cueline
 claude plugin uninstall cueline@cueline
+claude plugin marketplace remove cueline
 ```
 
 Codex may ask before it calls an MCP tool. In `codex exec` (no one to ask) the call is refused with "MCP tool call requires approval". To let Codex call the Cueline tools without asking, add this to `~/.codex/config.toml` (Cueline does not change that file for you):
