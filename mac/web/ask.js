@@ -29,6 +29,34 @@
       + `<span class="pill ask${on}" data-act="ask">${on ? icon(a) : '<i class="spark"></i>'}${text}</span>`;
   }
 
+  /**
+   * The answer text -> HTML: `1.` or `2)` lines are one ordered list (keeping their numbers), `-`, `*` or `\u2022` lines one
+   * list of points, any other line a paragraph. `**`, `__` and leading `#` marks are removed. Everything is escaped. Text
+   * that is only partly there (an answer still arriving) is fine: a bare "2" is a paragraph until its words come.
+   */
+  function formatAnswer(text) {
+    const out = [];
+    let list = null;   // { tag, cls, items } while consecutive lines of one kind
+    const flush = () => {
+      if (list) out.push(`<${list.tag} class="${list.cls}">${list.items.join('')}</${list.tag}>`);
+      list = null;
+    };
+    const add = (tag, cls, item) => {
+      if (!list || list.tag !== tag) { flush(); list = { tag, cls, items: [] }; }
+      list.items.push(item);
+    };
+    for (const raw of String(text == null ? '' : text).split(/\r\n|[\r\n\u2028\u2029]/)) {
+      const line = raw.replace(/\*\*|__/g, '').replace(/^\s*#+\s+/, '').replace(/\s+$/, '');
+      if (!line.trim()) continue;
+      let m;
+      if ((m = /^\s*(\d+)[.)]\s+(.*)$/.exec(line))) add('ol', 'steps', `<li value="${m[1]}">${esc(m[2])}</li>`);
+      else if ((m = /^\s*[-*\u2022]\s+(.*)$/.exec(line))) add('ul', 'points', `<li>${esc(m[1])}</li>`);
+      else { flush(); out.push(`<p>${esc(line.trim())}</p>`); }
+    }
+    flush();
+    return out.join('');
+  }
+
   /** view.ask -> the card drawn over the script lines ('' when there is none). Every text is escaped. */
   function renderAskCard(view) {
     const a = view && view.ask;
@@ -41,7 +69,7 @@
     }
     if (a.state === 'answer') {
       return '<div data-k="ask" class="askcard answer" data-act="askClose">'
-        + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa">${esc(a.answer || '')}</div></div>`;
+        + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa">${formatAnswer(a.answer)}</div></div>`;
     }
     if (a.state === 'error') return `<div data-k="ask" class="askcard error" data-act="askClose">${note || '<div class="an">Ask did not work.</div>'}</div>`;
     return '';
@@ -66,22 +94,55 @@
   /**
    * What to do so a whole answer stays readable in the card. `avail`: the card's height; `question`: the space the
    * question takes (0 for none); `heights[k]`: the answer's height at `scales[k]` (biggest first). Order: the question is
-   * dropped first, then the answer steps down the scales, and only at the smallest does it clamp with an ellipsis.
+   * dropped first, then the answer steps down the scales, and only at the smallest does it scroll. It is never cut.
    */
   function fitAnswer({ avail, question, heights, scales }) {
-    if (heights[0] + question <= avail) return { hideQuestion: false, scale: scales[0], clamp: false };
+    if (heights[0] + question <= avail) return { hideQuestion: false, scale: scales[0], scroll: false };
     const hideQuestion = question > 0;
-    for (let k = 0; k < scales.length; k++) if (heights[k] <= avail) return { hideQuestion, scale: scales[k], clamp: false };
-    return { hideQuestion, scale: scales[scales.length - 1], clamp: true };
+    for (let k = 0; k < scales.length; k++) if (heights[k] <= avail) return { hideQuestion, scale: scales[k], scroll: false };
+    return { hideQuestion, scale: scales[scales.length - 1], scroll: true };
   }
 
   /** Whole lines of `lineHeight` that fit in `avail` (at least one), for an ellipsis clamp. */
   const clampLines = (avail, lineHeight) => Math.max(1, Math.floor(avail / lineHeight));
 
+  const SLACK = 1;   // px: within this of an end counts as being at it
+  /** `{ top, scrollHeight, clientHeight }` of a scrolling answer: is there more below what shows? */
+  const moreBelow = e => e.scrollHeight - e.clientHeight > SLACK && e.scrollTop + e.clientHeight < e.scrollHeight - SLACK;
+
+  /** Shows or hides the "more" mark on the card (CSS class `more`) from where its answer is scrolled to. */
+  function showMore(card, aa) {
+    if (moreBelow(aa)) card.classList.add('more'); else card.classList.remove('more');
+  }
+
   /**
-   * Lays the card out after a render (strip.html's fit() calls it): an answer is fitted with fitAnswer, and a note
-   * (listening, thinking, error) is clamped to the card with an ellipsis. `root`: the strip element; `scales`: the
-   * font ladder of the current line. Layout only, so it is checked by eye (the decisions are tested in Node).
+   * A back or forward key on a long answer: `dir` +1 moves down and -1 up by two lines (never past an end), giving
+   * `{ top }`. At the end it is going to (within a pixel), or when nothing overflows, it gives 'close'.
+   */
+  function scrollStep({ top, scrollHeight, clientHeight, lineHeight, dir }) {
+    const max = scrollHeight - clientHeight;
+    if (max <= SLACK) return 'close';
+    if (dir > 0) return top >= max - SLACK ? 'close' : { top: Math.min(max, top + 2 * lineHeight) };
+    return top <= SLACK ? 'close' : { top: Math.max(0, top - 2 * lineHeight) };
+  }
+
+  /** Scrolls the answer card of `root` by a key (see scrollStep). True when it scrolled; false when the key should close the card. */
+  function scrollCard(root, dir) {
+    const card = root && root.querySelector('.askcard.answer'), aa = card && card.querySelector('.aa');
+    if (!aa) return false;
+    const r = scrollStep({ top: aa.scrollTop, scrollHeight: aa.scrollHeight, clientHeight: aa.clientHeight,
+      lineHeight: parseFloat(getComputedStyle(aa).lineHeight) || 20, dir });
+    if (r === 'close') return false;
+    aa.scrollTop = r.top;
+    showMore(card, aa);
+    return true;
+  }
+
+  /**
+   * Lays the card out after a render (strip.html's fit() calls it): an answer is fitted with fitAnswer (a long one
+   * scrolls, with a "more" mark while there is more below), and a note (listening, thinking, error) is clamped to the
+   * card with an ellipsis. `root`: the strip element; `scales`: the font ladder of the current line. Layout only, so it
+   * is checked by eye (the decisions are tested in Node).
    */
   function fitCard(root, scales) {
     const card = root.querySelector('.askcard');
@@ -97,7 +158,8 @@
       const plan = fitAnswer({ avail: card.clientHeight, question: aq ? aq.offsetHeight + GAP : 0, heights, scales });
       aa.style.setProperty('--aa-scale', plan.scale);
       if (plan.hideQuestion) aq.classList.add('hide');
-      if (plan.clamp) clamp(aa, card.clientHeight);
+      if (plan.scroll) aa.classList.add('scroll');
+      showMore(card, aa);
     }
     if (an) {
       const head = card.querySelector('.ah');
@@ -125,5 +187,5 @@
     return self;
   }
 
-  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, fitAnswer, clampLines, fitCard, RADIUS });
+  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, formatAnswer, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
 })();

@@ -95,10 +95,18 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .an, .aq { font: italic 500 calc(var(--font) * .42)/1.4 Inter, -apple-system, system-ui, sans-serif; color: var(--note); }
 .aq { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
 .aa { font: 700 calc(var(--font) * .8 * var(--aa-scale, 1))/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; color: var(--ink); min-height: 0; overflow: hidden; }
+/* An answer is never cut: fitCard shrinks it, then it scrolls (the back and forward keys move it; `scroll` marks that) */
+.aa p { margin: 0 0 .4em; }
+.aa p:last-child, .aa ol:last-child, .aa ul:last-child { margin-bottom: 0; }
+.aa ol.steps, .aa ul.points { margin: 0 0 .4em; padding: 0 0 0 1.5em; }
+.aa ol.steps li, .aa ul.points li { margin: 0 0 .22em; padding-left: .1em; overflow-wrap: anywhere; }
+.aa ol.steps li::marker, .aa ul.points li::marker { color: var(--ink); }
+.aa p { overflow-wrap: anywhere; }
+.askcard.more::after { content: '\25BE'; position: absolute; right: 0; bottom: 0; color: var(--ink); font: 700 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; }
 /* fitCard hides the question with `hide`; the question sets its own display, so this must be as specific as it is */
 .askcard .hide { display: none; }
-/* Ellipsis clamps (fitCard sets --lines): the answer only at its smallest size, notes always when too long */
-.aa.clamp, .an.clamp { display: -webkit-box; -webkit-line-clamp: var(--lines, 2); -webkit-box-orient: vertical; text-overflow: ellipsis; }
+/* Ellipsis clamp (fitCard sets --lines): notes only, when too long */
+.an.clamp { display: -webkit-box; -webkit-line-clamp: var(--lines, 2); -webkit-box-orient: vertical; text-overflow: ellipsis; }
 .askcard.error .an { font-style: normal; font-weight: 600; font-size: calc(var(--font) * .5); color: var(--word); }
 
 /* Voice mode moves in steps (a word, a line), so it eases between them; paint.js slides lines that move.

@@ -178,12 +178,17 @@ func askTextChecks() {
 
     check("rules") {
         let r = AskPrompt.rules
-        for s in ["at most 3 short sentences", "say aloud", "most recent question", "when they cover the question",
-                  "general knowledge", "\"Not in your script:\"", "only when you truly do not know",
+        for s in ["at most 3 short sentences", "say aloud", "most recent question", "whether the caller or the presenter asked it",
+                  "at most 8 numbered steps", "one short line each", "with nothing before or after them",
+                  "Never use headings, bold, tables or code blocks", "when they cover the question",
+                  "general knowledge", "\"Not in your script:\"", "never say that you have no script",
+                  "only when you truly do not know",
                   "Never invent facts about the presenter's company or product", "understand follow-up questions"] {
             precondition(r.contains(s), "rules should mention: \(s)")
         }
         precondition(!r.contains("instead of guessing"), "the old rule sent general questions away")
+        precondition(!r.contains("no lists"), "lists are allowed now, as numbered steps")
+        precondition(!r.contains("question the caller asked"), "the presenter's own question counts too")
         for d in ["\u{2014}", "\u{2013}"] { precondition(!r.contains(d), "the rules have an em or en dash") }
     }
 

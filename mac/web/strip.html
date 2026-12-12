@@ -97,6 +97,7 @@
       post: post,
       now: function () { return performance.now() / 1000; },
       hit: function (x, y) { return document.elementFromPoint(x, y); },
+      scroll: function (dir) { return !!window.PresenterAsk && window.PresenterAsk.scrollCard(el, dir); },
       style: function (v) {
         if (v.textSize != null) root.style.setProperty('--font', v.textSize + 'px');
         Object.keys(v.vars || {}).forEach(function (k) { root.style.setProperty(k, v.vars[k]); });

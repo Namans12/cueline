@@ -121,7 +121,7 @@
    * `hit(x, y)`: the element at a point in page pixels (document.elementFromPoint in the page). The strip's web
    * view takes every mouse event for moving the panel, so Swift reports clicks through `clickAt`.
    */
-  function createController({ render, post, now, style, hit }) {
+  function createController({ render, post, now, style, hit, scroll }) {
     let script = null;             // { title, lines, warnings }
     let steady = null;
     let follower = null;           // voice mode: follows the transcript word for word
@@ -259,9 +259,10 @@
         else if (act === 'askCancel') post({ type: 'askCancel' });
         else if (act === 'askClose') api.askClose();
       },
-      // A key first closes an answer or error card (and goes no further), then moves as usual.
-      back() { if (ask.closable()) api.askClose(); else goto(cur - 1); },
-      forward() { if (ask.closable()) api.askClose(); else goto(cur + 1); },
+      // A key on a long answer scrolls it; at its end, or on a short answer or an error, it closes the card (and goes
+      // no further). Then keys move as usual.
+      back() { if (ask.closable()) keyOnCard(-1); else goto(cur - 1); },
+      forward() { if (ask.closable()) keyOnCard(1); else goto(cur + 1); },
       slower() { step(-0.05); },
       faster() { step(0.05); },
       tick: sync,
@@ -278,6 +279,11 @@
       /** The current line's effective words per minute (null before a script loads). */
       wpm() { return script ? Math.round(script.lines[cur].wpm * factor) : null; },
     };
+
+    function keyOnCard(dir) {
+      if (ask.view().state === 'answer' && scroll && scroll(dir)) return;
+      api.askClose();
+    }
 
     // Voice mode moves with the voice, so pace does not apply there.
     function step(d) {
