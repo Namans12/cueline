@@ -1,6 +1,6 @@
-# Cueline plugin for Claude Code
+# Cueline plugin for Claude Code, Codex and Antigravity
 
-Lets Claude Code put text and scripts on your Cueline strip (the Mac teleprompter that is hidden from screen share).
+Lets Claude Code, Codex and Antigravity put text and scripts on your Cueline strip (the Mac teleprompter that is hidden from screen share).
 
 Tools:
 
@@ -23,6 +23,39 @@ claude plugin install cueline@cueline
 
 Start a new Claude Code session and run `/mcp`; `cueline` should show as connected. Then try "what is on my Cueline strip".
 
+## Codex and Antigravity
+
+The same three tools work in Codex (your ChatGPT login) and Antigravity (your Google login). Easiest: open Cueline, Settings, press Add on the Codex plugin or Antigravity plugin row. Or by hand, with the helper that Cueline copies to `~/Library/Application Support/Cueline/cueline-mcp` each time it opens (open Cueline once first):
+
+```bash
+# Codex
+codex mcp add cueline -- "$HOME/Library/Application Support/Cueline/cueline-mcp"
+codex mcp list
+
+# Antigravity
+agy mcp add cueline "$HOME/Library/Application Support/Cueline/cueline-mcp"
+agy mcp list
+```
+
+`cueline` should show in the list. Start a new Codex or Antigravity session to use it, then try "what is on my Cueline strip".
+
+To take it away again:
+
+```bash
+codex mcp remove cueline
+agy mcp remove cueline
+claude plugin uninstall cueline@cueline
+```
+
+Codex may ask before it calls an MCP tool. In `codex exec` (no one to ask) the call is refused with "MCP tool call requires approval". To let Codex call the Cueline tools without asking, add this to `~/.codex/config.toml` (Cueline does not change that file for you):
+
+```toml
+[mcp_servers.cueline]
+default_tools_approval_mode = "approve"
+```
+
+For one run only, pass `-c 'mcp_servers.cueline.default_tools_approval_mode="approve"'` to `codex exec`.
+
 ## How it works
 
-The plugin's `.mcp.json` starts `~/Library/Application Support/Cueline/cueline-mcp`, a small command-line tool that Cueline copies there each time it opens. The tool passes each request to the running app through a socket in that folder, readable only by you. No network and no API key are involved.
+In Claude Code the plugin's `.mcp.json` starts `~/Library/Application Support/Cueline/cueline-mcp`, a small command-line tool that Cueline copies there each time it opens. The tool passes each request to the running app through a socket in that folder, readable only by you. Codex and Antigravity start the same helper from their own MCP server list. No network and no API key are involved.

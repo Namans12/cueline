@@ -16,6 +16,7 @@ extension SettingsWindow {
         pluginStatus.stringValue = "Looking for the plugin..."
         row("", pluginStatus)
         row("", wrapping("Lets Claude Code put text and scripts on your strip while Cueline is open.", secondary: true))
+        for added in stripPlugins { added.build(in: self) }
 
         Task { [weak self] in   // only reads the list of installed plugins; changes nothing
             let claude = await AssistantRunner.find(.claude)

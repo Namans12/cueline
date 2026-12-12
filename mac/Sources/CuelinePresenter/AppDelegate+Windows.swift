@@ -141,6 +141,7 @@ extension AppDelegate {
     func settingsSnapshot(to url: URL) {
         let s = makeSettingsWindow()
         s.window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(6))   // lets the plugin rows finish looking at what is installed
         guard let v = s.document else { return }   // all of Settings, not only the part that fits the window
         v.appearance = NSAppearance(named: .aqua)
         v.layoutSubtreeIfNeeded()

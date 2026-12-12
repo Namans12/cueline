@@ -52,6 +52,7 @@ import PresenterCore
     let pluginButton = NSButton(title: "", target: nil, action: nil)
     let pluginStatus = NSTextField(wrappingLabelWithString: "")
     var pluginBusy = false   // Install is running, so the first look-up must not overwrite its result
+    let stripPlugins = [StripPluginRow(.codex), StripPluginRow(.antigravity)]   // SettingsStripPlugins.swift
 
     var sliders: [String: NSSlider] = [:]
     var sliderHandlers: [ObjectIdentifier: (Double) -> Void] = [:]
