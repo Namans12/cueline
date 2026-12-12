@@ -93,6 +93,22 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
 
     static func withRules(_ rules: String, _ user: String) -> String { "Instructions:\n" + rules + "\n\n" + user }
 
+    /// Codex answers only, as Claude does with `--tools ""`: the user's own config.toml (MCP servers, notify hooks) and
+    /// rules are not read (the login still works), and every feature that lets the model run something is off: shell,
+    /// code mode, helper agents, apps, plugins, hooks, browser, computer use, images, goals and web search.
+    static let codexLockdown: [String] = ["--ignore-user-config", "--ignore-rules"]
+        + ["shell_tool", "unified_exec", "code_mode_host", "multi_agent", "multi_agent_v2", "sleep_tool", "apps",
+           "browser_use", "computer_use", "image_generation", "view_image", "skill_search", "tool_suggest", "plugins",
+           "hooks", "goals"].flatMap { ["--disable", $0] }
+        + ["-c", #"web_search="disabled""#]
+
+    /// Antigravity for this run only (`--settings` is never saved): strict tool permission, no reach outside the
+    /// workspace, the terminal sandbox on, and every command, file, web page and MCP permission denied, so a
+    /// helper agent it starts is denied too. Its own server-side web search cannot be switched off.
+    static let antigravitySettings = #"{"agentMode":"","toolPermission":"strict","allowNonWorkspaceAccess":false,"#
+        + #""enableTerminalSandbox":true,"permissions":{"deny":["command(*)","read_file(*)","write_file(*)","#
+        + #""read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}"#
+
     /// The whole argument list (every flag its own argument, no shell). `prompt` is the user text; only Antigravity
     /// takes it as an argument.
     public func arguments(plan: ChatPlan, askModel: String, rules: String, prompt: String) -> [String] {
@@ -110,13 +126,13 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
                 + ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--settings",
                    #"{"alwaysThinkingEnabled":false}"#] + model + ["--append-system-prompt", rules]
         case .codex:
-            var args = ["exec", "--json", "--skip-git-repo-check", "-s", "read-only"] + model
+            var args = ["exec", "--json", "--skip-git-repo-check", "-s", "read-only"] + Self.codexLockdown + model
             if !plan.save { args.append("--ephemeral") }
             if let id = plan.continueId { args += [plan.fork ? "fork" : "resume", id] }
             return args + ["-"]
         case .antigravity:
             var args = ["-p", Self.withRules(rules, prompt), "--output-format", "stream-json"] + model
-                + ["--print-timeout", "\(timeoutSeconds)s", "--disable-slash-commands"]
+                + ["--print-timeout", "\(timeoutSeconds)s", "--disable-slash-commands", "--settings", Self.antigravitySettings]
             if let id = plan.continueId { args += ["--conversation", id] }   // it adds to that chat: there is no fork
             return args
         }

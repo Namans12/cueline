@@ -17,14 +17,33 @@ private func claudeArgs(_ lead: [String], _ model: String, _ rules: String) -> [
            "--model", model, "--append-system-prompt", rules]
 }
 
+/// Codex answers only: the user's own config.toml (MCP servers, notify hooks) and rules are not read, and every
+/// feature that lets the model run something (shell, code mode, apps, plugins, hooks, browser, computer use,
+/// helper agents, web search, images, goals) is off. Auth still works.
+private let codexLockdown = [
+    "--ignore-user-config", "--ignore-rules",
+    "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "code_mode_host",
+    "--disable", "multi_agent", "--disable", "multi_agent_v2", "--disable", "sleep_tool",
+    "--disable", "apps", "--disable", "browser_use", "--disable", "computer_use",
+    "--disable", "image_generation", "--disable", "view_image", "--disable", "skill_search",
+    "--disable", "tool_suggest", "--disable", "plugins", "--disable", "hooks", "--disable", "goals",
+    "-c", "web_search=\"disabled\"",
+]
+
+/// Antigravity: strict tool permission, no workspace escape, terminal sandbox, and every file, command, web page
+/// and MCP permission denied. This session only (`--settings` is never saved).
+private let agySettings = #"{"agentMode":"","toolPermission":"strict","allowNonWorkspaceAccess":false,"# +
+    #""enableTerminalSandbox":true,"permissions":{"deny":["command(*)","read_file(*)","write_file(*)","# +
+    #""read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}"#
+
 private func codexArgs(_ effort: String, _ tail: [String]) -> [String] {
-    ["exec", "--json", "--skip-git-repo-check", "-s", "read-only", "-m", "gpt-6-luna",
-     "-c", "model_reasoning_effort=\"\(effort)\""] + tail + ["-"]
+    ["exec", "--json", "--skip-git-repo-check", "-s", "read-only"] + codexLockdown
+        + ["-m", "gpt-6-luna", "-c", "model_reasoning_effort=\"\(effort)\""] + tail + ["-"]
 }
 
 private func agyArgs(_ prompt: String, _ model: String, _ seconds: Int, _ tail: [String]) -> [String] {
     ["-p", prompt, "--output-format", "stream-json", "--model", model, "--print-timeout", "\(seconds)s",
-     "--disable-slash-commands"] + tail
+     "--disable-slash-commands", "--settings", agySettings] + tail
 }
 
 /// Checks for the assistants: names, models, timeouts, where to find them, their environment, their arguments
@@ -133,6 +152,31 @@ func assistantChecks() {
         precondition(args(plan(), "sonnet") == codexArgs("medium", ["--ephemeral"]))
         precondition(!args(plan(save: true, name: callName)).contains("-n"), "Codex has no name flag")
         precondition(!args(plan()).contains("R") && !args(plan()).contains("U"), "the prompt is not an argument")
+    }
+
+    check("Codex and Antigravity Asks are answer only: no tools, no user config, no MCP (the lockdown is in every plan)") {
+        for p in [plan(), plan(save: true), plan(id: "c", save: true), plan(id: "p", fork: true)] {
+            let c = Assistant.codex.arguments(plan: p, askModel: "haiku", rules: "R", prompt: "U")
+            for flag in ["--ignore-user-config", "--ignore-rules"] { precondition(c.contains(flag), "\(flag) in \(c)") }
+            for f in ["shell_tool", "unified_exec", "code_mode_host", "multi_agent", "apps", "plugins", "hooks",
+                      "browser_use", "computer_use"] {
+                precondition(zip(c, c.dropFirst()).contains { $0 == "--disable" && $1 == f }, "--disable \(f) in \(c)")
+            }
+            precondition(c.contains("web_search=\"disabled\"") && !c.contains("--enable"), "web search off: \(c)")
+            precondition(!c.contains("danger-full-access") && !c.contains("--dangerously-bypass-approvals-and-sandbox"))
+            let a = Assistant.antigravity.arguments(plan: p, askModel: "haiku", rules: "R", prompt: "U")
+            let i = a.firstIndex(of: "--settings")
+            precondition(i != nil && a[i! + 1] == agySettings, "agy settings: \(a)")
+            precondition(!a.contains("--dangerously-skip-permissions") && !a.contains("--mode"))
+        }
+        let obj = try! JSONSerialization.jsonObject(with: Data(agySettings.utf8)) as! [String: Any]
+        let deny = (obj["permissions"] as! [String: Any])["deny"] as! [String]
+        for kind in ["command", "read_file", "write_file", "read_url", "execute_url", "download_url", "mcp"] {
+            precondition(deny.contains("\(kind)(*)"), "\(kind) is denied")
+        }
+        precondition(obj["toolPermission"] as? String == "strict")
+        precondition(obj["permissions"] != nil && !deny.contains { $0.hasPrefix("unsandboxed") },
+                     "agy ignores unsandboxed rules and warns, so there are none")
     }
 
     check("Antigravity: arguments for every plan, never a fork flag, the prompt is the -p value") {
