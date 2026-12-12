@@ -2,6 +2,8 @@ import Foundation
 
 public enum ClaudeEvent: Equatable, Sendable {
     case text(String)
+    /// The chat's id (Claude `session_id`, Codex `thread_id`, Antigravity `conversation_id`), reported once.
+    case session(String)
     case done
     case failed(String)
 }
@@ -13,6 +15,7 @@ public enum ClaudeEvent: Equatable, Sendable {
 /// Everything else (system, rate limit, the full `assistant` message, thinking) is ignored.
 public struct ClaudeStream: Sendable {
     private var finished = false
+    private var session = false
 
     public init() {}
 
@@ -34,6 +37,10 @@ public struct ClaudeStream: Sendable {
             default:
                 return []
             }
+        case "system":
+            guard !session, let id = object["session_id"] as? String, !id.isEmpty else { return [] }
+            session = true
+            return [.session(id)]
         case "result":
             if object["is_error"] as? Bool == true {
                 let message = (object["result"] as? String) ?? ""

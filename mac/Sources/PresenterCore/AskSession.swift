@@ -87,6 +87,8 @@ public struct AskAnswer: Sendable {
     public mutating func take(_ event: ClaudeEvent, for question: Int) -> Outcome {
         guard isCurrent(question) else { return .ignore }
         switch event {
+        case .session:
+            return .ignore   // the chat's id is for the app, not the card
         case .text(let t):
             text += t
             return .text(text)

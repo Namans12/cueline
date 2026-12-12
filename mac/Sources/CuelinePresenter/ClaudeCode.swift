@@ -20,6 +20,7 @@ private final class AskRun: @unchecked Sendable {
             for event in events where !finished {
                 switch event {
                 case .text: continuation.yield(event)
+                case .session: break   // not used yet
                 case .done: end(with: .done)
                 case .failed(let text): end(with: .failed(AskFailure(failureText: text).message))
                 }
@@ -34,7 +35,7 @@ private final class AskRun: @unchecked Sendable {
     func timeOut() {
         lock.withLock {
             guard !finished else { return }
-            end(with: .failed(AskFailure.timedOut.message))
+            end(with: .failed(AskFailure.timedOut(seconds: Assistant.claude.timeoutSeconds).message))
             kill()
         }
     }
@@ -136,7 +137,7 @@ final class ClaudeCode {
         continuation.onTermination = { if case .cancelled = $0 { run.cancel() } }
         current = run
         timer = Task {
-            try? await Task.sleep(for: .seconds(30))
+            try? await Task.sleep(for: .seconds(Assistant.claude.timeoutSeconds))
             if !Task.isCancelled { run.timeOut() }
         }
         Task { await start(run, user: user, model: model) }
@@ -269,7 +270,7 @@ extension ClaudeCode {
                     if first == nil { first = Date().timeIntervalSince(start) }
                     answer += t
                 case .failed(let message): failure = message
-                case .done: break
+                case .done, .session: break
                 }
             }
             let secs = { (t: Double?) in t.map { String(format: "%.2f s", $0) } ?? "none" }

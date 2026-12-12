@@ -1,52 +1,83 @@
 import Foundation
 
-/// Why asking Claude Code failed. `message` is what the strip shows, in plain English.
+/// Why asking an assistant failed. `message` (the Claude wording) and `message(for:)` are what the strip shows,
+/// in plain English.
 public enum AskFailure: Error, Equatable, Sendable {
-    case notInstalled, notSignedIn, limitReached, timedOut
+    case notInstalled, notSignedIn, limitReached
+    case timedOut(seconds: Int)
     case other(String)
 
-    public var message: String {
+    public var message: String { message(for: .claude) }
+
+    public func message(for assistant: Assistant) -> String {
         switch self {
-        case .notInstalled: return "Claude Code is not installed"
-        case .notSignedIn: return "Claude Code is not signed in. Open Claude Code once and sign in."
-        case .limitReached: return "Your Claude plan's limit is reached"
-        case .timedOut: return "No answer in 30 s"
+        case .notInstalled:
+            return "\(Self.name(assistant)) is not installed"
+        case .notSignedIn:
+            switch assistant {
+            case .claude: return "Claude Code is not signed in. Open Terminal, run claude and type /login."
+            case .codex: return "Codex is not signed in. Open Terminal and run codex login."
+            case .antigravity: return "Antigravity is not signed in. Open Terminal, run agy and sign in."
+            }
+        case .limitReached:
+            switch assistant {
+            case .claude: return "Your Claude plan's limit is reached"
+            case .codex: return "Your ChatGPT plan's limit is reached"
+            case .antigravity: return "Your Antigravity limit is reached"
+            }
+        case .timedOut(let seconds): return "No answer in \(seconds) s"
         case .other(let text): return text
         }
     }
 
-    /// Maps the text of a failed result (or Claude Code's stderr) to a failure.
-    public init(failureText: String) {
+    /// "Claude Code", "Codex" or "Antigravity": the short names used in sentences.
+    private static func name(_ assistant: Assistant) -> String {
+        switch assistant {
+        case .claude: return "Claude Code"
+        case .codex: return "Codex"
+        case .antigravity: return "Antigravity"
+        }
+    }
+
+    /// Maps the text of a failed result (or the assistant's stderr) to a failure. Not signed in is read from these
+    /// words, whatever the assistant: login, logged in, log in, authenticate, oauth, not signed in, unauthorized, 401.
+    public init(failureText: String, assistant: Assistant = .claude) {
         let text = failureText.trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = text.lowercased()
-        if ["login", "logged in", "log in"].contains(where: lower.contains) {
+        let signIn = ["login", "logged in", "log in", "authenticate", "oauth", "not signed in", "unauthorized", "401"]
+        if signIn.contains(where: lower.contains) {
             self = .notSignedIn
         } else if lower.contains("limit") {
             self = .limitReached
         } else {
-            self = .other(text.isEmpty ? Self.stoppedText : text)
+            self = .other(text.isEmpty ? Self.stoppedText(for: assistant) : text)
         }
     }
 
-    static let stoppedText = "Claude Code stopped without an answer"
+    static func stoppedText(for assistant: Assistant) -> String { "\(name(assistant)) stopped without an answer" }
 
-    /// The failure for a Claude Code that exited before any answer or error result: a login or limit message
+    /// The failure for an assistant that exited before any answer or error result: a sign-in or limit message
     /// on stderr, else stderr's last non-empty line (cut to about 120 characters), else a plain sentence.
-    public static func afterExit(stderr: String) -> AskFailure {
-        let failure = AskFailure(failureText: stderr)
+    public static func afterExit(stderr: String, assistant: Assistant = .claude) -> AskFailure {
+        let failure = AskFailure(failureText: stderr, assistant: assistant)
         if case .other = failure {
             let last = stderr.split(whereSeparator: \.isNewline)
                 .map { $0.trimmingCharacters(in: .whitespaces) }.last { !$0.isEmpty } ?? ""
-            return .other(last.count > 120 ? String(last.prefix(120)) : (last.isEmpty ? stoppedText : last))
+            let stopped = stoppedText(for: assistant)
+            return .other(last.count > 120 ? String(last.prefix(120)) : (last.isEmpty ? stopped : last))
         }
         return failure
     }
 
-    /// Maps a message back to its failure (the stream carries messages as text).
+    /// Maps a message (of any assistant) back to its failure (the stream carries messages as text).
     public init(message: String) {
-        let known: [AskFailure] = [.notInstalled, .notSignedIn, .limitReached, .timedOut]
-        if let same = known.first(where: { $0.message == message }) {
-            self = same
+        let known: [AskFailure] = [.notInstalled, .notSignedIn, .limitReached]
+        for assistant in Assistant.allCases {
+            if let same = known.first(where: { $0.message(for: assistant) == message }) { self = same; return }
+        }
+        if message.hasPrefix("No answer in "), message.hasSuffix(" s"),
+           let seconds = Int(message.dropFirst("No answer in ".count).dropLast(2)) {
+            self = .timedOut(seconds: seconds)
         } else {
             self = AskFailure(failureText: message)
         }

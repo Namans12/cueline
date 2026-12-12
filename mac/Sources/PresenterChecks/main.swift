@@ -312,6 +312,14 @@ askTextChecks()
 
 claudeRunChecks()
 
+assistantChecks()
+
+askFailureChecks()
+
+chatPlanChecks()
+
+answerStreamChecks()
+
 askSessionChecks()
 
 pluginChecks()

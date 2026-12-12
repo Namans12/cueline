@@ -58,14 +58,14 @@ func claudeRunChecks() {
         precondition(AskFailure(failureText: "  boom \n") == .other("boom"))
         precondition(AskFailure(failureText: "") == .other("Claude Code stopped without an answer"))
         precondition(AskFailure.notInstalled.message == "Claude Code is not installed")
-        precondition(AskFailure.notSignedIn.message == "Claude Code is not signed in. Open Claude Code once and sign in.")
+        precondition(AskFailure.notSignedIn.message == "Claude Code is not signed in. Open Terminal, run claude and type /login.")
         precondition(AskFailure.limitReached.message == "Your Claude plan's limit is reached")
-        precondition(AskFailure.timedOut.message == "No answer in 30 s")
+        precondition(AskFailure.timedOut(seconds: 30).message == "No answer in 30 s")
         precondition(AskFailure.other("oops").message == "oops")
     }
 
     check("a failure message maps back to the same failure, and none has a dash") {
-        let all: [AskFailure] = [.notInstalled, .notSignedIn, .limitReached, .timedOut, .other("oops")]
+        let all: [AskFailure] = [.notInstalled, .notSignedIn, .limitReached, .timedOut(seconds: 30), .other("oops")]
         for f in all {
             precondition(AskFailure(message: f.message) == f, "\(f) did not round-trip")
             for d in ["\u{2014}", "\u{2013}"] { precondition(!f.message.contains(d)) }

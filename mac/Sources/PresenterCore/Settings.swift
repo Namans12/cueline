@@ -28,6 +28,11 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public var askHearing: Hearing = .callerAndMe
     public var askModel = "haiku"
     public static let askModels = ["haiku", "sonnet"]
+    /// Which assistant answers, whether each call is kept as a chat, and the chat picked per assistant (key: the
+    /// assistant's raw value; no entry means a new chat each call).
+    public var askAssistant: Assistant = .claude
+    public var askSaveChats = false
+    public var askChats: [String: ChatRef] = [:]
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
     public var recents: [LastScript] = []
@@ -43,7 +48,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChats, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -62,6 +67,9 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         askHearing = (try? c.decodeIfPresent(Hearing.self, forKey: .askHearing)) ?? askHearing
         let model = (try? c.decodeIfPresent(String.self, forKey: .askModel)) ?? askModel
         askModel = Self.askModels.contains(model) ? model : "haiku"
+        askAssistant = (try? c.decodeIfPresent(Assistant.self, forKey: .askAssistant)) ?? askAssistant
+        askSaveChats = (try? c.decodeIfPresent(Bool.self, forKey: .askSaveChats)) ?? askSaveChats
+        askChats = Self.decodeChats(c)
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
         recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
@@ -82,10 +90,29 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encodeIfPresent(speechLocale, forKey: .speechLocale)
         try c.encode(askHearing, forKey: .askHearing)
         try c.encode(askModel, forKey: .askModel)
+        try c.encode(askAssistant, forKey: .askAssistant)
+        try c.encode(askSaveChats, forKey: .askSaveChats)
+        try c.encode(askChats, forKey: .askChats)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)
         try c.encode(recents, forKey: .recents)
     }
+
+    /// The picked chat of each assistant. A broken entry or an unknown assistant is dropped; the rest stays.
+    private static func decodeChats(_ c: KeyedDecodingContainer<CodingKeys>) -> [String: ChatRef] {
+        guard let raw = try? c.decode([String: LenientChat].self, forKey: .askChats) else { return [:] }
+        return raw.reduce(into: [:]) { out, pair in
+            if Assistant(rawValue: pair.key) != nil, let chat = pair.value.chat { out[pair.key] = chat }
+        }
+    }
+
+    private struct LenientChat: Decodable {
+        let chat: ChatRef?
+        init(from decoder: Decoder) throws { chat = try? ChatRef(from: decoder) }
+    }
+
+    /// The chat picked for `assistant`, if any.
+    public func askChat(for assistant: Assistant) -> ChatRef? { askChats[assistant.rawValue] }
 
     /// The recent list with `script` first, any earlier entry of the same name removed, at most 5 kept.
     public func addingRecent(_ script: LastScript) -> [LastScript] {
