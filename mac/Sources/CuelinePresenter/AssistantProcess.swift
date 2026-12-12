@@ -25,7 +25,7 @@ struct AnswerReader {
 
 /// One ask: its process, its stream and the rule that the stream ends once. Safe to use from any thread.
 final class AskRun: @unchecked Sendable {
-    let process = Process()
+    let child = AskChild()
     let assistant: Assistant
     private let continuation: AsyncStream<ClaudeEvent>.Continuation
     private let lock = NSLock()
@@ -74,14 +74,13 @@ final class AskRun: @unchecked Sendable {
         }
     }
 
-    /// Starts the process unless the ask already ended. False if it did not start.
-    func launch() -> Bool {
+    /// Starts the process unless the ask already ended. Nil if it did not start.
+    func launch(_ spec: AskChild.Spec) -> AskChild.Pipes? {
         lock.withLock {
-            guard !finished else { return false }
-            do { try process.run(); return true } catch {
-                end(with: .failed(AskFailure.other("Could not start \(assistant.shortName): \(error.localizedDescription)").message))
-                return false
-            }
+            guard !finished else { return nil }
+            if let pipes = child.start(spec) { return pipes }
+            end(with: .failed(AskFailure.other("Could not start \(assistant.shortName)").message))
+            return nil
         }
     }
 
@@ -99,14 +98,7 @@ final class AskRun: @unchecked Sendable {
         finished = true
     }
 
-    private func kill() {   // the lock is held
-        guard process.isRunning else { return }
-        process.terminate()
-        let p = process
-        DispatchQueue.global().asyncAfter(deadline: .now() + 2) {
-            if p.isRunning { Darwin.kill(p.processIdentifier, SIGKILL) }
-        }
-    }
+    private func kill() { child.stop() }   // the lock is held: SIGTERM, then SIGKILL, to the whole process group
 
     /// Reads off the main thread: stdout line by line through the assistant's stream reader, stderr into the run.
     static func read(_ run: AskRun, stdout: FileHandle, stderr: FileHandle) {
@@ -134,7 +126,7 @@ final class AskRun: @unchecked Sendable {
                 }
             }
             if !run.isFinished, !buffer.isEmpty { run.deliver(reader.read(line: String(decoding: buffer, as: UTF8.self))) }
-            run.process.waitUntilExit()
+            run.child.wait()
             errorsRead.wait()
             run.exited()
         }

@@ -104,28 +104,23 @@ final class AssistantRunner {
         try? fm.createDirectory(atPath: askFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: askFolder)
 
-        let p = run.process
-        p.executableURL = url
-        p.arguments = assistant.arguments(plan: plan, askModel: askModel, rules: AskPrompt.rules, prompt: user)
-        p.environment = assistant.environment(from: ProcessInfo.processInfo.environment, home: home,
-                                              binaryFolder: url.deletingLastPathComponent().path)
-        p.currentDirectoryURL = URL(fileURLWithPath: plan.folder ?? askFolder)   // Claude resumes a picked chat in its own folder
-        let input = Pipe(), output = Pipe(), errors = Pipe()
         let prompt = assistant.stdinText(rules: AskPrompt.rules, user: user)
-        p.standardInput = prompt == nil ? FileHandle.nullDevice : input
-        p.standardOutput = output
-        p.standardError = errors
-        guard run.launch() else { return }
+        let spec = AskChild.Spec(
+            path: url.path,
+            arguments: assistant.arguments(plan: plan, askModel: askModel, rules: AskPrompt.rules, prompt: user),
+            environment: assistant.environment(from: ProcessInfo.processInfo.environment, home: home,
+                                               binaryFolder: url.deletingLastPathComponent().path),
+            directory: plan.folder ?? askFolder,   // Claude resumes a picked chat in its own folder
+            input: prompt.map { Data($0.utf8) })
+        guard let pipes = run.launch(spec) else { return }
 
-        if let prompt {
-            let data = Data(prompt.utf8)
-            let writer = input.fileHandleForWriting
+        if let data = spec.input, let writer = pipes.input {
             Thread.detachNewThread {
                 try? writer.write(contentsOf: data)
                 try? writer.close()
             }
         }
-        AskRun.read(run, stdout: output.fileHandleForReading, stderr: errors.fileHandleForReading)
+        AskRun.read(run, stdout: pipes.output, stderr: pipes.errors)
     }
 
     /// A short command run with the assistant's own environment (its folder first on PATH).

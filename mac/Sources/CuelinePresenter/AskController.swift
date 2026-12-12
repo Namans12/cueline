@@ -143,6 +143,7 @@ extension AskListener: AskEars {}
         listenSession += 1
         ears.stop()
         endAnswer()
+        AskChild.killAll()   // also a Settings connection check, which has its own runner
         ticker?.cancel(); ticker = nil
     }
 

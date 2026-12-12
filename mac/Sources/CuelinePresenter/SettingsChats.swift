@@ -186,7 +186,18 @@ extension SettingsWindow {
     }
 
     func stopChatUpdates() {
+        stopConnectionCheck()
         if let o = chatRows.observer { NotificationCenter.default.removeObserver(o) }
         chatRows.observer = nil
+    }
+
+    /// Settings is closing: a running "Check connection" is stopped (its process killed), not left to finish unseen.
+    func stopConnectionCheck() {
+        guard let runner = chatRows.checking else { return }
+        runner.cancel()
+        chatRows.checking = nil
+        chatRows.statusEpoch += 1   // its answer, if one still arrives, is not shown
+        connectButton.isEnabled = true
+        assistantStatus.stringValue = "The check was stopped."
     }
 }
