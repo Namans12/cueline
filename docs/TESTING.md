@@ -73,7 +73,7 @@ Do:
 2. In Cueline, Settings, Ask, set Assistant to Claude Code. Open the Chat pop-up (it reads your recent chats when Settings opens, so reopen Settings if the chat is missing). Pick that chat. It is listed by its first message, with the date.
 3. Press Ask, say "What is the codeword?", and press Ask again.
 
-You should see: an answer that says PEAR17. Your original chat in Claude Code is unchanged: run `claude --resume`, pick it, and its last message is still your own "Reply with only OK."
+You should see: an answer that says PEAR17. Your original chat in Claude Code is unchanged: in Terminal, `cd` to the same folder you used in step 1 (`claude --resume` lists only the current folder's chats), run `claude --resume`, pick it, and its last message is still your own "Reply with only OK."
 
 Set the pop-up back to "New chat each call" afterwards.
 
@@ -83,7 +83,7 @@ Do:
 1. In Settings, Ask, with Assistant set to Claude Code, tick "Save calls as chats".
 2. Press Ask, say "Remember the codeword MANGO22", and press Ask again. Then Ask a second time: "What was the codeword?"
 3. In Settings, a line says "This call is saved." with a command under it. Press Copy.
-4. Open Terminal and paste. The command looks like `cd "<folder>" && claude --resume <id>`.
+4. Open Terminal and paste. The command looks like `cd '<folder>' && claude --resume <id>`.
 
 You should see: the second answer says MANGO22. In Terminal, Claude Code opens the chat named "Cueline call, 12 Dec 14:05" (your date and time) with both Asks in it.
 
