@@ -134,6 +134,9 @@ func assistantChecks() {
                      == claudeArgs(["--no-session-persistence", "--resume", "p1", "--fork-session"], "haiku", "R"))
         precondition(args(plan(id: "p1", fork: true, save: true, name: callName))
                      == claudeArgs(["--resume", "p1", "--fork-session", "-n", callName], "haiku", "R"))
+        let inPlace = args(plan(id: "p1", save: true))
+        precondition(inPlace == claudeArgs(["--resume", "p1"], "haiku", "R"), "in place: \(inPlace)")
+        precondition(!inPlace.contains("--fork-session") && !inPlace.contains("--no-session-persistence") && !inPlace.contains("-n"))
         for p in [plan(), plan(save: true), plan(id: "c", save: true), plan(id: "p", fork: true)] {
             precondition(args(p).last == "R" && !args(p).contains("-n"), "no name, no -n")
             precondition(args(p).contains("--no-session-persistence") == !p.save)
@@ -150,6 +153,8 @@ func assistantChecks() {
         precondition(args(plan(id: "p1", fork: true)) == codexArgs("low", ["--ephemeral", "fork", "p1"]))
         precondition(args(plan(id: "p1", fork: true, save: true)) == codexArgs("low", ["fork", "p1"]))
         precondition(args(plan(), "sonnet") == codexArgs("medium", ["--ephemeral"]))
+        let inPlace = args(plan(id: "p1", save: true))
+        precondition(Array(inPlace.suffix(3)) == ["resume", "p1", "-"] && !inPlace.contains("--ephemeral") && !inPlace.contains("fork"), "in place: \(inPlace)")
         precondition(!args(plan(save: true, name: callName)).contains("-n"), "Codex has no name flag")
         precondition(!args(plan()).contains("R") && !args(plan()).contains("U"), "the prompt is not an argument")
     }
@@ -215,17 +220,18 @@ func assistantChecks() {
 
     check("settings: assistant, save switch and picked chats default, save and load") {
         let s = PresenterSettings()
-        precondition(s.askAssistant == .claude && s.askSaveChats == false && s.askChats.isEmpty)
+        precondition(s.askAssistant == .claude && s.askSaveChats == false && !s.askChatInPlace && s.askChats.isEmpty)
         let d = UserDefaults(suiteName: checkSuite)!
         defer { d.removePersistentDomain(forName: checkSuite) }
         var g = PresenterSettings()
         g.askAssistant = .codex
         g.askSaveChats = true
+        g.askChatInPlace = true
         let ref = ChatRef(id: "t1", title: "Launch call", updated: Date(timeIntervalSince1970: 1_800_000_000), folder: "/Users/x/p")
         g.askChats = ["codex": ref, "claude": ChatRef(id: "s1", title: "T", updated: Date(timeIntervalSince1970: 5), folder: nil)]
         g.save(d)
         let back = PresenterSettings.load(d)
-        precondition(back.askAssistant == .codex && back.askSaveChats)
+        precondition(back.askAssistant == .codex && back.askSaveChats && back.askChatInPlace)
         precondition(back.askChats == g.askChats, "picked chats came back: \(back.askChats)")
         precondition(back.askChat(for: .codex) == ref && back.askChat(for: .antigravity) == nil)
     }
@@ -234,11 +240,11 @@ func assistantChecks() {
         let old = #"{"theme":"glass","askModel":"sonnet","askHearing":"callerAndMe"}"#
         let s = try JSONDecoder().decode(PresenterSettings.self, from: Data(old.utf8))
         precondition(s.theme == "glass" && s.askModel == "sonnet")
-        precondition(s.askAssistant == .claude && !s.askSaveChats && s.askChats.isEmpty)
-        let bad = #"{"askAssistant":"gemini-cli","askSaveChats":"yes","askChats":"nope"}"#
+        precondition(s.askAssistant == .claude && !s.askSaveChats && !s.askChatInPlace && s.askChats.isEmpty)
+        let bad = #"{"askAssistant":"gemini-cli","askSaveChats":"yes","askChatInPlace":"yes","askChats":"nope"}"#
         let b = try JSONDecoder().decode(PresenterSettings.self, from: Data(bad.utf8))
         precondition(b.askAssistant == .claude, "an unknown assistant decodes as Claude")
-        precondition(!b.askSaveChats && b.askChats.isEmpty)
+        precondition(!b.askSaveChats && !b.askChatInPlace && b.askChats.isEmpty)
         let mixed = #"{"askChats":{"codex":{"id":"a","title":"T","updated":5},"claude":{"id":1},"robot":{"id":"z","title":"Z","updated":6}}}"#
         let m = try JSONDecoder().decode(PresenterSettings.self, from: Data(mixed.utf8))
         precondition(m.askChats.keys.sorted() == ["codex"], "a broken or unknown entry is dropped, the rest stays: \(m.askChats)")

@@ -37,22 +37,26 @@ public struct ChatPlan: Equatable, Sendable {
 
     /// `callChat` is this call's own chat, once its first Ask reported an id (kept only when saving, except for
     /// Antigravity, which keeps every chat: for it the caller passes the id whatever the switch, and the picked
-    /// chat's id once the call has added an Ask to it).
-    public static func make(assistant: Assistant, callChat: String?, picked: ChatRef?, save: Bool,
+    /// chat's id once the call has added an Ask to it). `inPlace` continues a picked chat itself instead of a copy of
+    /// it (Antigravity always does); that chat is the user's own, so it is kept and never renamed, whatever `save` says.
+    public static func make(assistant: Assistant, callChat: String?, picked: ChatRef?, save: Bool, inPlace: Bool,
                             folderExists: (String) -> Bool, now: Date) -> ChatPlan {
         // Claude finds a picked chat (or a fork of it) only from that chat's own folder.
         var folder: String?
         if assistant == .claude, let path = picked?.folder, !path.isEmpty, folderExists(path) { folder = path }
 
+        // Claude or Codex adding to the picked chat itself: that chat keeps the new turns whatever the switch.
+        let inPlacePick = inPlace && picked != nil && assistant != .antigravity
+        let keep = save || inPlacePick
         // Antigravity keeps every chat whatever the switch, so once the call has its conversation it stays in it.
-        if let call = callChat, save || assistant == .antigravity {
-            return ChatPlan(continueId: call, fork: false, save: save, name: nil, folder: folder, includeEarlier: false)
+        if let call = callChat, keep || assistant == .antigravity {
+            return ChatPlan(continueId: call, fork: false, save: keep, name: nil, folder: folder, includeEarlier: false)
         }
         if let picked {
-            let fork = assistant != .antigravity
+            let fork = assistant != .antigravity && !inPlace
             let earlier = fork || callChat == nil
-            return ChatPlan(continueId: picked.id, fork: fork, save: save,
-                            name: save && fork ? Self.name(assistant, now) : nil, folder: folder, includeEarlier: earlier)
+            return ChatPlan(continueId: picked.id, fork: fork, save: keep,
+                            name: keep && fork ? Self.name(assistant, now) : nil, folder: folder, includeEarlier: earlier)
         }
         return ChatPlan(continueId: nil, fork: false, save: save, name: save ? Self.name(assistant, now) : nil,
                         folder: nil, includeEarlier: true)

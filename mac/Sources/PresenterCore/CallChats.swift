@@ -18,13 +18,14 @@ public struct CallChat: Equatable, Sendable {
 }
 
 /// Which chat the current call is in. A call starts at app launch and when another script is loaded (`reset`), and
-/// starts over when the assistant, the picked chat or the save switch changes. Pure: the app passes the settings and
+/// starts over when the assistant, the picked chat, the save switch or the copy-or-itself choice changes. Pure: the app passes the settings and
 /// what each Ask reported.
 public struct CallChats: Sendable {
     struct Config: Equatable, Sendable {
         var assistant: Assistant
         var pickedId: String?
         var save: Bool
+        var inPlace: Bool
     }
 
     private var config: Config?
@@ -43,31 +44,31 @@ public struct CallChats: Sendable {
     }
 
     /// What the next Ask does about chats. Starts the call over first if the settings differ from the call's.
-    public mutating func plan(assistant: Assistant, picked: ChatRef?, save: Bool,
+    public mutating func plan(assistant: Assistant, picked: ChatRef?, save: Bool, inPlace: Bool,
                               folderExists: (String) -> Bool, now: Date) -> ChatPlan {
-        let wanted = Config(assistant: assistant, pickedId: picked?.id, save: save)
+        let wanted = Config(assistant: assistant, pickedId: picked?.id, save: save, inPlace: inPlace)
         if config != wanted { config = wanted; chat = nil }
         asking = wanted
         asked = epoch
-        // Only Antigravity keeps a chat it was not told to save (and it keeps every one).
+        // Only Antigravity, and a picked chat continued in place, keep a chat they were not told to save.
         let known = chat?.assistant == assistant ? chat?.id : nil
-        return ChatPlan.make(assistant: assistant, callChat: known, picked: picked, save: save,
+        return ChatPlan.make(assistant: assistant, callChat: known, picked: picked, save: save, inPlace: inPlace,
                              folderExists: folderExists, now: now)
     }
 
     /// The Ask that `plan` made has ended as `outcome`; `session` is the chat's id it reported. Only a whole answer
-    /// (`.done`) makes it the call's chat, and only when the chat is kept: saving, or Antigravity, which keeps every
-    /// chat. A cut-off, failed or cancelled Ask never records one, and nothing counts if the call was reset or
+    /// (`.done`) makes it the call's chat, and only when the chat is kept: saving, Antigravity, which keeps every
+    /// chat, or a picked chat continued in place. A cut-off, failed or cancelled Ask never records one, and nothing counts if the call was reset or
     /// started over since the plan was made. A fork that reports the id it was forked from is not recorded: the next
     /// Ask would continue the user's own chat instead of forking it again.
     public mutating func finished(_ outcome: AskAnswer.Outcome, session: String?, plan: ChatPlan) {
         guard case .done = outcome, let session, !session.isEmpty, asked == epoch, let c = asking, c == config,
-              c.save || c.assistant == .antigravity, !(plan.fork && session == plan.continueId) else { return }
+              c.save || c.assistant == .antigravity || (c.inPlace && c.pickedId != nil), !(plan.fork && session == plan.continueId) else { return }
         chat = CallChat(assistant: c.assistant, id: session, folder: plan.folder)
     }
 
     /// The call's chat, if the settings are still the ones it started with.
-    public func current(assistant: Assistant, pickedId: String?, save: Bool) -> CallChat? {
-        config == Config(assistant: assistant, pickedId: pickedId, save: save) ? chat : nil
+    public func current(assistant: Assistant, pickedId: String?, save: Bool, inPlace: Bool) -> CallChat? {
+        config == Config(assistant: assistant, pickedId: pickedId, save: save, inPlace: inPlace) ? chat : nil
     }
 }

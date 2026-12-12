@@ -32,6 +32,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     /// assistant's raw value; no entry means a new chat each call).
     public var askAssistant: Assistant = .claude
     public var askSaveChats = false
+    /// Claude Code and Codex continue a picked chat in a copy (false) or in the chat itself (true).
+    public var askChatInPlace = false
     public var askChats: [String: ChatRef] = [:]
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
@@ -48,7 +50,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChats, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -69,6 +71,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         askModel = Self.askModels.contains(model) ? model : "haiku"
         askAssistant = (try? c.decodeIfPresent(Assistant.self, forKey: .askAssistant)) ?? askAssistant
         askSaveChats = (try? c.decodeIfPresent(Bool.self, forKey: .askSaveChats)) ?? askSaveChats
+        askChatInPlace = (try? c.decodeIfPresent(Bool.self, forKey: .askChatInPlace)) ?? askChatInPlace
         askChats = Self.decodeChats(c)
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
@@ -92,6 +95,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encode(askModel, forKey: .askModel)
         try c.encode(askAssistant, forKey: .askAssistant)
         try c.encode(askSaveChats, forKey: .askSaveChats)
+        try c.encode(askChatInPlace, forKey: .askChatInPlace)
         try c.encode(askChats, forKey: .askChats)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)

@@ -13,8 +13,8 @@ private let noon: Date = {
 }()
 
 private func make(_ a: Assistant, call: String? = nil, picked: ChatRef? = nil, save: Bool = false,
-                  exists: Bool = true) -> ChatPlan {
-    ChatPlan.make(assistant: a, callChat: call, picked: picked, save: save, folderExists: { _ in exists }, now: noon)
+                  inPlace: Bool = false, exists: Bool = true) -> ChatPlan {
+    ChatPlan.make(assistant: a, callChat: call, picked: picked, save: save, inPlace: inPlace, folderExists: { _ in exists }, now: noon)
 }
 
 private let name = "Cueline call, 12 Dec 14:05"
@@ -77,9 +77,43 @@ func chatPlanChecks() {
         }
     }
 
+    check("in place (Claude, Codex): a picked chat is continued itself, kept whatever the save switch, never renamed") {
+        for a in [Assistant.claude, .codex] {
+            for save in [false, true] {
+                let p = make(a, picked: ref("p1"), save: save, inPlace: true)
+                precondition(p.continueId == "p1" && !p.fork && p.save && p.name == nil && p.includeEarlier, "\(a) save \(save) \(p)")
+                precondition(p.folder == (a == .claude ? "/Users/x/proj" : nil), "\(a) folder \(String(describing: p.folder))")
+                let later = make(a, call: "c1", picked: ref("p1"), save: save, inPlace: true)
+                precondition(later.continueId == "c1" && !later.fork && later.save && later.name == nil && !later.includeEarlier,
+                             "\(a) save \(save) \(later)")
+                precondition(later.folder == p.folder, "the chat keeps running in its own folder")
+            }
+        }
+    }
+
+    check("in place with no picked chat is the plain or saved plan of today; a copy (false) is unchanged") {
+        for a in Assistant.allCases {
+            for save in [false, true] {
+                precondition(make(a, save: save, inPlace: true) == make(a, save: save), "\(a) \(save)")
+                precondition(make(a, call: "c1", save: save, inPlace: true) == make(a, call: "c1", save: save), "\(a) call \(save)")
+            }
+        }
+    }
+
+    check("Antigravity plans are the same whether in place is on or off") {
+        for save in [false, true] {
+            for call in [nil, "g1"] as [String?] {
+                for picked in [nil, ref("g1")] as [ChatRef?] {
+                    precondition(make(.antigravity, call: call, picked: picked, save: save, inPlace: true)
+                                 == make(.antigravity, call: call, picked: picked, save: save, inPlace: false), "\(save) \(String(describing: call))")
+                }
+            }
+        }
+    }
+
     check("Claude runs a picked chat in its own folder when that folder exists, else in the ask folder") {
         var asked: [String] = []
-        let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: ref("p1", folder: "/Users/x/proj"), save: false,
+        let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: ref("p1", folder: "/Users/x/proj"), save: false, inPlace: false,
                               folderExists: { asked.append($0); return $0 == "/Users/x/proj" }, now: noon)
         precondition(p.folder == "/Users/x/proj" && asked == ["/Users/x/proj"])
         precondition(make(.claude, picked: ref("p1"), exists: false).folder == nil, "folder gone: ask folder")
@@ -94,7 +128,7 @@ func chatPlanChecks() {
         var c = DateComponents()
         c.year = 2027; c.month = 1; c.day = 3; c.hour = 9; c.minute = 7
         let early = Calendar.current.date(from: c)!
-        let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: nil, save: true, folderExists: { _ in true }, now: early)
+        let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: nil, save: true, inPlace: false, folderExists: { _ in true }, now: early)
         precondition(p.name == "Cueline call, 3 Jan 09:07", "\(String(describing: p.name))")
         for d in ["\u{2014}", "\u{2013}"] { precondition(!(p.name ?? "").contains(d)) }
     }

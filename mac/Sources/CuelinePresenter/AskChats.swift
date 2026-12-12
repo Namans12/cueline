@@ -21,7 +21,7 @@ import PresenterCore
     func begin() -> ChatPlan {
         let s = settings()
         assistant = s.askAssistant
-        plan = calls.plan(assistant: s.askAssistant, picked: s.askChat(for: s.askAssistant), save: s.askSaveChats,
+        plan = calls.plan(assistant: s.askAssistant, picked: s.askChat(for: s.askAssistant), save: s.askSaveChats, inPlace: s.askChatInPlace,
                           folderExists: { FileManager.default.fileExists(atPath: $0) }, now: Date())
         session = nil
         return plan
@@ -42,11 +42,11 @@ import PresenterCore
         notify()
     }
 
-    /// This call's chat, if Ask kept it (Claude and Codex when saving, Antigravity always) and the settings are still
+    /// This call's chat, if Ask kept it (Claude and Codex when saving or continuing the picked chat itself, Antigravity always) and the settings are still
     /// the ones the call started with.
     var current: CallChat? {
         let s = settings()
-        return calls.current(assistant: s.askAssistant, pickedId: s.askChat(for: s.askAssistant)?.id, save: s.askSaveChats)
+        return calls.current(assistant: s.askAssistant, pickedId: s.askChat(for: s.askAssistant)?.id, save: s.askSaveChats, inPlace: s.askChatInPlace)
     }
 
     private func notify() {

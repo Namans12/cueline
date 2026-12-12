@@ -6,6 +6,7 @@ import PresenterCore
 @MainActor final class ChatRows {
     let assistant = DownPopUpButton(frame: .zero, pullsDown: false)
     let chat = DownPopUpButton(frame: .zero, pullsDown: false)
+    let place = DownPopUpButton(frame: .zero, pullsDown: false)   // Continue in: a copy of the chat, or the chat itself
     let save = NSButton(checkboxWithTitle: "Save calls as chats", target: nil, action: nil)
     let callTitle = NSTextField(labelWithString: "This call is saved.")
     let command = NSTextField(wrappingLabelWithString: "")
@@ -32,6 +33,12 @@ extension SettingsWindow {
         rows.chat.widthAnchor.constraint(equalToConstant: 340).isActive = true   // a long title never widens Settings
         row("Chat", rows.chat)
 
+        rows.place.addItems(withTitles: ["A copy of the chat", "The chat itself"])
+        rows.place.target = self
+        rows.place.action = #selector(placeChosen(_:))
+        rows.place.widthAnchor.constraint(equalToConstant: 340).isActive = true
+        row("Continue in", rows.place)
+
         rows.save.target = self
         rows.save.action = #selector(saveChosen(_:))
         row("", rows.save)
@@ -52,7 +59,7 @@ extension SettingsWindow {
         rows.callRow = grid.addRow(with: [NSView(), saved, NSView()])
 
         row("", wrapping("Continuing a chat sends that chat's history with each Ask, so answers can start slower and use more of your plan.", secondary: true))
-        row("", wrapping("Claude Code and Codex branch the chat, so your original chat stays as it was. Antigravity adds your Asks to the chat itself, and it always keeps its chats.", secondary: true))
+        row("", wrapping("A copy leaves your chat as it was; the call's Asks go to a new chat, kept only when Save calls as chats is on. The chat itself adds your Asks to that chat, whatever the Save switch. Antigravity always adds to the chat itself.", secondary: true))
         loadChats()
     }
 
@@ -94,6 +101,7 @@ extension SettingsWindow {
         } else {
             rows.chat.selectItem(at: 0)
         }
+        refreshPlace()
     }
 
     // MARK: choices
@@ -105,6 +113,7 @@ extension SettingsWindow {
         guard s.askAssistant != a else { return }
         s.askAssistant = a
         hooks.set(s)
+        refreshPlace()
         chatRows.checking?.cancel()   // a check of the one just left would only show under the new name
         chatRows.checking = nil
         connectButton.isEnabled = true
@@ -123,7 +132,25 @@ extension SettingsWindow {
             s.askChats[key] = nil   // "New chat each call"
         }
         hooks.set(s)
+        refreshPlace()
         refreshCallLine()
+    }
+
+    @objc func placeChosen(_ p: NSPopUpButton) {
+        var s = hooks.get()
+        s.askChatInPlace = p.indexOfSelectedItem == 1
+        hooks.set(s)
+        refreshCallLine()
+    }
+
+    /// Shows the stored choice; Antigravity always adds to the chat itself, and with no chat picked there is nothing to
+    /// choose, so the pop-up is off in both cases (the stored value is not changed).
+    func refreshPlace() {
+        let s = hooks.get()
+        let rows = chatRows
+        let antigravity = s.askAssistant == .antigravity
+        rows.place.selectItem(at: antigravity || s.askChatInPlace ? 1 : 0)
+        rows.place.isEnabled = !antigravity && s.askChat(for: s.askAssistant) != nil
     }
 
     @objc func saveChosen(_ b: NSButton) {
@@ -140,6 +167,7 @@ extension SettingsWindow {
         guard chatRows.callRow != nil else { return }
         let s = hooks.get()
         chatRows.save.state = s.askSaveChats ? .on : .off
+        refreshPlace()
         if let i = Assistant.allCases.firstIndex(of: s.askAssistant), chatRows.assistant.indexOfSelectedItem != i {
             chatRows.assistant.selectItem(at: i)
         }

@@ -9,10 +9,11 @@ struct AskCheckOptions {
     var assistant = Assistant.claude
     var chat: String?
     var save = false
+    var inPlace = false
     var twice = false
 
     /// `--ask-check "<question>" [--model sonnet] [--twice] [--second "<question>"] [--assistant claude|codex|antigravity]
-    /// [--chat <id>] [--save]`; nil if the question is missing or a value is not understood.
+    /// [--chat <id>] [--save] [--in-place]`; nil if the question is missing or a value is not understood.
     init?(_ args: [String], at i: Int) {
         guard i + 1 < args.count else { return nil }
         func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
@@ -25,6 +26,7 @@ struct AskCheckOptions {
         }
         chat = value("--chat")
         save = args.contains("--save")
+        inPlace = args.contains("--in-place")
         twice = args.contains("--twice")
     }
 }
@@ -32,7 +34,8 @@ struct AskCheckOptions {
 extension AssistantRunner {
     /// Asks one question (or two) and prints the plan, the chat id, the answer and the timings. `CUELINE_CLAUDE=/path`
     /// swaps Claude's binary (used only here) and runs the question twice. With `--save` the second run continues
-    /// the first run's chat, as Ask does during a call. True if every run gave an answer (the caller exits 0, else 1).
+    /// the first run's chat, as Ask does during a call;
+    /// `--in-place` continues the `--chat` itself (Claude, Codex) instead of a copy of it. True if every run gave an answer (the caller exits 0, else 1).
     static func askCheck(_ options: AskCheckOptions) async -> Bool {
         let env = ProcessInfo.processInfo.environment["CUELINE_CLAUDE"]
         let runner = AssistantRunner(override: env.map { URL(fileURLWithPath: $0) })
@@ -49,7 +52,7 @@ extension AssistantRunner {
         let runs = options.twice || env != nil ? 2 : 1
         for n in 1...runs {
             let question = n == 2 ? (options.second ?? options.question) : options.question
-            let plan = calls.plan(assistant: assistant, picked: picked, save: options.save,
+            let plan = calls.plan(assistant: assistant, picked: picked, save: options.save, inPlace: options.inPlace,
                                   folderExists: { FileManager.default.fileExists(atPath: $0) }, now: Date())
             print("--- ask \(n) (\(assistant.shortName), model \(options.model))")
             print("plan: \(plan.continueId.map { (plan.fork ? "fork " : "continue ") + $0 } ?? "new chat"), "
@@ -78,7 +81,7 @@ extension AssistantRunner {
             print("first word: \(secs(first))")
             print("total: \(secs(Date().timeIntervalSince(start)))")
         }
-        if let chat = calls.current(assistant: assistant, pickedId: options.chat, save: options.save) {
+        if let chat = calls.current(assistant: assistant, pickedId: options.chat, save: options.save, inPlace: options.inPlace) {
             print("open later: \(chat.openLater(askFolder: ClaudeLaunch.askFolderPath(home: NSHomeDirectory())))")
         }
         runner.cancel()
