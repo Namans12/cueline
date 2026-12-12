@@ -82,18 +82,7 @@ extension SettingsWindow {
         let rows = chatRows
         let stored = hooks.get().askChat(for: hooks.get().askAssistant)
         rows.choices = ChatLists.choices(recent: rows.recent, stored: stored)
-        let menu = rows.chat
-        menu.removeAllItems()
-        menu.addItem(withTitle: "New chat each call")
-        if !rows.choices.isEmpty { menu.menu?.addItem(.separator()) }
-        for ref in rows.choices {
-            menu.addItem(withTitle: ChatLists.label(ref))
-            menu.lastItem?.representedObject = ref.id
-        }
-        if rows.choices.isEmpty || rows.loading {
-            menu.addItem(withTitle: rows.loading ? "Looking for chats..." : "No earlier chats found")
-            menu.lastItem?.isEnabled = false
-        }
+        ChatPicker.fill(rows.chat, choices: rows.choices, loading: rows.loading)
         selectStored()
     }
 

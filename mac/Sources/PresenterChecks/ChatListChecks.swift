@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import PresenterCore
 
@@ -160,4 +161,28 @@ func chatListChecks() {
         precondition(Assistant.versionNumber("agy version v1.5") == nil)
         precondition(Assistant.versionNumber("") == nil)
     }
+
+    check("chat picker: chats with the same title on the same day all stay, in order, after New chat each call") {
+        let day = ChatLists.date("2026-12-12T10:00:00Z")!
+        func ref(_ id: String, _ title: String) -> ChatRef { ChatRef(id: id, title: title, updated: day, folder: nil) }
+        let choices = [ref("A", "hi"), ref("B", "Other"), ref("C", "hi"), ref("D", "Untitled chat"), ref("E", "Untitled chat"), ref("F", "New chat each call")]
+        MainActor.assumeIsolated { pickerBody(choices) }
+    }
+}
+
+@MainActor private func pickerBody(_ choices: [ChatRef]) {
+        func ref(_ id: String, _ title: String) -> ChatRef { ChatRef(id: id, title: title, updated: ChatLists.date("2026-12-12T10:00:00Z")!, folder: nil) }
+        let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+        ChatPicker.fill(popUp, choices: choices, loading: false, timeZone: TimeZone(identifier: "UTC")!)
+        let items = popUp.itemArray
+        precondition(items.count == 1 + 1 + 6, "\(items.count) items")   // New chat, separator, six chats
+        precondition(items[0].title == "New chat each call" && items[1].isSeparatorItem)
+        precondition(items.dropFirst(2).map { $0.representedObject as? String } == ["A", "B", "C", "D", "E", "F"], "order and ids")
+        precondition(items.dropFirst(2).map(\.title) == ["hi, 12 Dec", "Other, 12 Dec", "hi, 12 Dec", "Untitled chat, 12 Dec", "Untitled chat, 12 Dec", "New chat each call, 12 Dec"])
+        ChatPicker.fill(popUp, choices: [], loading: true)
+        precondition(popUp.itemArray.map(\.title) == ["New chat each call", "Looking for chats..."] && !popUp.itemArray[1].isEnabled)
+        ChatPicker.fill(popUp, choices: [], loading: false)
+        precondition(popUp.itemArray.last?.title == "No earlier chats found")
+        ChatPicker.fill(popUp, choices: [ref("A", "hi")], loading: true)
+        precondition(popUp.itemArray.map(\.title) == ["New chat each call", "", "hi, 12 Dec", "Looking for chats..."])
 }
