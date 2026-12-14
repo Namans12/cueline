@@ -43,10 +43,10 @@ extension AssistantRunner {
         guard let url = await runner.resolve(assistant) else { print(AskFailure.notInstalled.message(for: assistant)); return false }
         print("\(assistant.binaryName): \(url.path)")
         print("version: \(await runner.version(assistant) ?? "unknown")")
+        let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
         let picked = options.chat.map {
-            ChatRef(id: $0, title: "", updated: Date(), folder: assistant == .claude ? ClaudeChatFolder.find(id: $0, home: ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()) : nil)
+            ChatRef(id: $0, title: "", updated: Date(), folder: assistant == .claude ? ClaudeChatFolder.find(id: $0, home: home) : nil)
         }
-        if let folder = picked?.folder { print("chat folder: \(folder)") }
         var calls = CallChats()
         var allAnswered = true
         let runs = options.twice || env != nil ? 2 : 1
@@ -59,9 +59,16 @@ extension AssistantRunner {
             var excerpt: String?
             var planText = plan.continueId.map { (plan.fork ? "fork " : "continue ") + $0 } ?? "new chat"
             if let source = plan.excerptOf {
-                excerpt = ClaudeChatFolder.excerpt(id: source)
-                planText = "copy of \(source) as text (" + (excerpt.map { "\($0.count) characters" } ?? "chat not found") + ")"
+                let found = ClaudeChatFolder.excerpt(id: source, home: home)
+                excerpt = found.text
+                switch found {
+                case .text(let t): planText = "copy of \(source) as text (\(t.count) characters)"
+                case .noConversation: planText = "copy of \(source) as text (no conversation)"
+                case .notFound: planText = "copy of \(source) as text (chat not found)"
+                }
             }
+            // A copy runs in the ask folder: the picked chat's folder matters only when the chat itself is continued.
+            if let folder = plan.folder { print("chat folder: \(folder)") }
             print("plan: \(planText), "
                   + "\(plan.save ? "saved" : "not saved")" + (plan.name.map { ", named \"\($0)\"" } ?? ""))
             let start = Date()

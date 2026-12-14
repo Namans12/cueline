@@ -61,8 +61,9 @@ public struct AskAnswer: Sendable {
     public enum Outcome: Equatable, Sendable { case ignore, text(String), done(String), cutOff(String), failed(String) }
     public static let cutOffMarker = " (cut off)"
     /// Shown when an answer was only a tool call written out as text.
-    public static let toolCallMessage = "The assistant tried to use a tool, such as web search, which Ask turns off. "
-        + "Ask again; if this chat keeps doing it, set Continue in to A copy of the chat in Settings."
+    public static let toolCallMessage = "The assistant tried to use a tool, such as web search, which Ask turns off. Ask again."
+    /// Added to `toolCallMessage` only when the chat Ask resumed is the user's own, which replays its tool lists.
+    public static let toolCallAdvice = " If this chat keeps doing it, set Continue in to A copy of the chat in Settings."
 
     private var id = 0
     private var ended = true
@@ -107,7 +108,8 @@ public struct AskAnswer: Sendable {
                 text = clean
                 return clean.isEmpty ? .failed(Self.toolCallMessage) : .done(clean)
             }
-            return .text(text)
+            // A trailing half-written tag (`<`, `<inv`) stays off the card until the next piece settles it.
+            return .text(String(text.dropLast(ToolCallText.heldBack(text))))
         case .done:
             ended = true
             trimEnd()

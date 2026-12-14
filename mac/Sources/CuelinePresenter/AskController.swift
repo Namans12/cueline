@@ -305,7 +305,7 @@ extension AskListener: AskEars {}
         let plan = chats.begin()
         guard let picked = plan.excerptOf else { start(id, script, plan, excerpt: nil); return }
         Task { [weak self] in
-            let excerpt = await Task.detached { ClaudeChatFolder.excerpt(id: picked) }.value
+            let excerpt = await Task.detached { ClaudeChatFolder.excerpt(id: picked).text }.value
             guard let self, self.answer.isCurrent(id) else { return }
             self.start(id, script, plan, excerpt: excerpt)
         }
@@ -335,8 +335,16 @@ extension AskListener: AskEars {}
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
             chats.finished(outcome)
             event(.answerDone)
-        case .failed(let message): event(.failed(message))
+        case .failed(let message): event(.failed(message + (answer.stoppedToolCall && resumedPickedChat ? AskAnswer.toolCallAdvice : "")))
         }
+    }
+
+    /// This Ask resumed the user's own picked chat (Claude or Codex, in place), which replays its stored tool lists:
+    /// the only case where "set Continue in to A copy of the chat" is advice that can help.
+    private var resumedPickedChat: Bool {
+        let plan = chats.plan, assistant = chats.assistant
+        return assistant != .antigravity && !plan.fork && plan.continueId != nil
+            && plan.continueId == settings().askChat(for: assistant)?.id
     }
 
     // MARK: the page

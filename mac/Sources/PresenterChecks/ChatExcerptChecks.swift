@@ -47,11 +47,28 @@ func chatExcerptChecks() {
         precondition(all?.hasPrefix("User: line 1") == true && all?.contains("left out") == false, "everything fits: nothing dropped")
     }
 
-    check("excerpt: one line over the budget is cut from the start with an ellipsis") {
+    check("excerpt: one line over the budget is cut from the start with an ellipsis, keeping who spoke") {
         let long = String(repeating: "a", count: 50) + "END"
         let file = #"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"\#(long)"}]}}"#
-        let out = ClaudeChatExcerpt.make(jsonl: file, budget: 10)
-        precondition(out == "…" + String(("Assistant: " + long).suffix(10)) && out?.hasSuffix("aaaaaaaEND") == true, "\(String(describing: out))")
+        let out = ClaudeChatExcerpt.make(jsonl: file, budget: 30)
+        precondition(out == "Assistant: …" + String(long.suffix(18)) && out?.hasSuffix("aaaaaaaaaaaaaaaEND") == true, "\(String(describing: out))")
+        precondition((out ?? "").count <= 30, "within the budget")
+    }
+
+    check("excerpt: an over-long newest line after older lines still says earlier parts were left out") {
+        let old = (1...3).map { #"{"type":"user","message":{"role":"user","content":"old \#($0)"}}"# }.joined(separator: "\n")
+        let long = String(repeating: "b", count: 60) + "END"
+        let newest = #"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"\#(long)"}]}}"#
+        let out = ClaudeChatExcerpt.make(jsonl: old + "\n" + newest, budget: 30)
+        precondition(out == "(earlier parts of the chat left out)\nAssistant: …" + String(long.suffix(18)), "\(String(describing: out))")
+        let header = "(earlier parts of the chat left out)\n"
+        precondition((out ?? "").count <= 30 + header.count, "within the budget plus the header line")
+    }
+
+    check("excerpt: only a line feed ends an entry, so U+2028 inside a message and CRLF endings are kept") {
+        let file = "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"first\u{2028}second\"}}\r\n"
+            + "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}}\r\n"
+        precondition(ClaudeChatExcerpt.make(jsonl: file) == "User: first\u{2028}second\nAssistant: ok", "\(String(describing: ClaudeChatExcerpt.make(jsonl: file)))")
     }
 
     check("excerpt: nothing but bookkeeping gives nil") {
@@ -75,6 +92,27 @@ func chatExcerptChecks() {
         precondition(ToolCallText.cleanPrefix("one <tool_result> two <invoke") == "one", "the first marker wins")
     }
 
+    check("tool call text: a namespaced tag, its closing tag, <invoke:Name and <invoke_tool are caught; ordinary brackets are not") {
+        precondition(ToolCallText.cleanPrefix("Checking.\n<invoke name=\"WebSearch\">") == "Checking.", "a prefixed open tag")
+        precondition(ToolCallText.cleanPrefix("Done.</function_calls>") == "Done.", "a prefixed close tag")
+        precondition(ToolCallText.cleanPrefix("<Some-NS_1:parameter name=\"q\">") == "", "any namespace, any case")
+        precondition(ToolCallText.cleanPrefix("<function_calls><invoke name=\"x\">") == "")
+        precondition(ToolCallText.cleanPrefix("Sure <invoke:ToolSearch>") == "Sure", "<invoke:Name")
+        precondition(ToolCallText.cleanPrefix("<invoke_tool name=\"ToolSearch\">") == "", "<invoke_tool, as the model really wrote it")
+        for ordinary in ["a < b", "if x <3 then", "I <3 this", "<b>bold</b>", "5 < 6 > 4", "<p>text</p>", "a </ b", "x < y"] {
+            precondition(ToolCallText.cleanPrefix(ordinary) == nil, "not a tool call: \(ordinary)")
+        }
+    }
+
+    check("tool call text: a trailing half-written tag is held back, anything else is not") {
+        let table: [(String, Int)] = [("ok <", 1), ("ok </", 2), ("ok <inv", 4), ("ok <antml", 6), 
+                                      ("ok < b", 0), ("ok <b>", 0), ("plain", 0), ("", 0), ("ok <3 and", 0),
+                                      ("ok <xyz:foo", 0), ("ok <invoke x", 0)]
+        for (text, held) in table {
+            precondition(ToolCallText.heldBack(text) == held, "\(text): \(ToolCallText.heldBack(text)) not \(held)")
+        }
+    }
+
     check("Ask answer: a tool call written as text ends the answer with what came before it, and later events are ignored") {
         var a = AskAnswer()
         let q = a.begin()
@@ -92,13 +130,30 @@ func chatExcerptChecks() {
     check("Ask answer: markup split across text events is caught, and markup only is the failure message") {
         var a = AskAnswer()
         let q = a.begin()
-        precondition(a.take(.text("<inv"), for: q) == .text("<inv"))
+        precondition(a.take(.text("<inv"), for: q) == .text(""), "a half-written tag is held back")
         let o = a.take(.text("oke_tool name=\"ToolSearch\">"), for: q)
         precondition(o == .failed(AskAnswer.toolCallMessage) && a.stoppedToolCall && a.text.isEmpty, "\(o)")
-        precondition(AskAnswer.toolCallMessage == "The assistant tried to use a tool, such as web search, which Ask turns off. "
-                     + "Ask again; if this chat keeps doing it, set Continue in to A copy of the chat in Settings.")
-        for d in ["\u{2014}", "\u{2013}"] { precondition(!AskAnswer.toolCallMessage.contains(d)) }
+        precondition(AskAnswer.toolCallMessage == "The assistant tried to use a tool, such as web search, which Ask turns off. Ask again.")
+        precondition(AskAnswer.toolCallMessage + AskAnswer.toolCallAdvice == "The assistant tried to use a tool, such as web search, which Ask turns off. "
+                     + "Ask again. If this chat keeps doing it, set Continue in to A copy of the chat in Settings.")
+        for d in ["\u{2014}", "\u{2013}"] { precondition(!(AskAnswer.toolCallMessage + AskAnswer.toolCallAdvice).contains(d)) }
         precondition(a.take(.done, for: q) == .ignore)
+    }
+
+    check("Ask answer: a trailing '<' is held off the card until settled, and shown in full when the answer ends") {
+        var a = AskAnswer()
+        let q = a.begin()
+        precondition(a.take(.text("I can't check that.\n<"), for: q) == .text("I can't check that.\n"), "the '<' is held")
+        precondition(a.take(.text("invoke name=\"x\">"), for: q) == .done("I can't check that."), "settled as a tool call")
+        let b = a.begin()
+        precondition(a.take(.text("Use a <"), for: b) == .text("Use a "))
+        precondition(a.take(.text(" b sign"), for: b) == .text("Use a < b sign"), "settled as ordinary text")
+        let c = a.begin()
+        precondition(a.take(.text("It ended with <"), for: c) == .text("It ended with "))
+        precondition(a.take(.done, for: c) == .done("It ended with <"), "at done the held text is shown in full")
+        let d = a.begin()
+        precondition(a.take(.text("Namespaced <inv"), for: d) == .text("Namespaced "))
+        precondition(a.take(.text("oke name=\"x\">"), for: d) == .done("Namespaced"))
     }
 
     check("Ask answer: a normal answer, a cut-off one and a failure are unchanged by the tool call guard") {
