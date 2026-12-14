@@ -39,7 +39,7 @@ Press Check connection to check the chosen one. It shows `Connected (Claude Code
 
 ### Answers as steps or pointers
 
-By default answers are short and spoken: up to three sentences. Ask for steps, pointers or "how do I", and you get up to 8 numbered one-line steps, drawn as a real list. A long answer is never cut: it shrinks, then scrolls. While an answer is up, Control-Option-Up and Down scroll it by about two lines, and the same key closes the card when it is already at the top or the bottom. A small down arrow shows while there is more below. A click on that arrow shows more (it scrolls the answer, as the key does). Only the small × in the card's top right corner closes it with the mouse: a click anywhere else on the card, or a short press to move the strip, leaves the answer up.
+By default answers are short and spoken: up to three sentences. Ask for steps, pointers or "how do I", and you get up to 8 numbered one-line steps, drawn as a real list. A long answer is never cut: it shrinks, then scrolls. While an answer is up, Control-Option-Down and Up step through it as through script lines: each press lights the next or previous step (or sentence) and fades the rest, and a long answer scrolls to keep it in view. The keys never close the card and never move your script. A small down arrow shows while there is more below; a click on it scrolls the answer. To close the card, click its × or press the Pause or resume key (Control-Option-Space), which takes you back to your script. An error card also closes with Up or Down. Only the small × in the card's top right corner closes it with the mouse: a click anywhere else on the card, or a short press to move the strip, leaves the answer up.
 
 ### Chats
 

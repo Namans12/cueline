@@ -11,7 +11,7 @@ import PresenterCore
     var calls: [String] = []
     var lastAsk = "idle"
     var status = ""
-    private var cardShown = false   // an answer or error card is open (keys and its close x close it)
+    private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
     func set(mode: String, playing: Bool) {
         self.mode = mode; self.playing = playing; calls = []
@@ -36,7 +36,7 @@ import PresenterCore
         case "ask":
             let a = args.first as? [String: Any] ?? [:]
             let state = a["state"] as? String ?? "?"
-            cardShown = state == "answer" || state == "error"
+            cardState = state == "answer" || state == "error" ? state : ""
             var line = state
             for k in ["note", "question", "answer"] { if let v = a[k] as? String, !v.isEmpty { line += " \(k)=\"\(v)\"" } }
             lastAsk = line
@@ -59,13 +59,20 @@ import PresenterCore
         }
     }
 
-    /// The next-line key: closes an open card first, as strip.js forward does.
+    /// The next-line key, as strip.js forward does: on an answer it steps through the answer and never closes it; on an
+    /// error card it closes the card.
     func forward() {
         print("  key: next line")
-        if cardShown { closeCard() }
+        if cardState == "error" { closeCard() }
     }
 
-    private func closeCard() { cardShown = false; post(["type": "askClose"]) }
+    /// The pause key, as strip.js toggle does: with a card up it closes the card (back to the script).
+    func toggleKey() {
+        print("  key: pause")
+        if !cardState.isEmpty { closeCard() }
+    }
+
+    private func closeCard() { cardState = ""; post(["type": "askClose"]) }
 
     private func post(_ m: [String: Any]) { ask?.handle(m) }
 }

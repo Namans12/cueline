@@ -102,6 +102,10 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .aa ol.steps li, .aa ul.points li { margin: 0 0 .22em; padding-left: .1em; overflow-wrap: anywhere; }
 .aa ol.steps li::marker, .aa ul.points li::marker { color: var(--ink); }
 .aa p { overflow-wrap: anywhere; }
+/* Stepping through an answer with the line keys: the part being read is full strength, the rest fade back. */
+.aa.reading .ap { opacity: .38; transition: opacity .15s ease-out; }
+.aa.reading .ap.cur { opacity: 1; }
+.aa.reading li:has(.ap:not(.cur))::marker { color: color-mix(in srgb, var(--ink) 38%, transparent); }
 /* The close x sits in the card's top right corner; the question, the answer and the error note keep clear of it. */
 .ax { position: absolute; top: 0; right: 0; padding: 0 calc(var(--font) * .1) calc(var(--font) * .1) calc(var(--font) * .2); color: var(--note);
   font: 600 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }

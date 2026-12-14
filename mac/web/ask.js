@@ -34,8 +34,10 @@
    * list of points, any other line a paragraph. `**`, `__` and leading `#` marks are removed. Everything is escaped. Text
    * that is only partly there (an answer still arriving) is fine: a bare "2" is a paragraph until its words come.
    */
-  function formatAnswer(text) {
+  function formatAnswer(text, cur = -1) {
     const out = [];
+    let n = 0;   // parts so far: each step or point, and each sentence of a paragraph
+    const part = body => { const i = n++; return cur >= 0 ? `<span class="ap${i === cur ? ' cur' : ''}">${body}</span>` : body; };
     let list = null;   // { tag, cls, items } while consecutive lines of one kind
     const flush = () => {
       if (list) out.push(`<${list.tag} class="${list.cls}">${list.items.join('')}</${list.tag}>`);
@@ -49,12 +51,24 @@
       const line = raw.replace(/\*\*|__/g, '').replace(/^\s*#+\s+/, '').replace(/\s+$/, '');
       if (!line.trim()) continue;
       let m;
-      if ((m = /^\s*(\d+)[.)]\s+(.*)$/.exec(line))) add('ol', 'steps', `<li value="${m[1]}">${esc(m[2])}</li>`);
-      else if ((m = /^\s*[-*\u2022]\s+(.*)$/.exec(line))) add('ul', 'points', `<li>${esc(m[1])}</li>`);
-      else { flush(); out.push(`<p>${esc(line.trim())}</p>`); }
+      if ((m = /^\s*(\d+)[.)]\s+(.*)$/.exec(line))) add('ol', 'steps', `<li value="${m[1]}">${part(esc(m[2]))}</li>`);
+      else if ((m = /^\s*[-*\u2022]\s+(.*)$/.exec(line))) add('ul', 'points', `<li>${part(esc(m[1]))}</li>`);
+      else if (cur < 0) { flush(); n += sentences(line.trim()).length; out.push(`<p>${esc(line.trim())}</p>`); }
+      else { flush(); out.push(`<p>${sentences(line.trim()).map(t => part(esc(t))).join(' ')}</p>`); }
     }
     flush();
     return out.join('');
+  }
+
+  /** A paragraph's sentences: split after . ! or ? (with any closing quote or bracket) where a space comes next. */
+  function sentences(text) {
+    return text.split(/(?<=[.!?]["'\u201D\u2019)\]]?)\s+(?=\S)/).filter(t => t);
+  }
+
+  /** How many parts the arrow keys step through in `text`: each step or point, and each sentence of a paragraph. */
+  function answerParts(text) {
+    const html = formatAnswer(text, 0);
+    return (html.match(/class="ap( cur)?"/g) || []).length;
   }
 
   /** The only way to close an answer or error card with the mouse: a small x in its top right corner. A click
@@ -73,7 +87,7 @@
     }
     if (a.state === 'answer') {
       return '<div data-k="ask" class="askcard answer">' + CLOSE
-        + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa">${formatAnswer(a.answer)}</div>`
+        + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa${a.part >= 0 ? ' reading' : ''}">${formatAnswer(a.answer, a.part)}</div>`
         + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
     if (a.state === 'error') return `<div data-k="ask" class="askcard error">${CLOSE}${note || '<div class="an">Ask did not work.</div>'}</div>`;
@@ -164,6 +178,14 @@
       aa.style.setProperty('--aa-scale', plan.scale);
       if (plan.hideQuestion) aq.classList.add('hide');
       if (plan.scroll) aa.classList.add('scroll');
+      const cur = aa.querySelector && aa.querySelector('.ap.cur');   // (the Node fakes have no querySelector)
+      if (cur) {   // the part the arrow keys are on stays in view, as the script's current line does
+        const box = aa.getBoundingClientRect(), r = cur.getBoundingClientRect(), all = aa.querySelectorAll('.ap');
+        if (cur === all[all.length - 1]) aa.scrollTop = aa.scrollHeight;   // the last part: all the way, so no "more" mark
+        else if (cur === all[0]) aa.scrollTop = 0;
+        else if (r.top < box.top) aa.scrollTop -= box.top - r.top;
+        else if (r.bottom > box.bottom) aa.scrollTop += Math.min(r.bottom - box.bottom, r.top - box.top);
+      }
       showMore(card, aa);
     }
     if (an) {
@@ -174,14 +196,28 @@
 
   /** What Ask is doing, as the app last said: { available, hearing, state, note, question, answer }. */
   function createAskState() {
-    let v = { available: false, hearing: 'caller', state: 'idle', note: '', question: '', answer: '' };
+    // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
+    let v = { available: false, hearing: 'caller', state: 'idle', note: '', question: '', answer: '', part: -1 };
     const self = {
       configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o) }); },
       set(o) {
         o = o || {};
         const s = STATES.includes(o.state) ? o.state : 'idle';
         const text = k => (s === 'idle' || o[k] == null ? '' : String(o[k]));
-        v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer') });
+        // A growing answer to the same question keeps its place; a new question or another state starts over.
+        const same = s === 'answer' && v.state === 'answer' && text('question') === v.question;
+        v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer'),
+          part: same ? v.part : -1 });
+      },
+      /** The arrow keys on an answer: `dir` +1 lights the next part (the first, at the start), -1 the one before.
+       *  It never goes past either end and never closes the card. False when there is no answer to move in. */
+      move(dir) {
+        if (!v.available || v.state !== 'answer') return false;
+        const n = answerParts(v.answer);
+        if (!n) return false;
+        const at = v.part < 0 ? (dir > 0 ? 0 : -1) : Math.max(0, Math.min(n - 1, v.part + (dir > 0 ? 1 : -1)));
+        v = Object.assign({}, v, { part: at });
+        return true;
       },
       view: () => v,
       /** An answer or an error stays until the user closes it (listening and thinking end when the app says so). */
@@ -192,5 +228,5 @@
     return self;
   }
 
-  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, formatAnswer, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
+  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
 })();

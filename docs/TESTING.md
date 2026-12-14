@@ -61,9 +61,11 @@ Do:
 You should see:
 - the answer as a numbered list, with one short line per step (up to 8), not one big paragraph;
 - no `**` or `#` marks in the text;
-- if the list is longer than the card, it moves up about two lines each press, and a small down arrow shows while there is more below;
-- a click on that down arrow scrolls the list the same way and does not close the card; a click on the answer or the question does nothing, and only the × in the top right corner closes it;
-- at the bottom, one more press closes the card.
+- each press lights the next step, like the script's current line, while the other steps fade back; Control-Option-Up goes back a step;
+- if the list is longer than the card, it scrolls to keep the lit step in view, and a small down arrow shows while there is more below;
+- past the last or first step the keys do nothing: they never close the card, and the script line counter does not move;
+- a click on that down arrow scrolls the list and does not close the card; a click on the answer or the question does nothing;
+- the × in the top right corner closes the card, and so does the Pause or resume key (Control-Option-Space), which takes you back to your script.
 
 Then Ask a plain question such as "What is the full form of NASA?". You should see a short spoken answer of up to three sentences, not a list.
 

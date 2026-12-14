@@ -246,7 +246,10 @@
         sync();
       },
       /** Pause or resume. A status in the pill (a failure, a refused drop) is cleared, so it never stays. */
-      toggle() { override = ''; if (playing()) api.pause(); else api.play(); },
+      toggle() {
+        if (ask.closable()) { api.askClose(); return; }   // with a card up, the pause key takes you back to the script
+        override = ''; if (playing()) api.pause(); else api.play();
+      },
       /** A click Swift saw at (x, y) in page pixels: the pill pauses or resumes, the logo asks for Settings, the
        *  look pill asks the app to switch between Paper and Glass (the app owns the look and sends it back). */
       clickAt(x, y) {
@@ -262,8 +265,8 @@
       },
       /** The "more" mark on a long answer: scrolls it down one step, as the forward key does, and never closes the card. */
       askMore() { if (ask.view().state === 'answer' && scroll) scroll(1); },
-      // A key on a long answer scrolls it; at its end, or on a short answer or an error, it closes the card (and goes
-      // no further). Then keys move as usual.
+      // On an answer the line keys step through its parts as through script lines: never past an end, never closing
+      // it. On an error card they close it (there is nothing to read). Then keys move the script as usual.
       back() { if (ask.closable()) keyOnCard(-1); else goto(cur - 1); },
       forward() { if (ask.closable()) keyOnCard(1); else goto(cur + 1); },
       slower() { step(-0.05); },
@@ -284,7 +287,7 @@
     };
 
     function keyOnCard(dir) {
-      if (ask.view().state === 'answer' && scroll && scroll(dir)) return;
+      if (ask.view().state === 'answer') { if (ask.move(dir)) draw(); return; }
       api.askClose();
     }
 

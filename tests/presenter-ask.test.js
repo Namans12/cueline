@@ -118,12 +118,38 @@ t('idle hides any card and resets the Ask pill; an unknown state is idle', () =>
   m.c.ask({ state: 'answer', answer: 'x' }); m.c.ask({ state: 'bogus' }); assert.doesNotMatch(m.html(), /askcard/);
   m.c.ask(); assert.doesNotMatch(m.html(), /askcard/);
 });
-t('a key closes an answer card without moving the line; the next one moves', () => {
-  const m = mk(); m.c.ask({ state: 'answer', question: 'q', answer: 'a' });
-  m.c.forward(); assert.deepStrictEqual(m.msgs.at(-1), { type: 'askClose' }); assert.doesNotMatch(m.html(), /askcard/);
-  assert.strictEqual(pos(m), 0); m.c.forward(); assert.strictEqual(pos(m), 1);
-  m.c.ask({ state: 'error', note: 'x' }); m.c.back(); assert.strictEqual(m.posted('askClose').length, 2); assert.strictEqual(pos(m), 1);
-  m.c.back(); assert.strictEqual(pos(m), 0);
+t('the line keys step through an answer and never close it; the pause key goes back to the script', () => {
+  const m = mk(); m.c.ask({ state: 'answer', question: 'q', answer: 'One. Two.' });
+  m.c.forward(); assert.strictEqual(m.posted('askClose').length, 0); assert.match(m.html(), /askcard answer/);
+  assert.match(m.html(), /<div class="aa reading"><p><span class="ap cur">One\.<\/span> <span class="ap">Two\.<\/span><\/p>/);
+  m.c.forward(); m.c.forward(); m.c.forward();   // past the end: stays on the last part
+  assert.match(m.html(), /<span class="ap">One\.<\/span> <span class="ap cur">Two\.<\/span>/);
+  m.c.back(); m.c.back(); m.c.back(); assert.match(m.html(), /<span class="ap cur">One\.<\/span>/);
+  assert.strictEqual(m.posted('askClose').length, 0); assert.strictEqual(pos(m), 0, 'the script line never moved');
+  m.c.toggle(); assert.deepStrictEqual(m.msgs.at(-1), { type: 'askClose' }); assert.doesNotMatch(m.html(), /askcard/);
+  m.c.forward(); assert.strictEqual(pos(m), 1, 'with the card gone the keys move the script again');
+  m.c.ask({ state: 'error', note: 'x' }); m.c.back(); assert.strictEqual(m.posted('askClose').length, 2, 'an error card closes on a key');
+  assert.strictEqual(pos(m), 1); m.c.back(); assert.strictEqual(pos(m), 0);
+});
+t('the step through an answer: back from the start does nothing, a new answer starts over, a growing one keeps its place', () => {
+  const st = A.createAskState(); st.configure({ available: true });
+  st.set({ state: 'answer', question: 'q', answer: '1. a\n2. b\n3. c' });
+  assert.strictEqual(st.move(-1), true); assert.strictEqual(st.view().part, -1, 'back before any step stays on none');
+  st.move(1); st.move(1); assert.strictEqual(st.view().part, 1);
+  st.set({ state: 'answer', question: 'q', answer: '1. a\n2. b\n3. c\n4. d' }); assert.strictEqual(st.view().part, 1, 'more text, same place');
+  st.set({ state: 'answer', question: 'other', answer: 'x' }); assert.strictEqual(st.view().part, -1, 'a new question starts over');
+  st.set({ state: 'error', note: 'e' }); assert.strictEqual(st.move(1), false, 'nothing to step through on an error');
+  st.set({ state: 'answer', question: 'q', answer: '' }); assert.strictEqual(st.move(1), false, 'or on an empty answer');
+});
+t('answer parts: each step or point, and each sentence of a paragraph', () => {
+  assert.deepStrictEqual(A.sentences('Yes. It ships in June! Ready? "Quote." Then (more.) done'), ['Yes.', 'It ships in June!', 'Ready?', '"Quote."', 'Then (more.)', 'done']);
+  assert.deepStrictEqual(A.sentences('Version 2.5 is out.'), ['Version 2.5 is out.'], 'a decimal point is no sentence end');
+  assert.strictEqual(A.answerParts('Intro line. Second.\n1. a\n2. b\n- p'), 5);
+  assert.strictEqual(A.answerParts(''), 0);
+  assert.strictEqual(A.formatAnswer('1. a\n2. b'), '<ol class="steps"><li value="1">a</li><li value="2">b</li></ol>', 'unchanged until a key is pressed');
+  assert.strictEqual(A.formatAnswer('1. a\n2. b', 1), '<ol class="steps"><li value="1"><span class="ap">a</span></li><li value="2"><span class="ap cur">b</span></li></ol>');
+  assert.strictEqual(A.formatAnswer('Hi there. Bye.\n- x', 2), '<p><span class="ap">Hi there.</span> <span class="ap">Bye.</span></p><ul class="points"><li><span class="ap cur">x</span></li></ul>');
+  assert.doesNotMatch(A.formatAnswer('<b>A.</b> B.', 0), /<b>/, 'parts are escaped too');
 });
 t('keys still move the line while listening', () => {
   const m = mk(); m.c.ask({ state: 'listening' }); m.c.forward(); assert.strictEqual(pos(m), 1); assert.strictEqual(m.posted('askClose').length, 0);
@@ -311,21 +337,16 @@ t('scrollCard moves an overflowing answer and says so; at the ends and for other
   assert.strictEqual(A.scrollCard(null, 1), false);
   delete global.getComputedStyle;
 });
-t('keys scroll an overflowing answer card and close it at the ends; short answers and errors close at once', () => {
-  let scrolled = [], result = true;
-  const msgs = [], c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, scroll: d => { scrolled.push(d); return result; } });
+t('the line keys never use the scroller on an answer; the more mark still does', () => {
+  const scrolled = [], msgs = [];
+  const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, scroll: d => { scrolled.push(d); return false; } });
   c.load('a.md', script(5)); c.configure({ ask: ASK });
-  const closes = () => msgs.filter(m => m.type === 'askClose').length, at = () => msgs.filter(m => m.type === 'position').at(-1).line;
   c.ask({ state: 'answer', answer: '1. a\n2. b' });
-  c.forward(); c.back(); assert.deepStrictEqual(scrolled, [1, -1]); assert.strictEqual(closes(), 0, 'scrolled, not closed');
-  result = false; c.forward(); assert.strictEqual(closes(), 1, 'at the end the key closes'); assert.strictEqual(at(), 0);
-  c.ask({ state: 'error', note: 'x' }); c.back(); assert.strictEqual(scrolled.length, 3, 'an error card never scrolls'); assert.strictEqual(closes(), 2);
-  c.ask({ state: 'listening' }); c.forward(); assert.strictEqual(scrolled.length, 3); assert.strictEqual(at(), 1);
-  const plain = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0 });
-  plain.load('a.md', script(3)); plain.configure({ ask: ASK }); plain.ask({ state: 'answer', answer: 'a' }); plain.forward();
-  assert.strictEqual(closes(), 3, 'with no scroller the key closes as before');
+  c.forward(); c.back(); c.forward(); c.forward(); c.forward();
+  assert.deepStrictEqual(scrolled, [], 'the card keeps the lit part in view itself (fitCard)');
+  assert.strictEqual(msgs.filter(m => m.type === 'askClose').length, 0);
+  c.askMore(); assert.deepStrictEqual(scrolled, [1]);
 });
-
 t('the answer card has a real more mark (askMore); an error card has none', () => {
   const html = A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'answer', question: 'q', answer: '1. a\n2. b' } });
   assert.match(html, /<span class="more-mark" data-act="askMore">\u25BE<\/span><\/div>$/, 'inside the card, after the answer');

@@ -43,7 +43,7 @@ import PresenterCore
         print("  strip: \(strip())")
         expect(page.mode == "voice" && page.playing, "voice mode is listening again after the close")
 
-        print("== 2. Steady pace paused; Ask by the pill; close with the next-line key (Review Focus 4)")
+        print("== 2. Steady pace paused; Ask by the pill; the next-line key leaves the answer up; the pause key closes it (Review Focus 4)")
         page.set(mode: "steady", playing: false)
         ask.handle(["type": "askPress"])
         await settle()
@@ -53,6 +53,10 @@ import PresenterCore
         await answered()
         page.forward()
         await settle()
+        expect(ask.state == .answer, "the next-line key steps through the answer and leaves it up")
+        page.toggleKey()
+        await settle()
+        expect(ask.state == .idle, "the pause key closes the card")
         print("  strip: \(strip())")
         expect(page.mode == "steady" && !page.playing && !page.calls.contains("play"), "the strip is still paused after the close")
 
