@@ -20,7 +20,7 @@ public struct MCPServer {
     /// The tools, in the order Claude Code lists them.
     public static var tools: [[String: Any]] { [
         tool("show_on_strip",
-             "Show a short text on the Cueline teleprompter strip, as a card the presenter can read during a call. The strip is hidden from screen share, so only the presenter sees it. The card stays until the presenter clicks it. Use plain sentences, at most 2000 characters.",
+             "Show a short text on the Cueline teleprompter strip, as a card the presenter can read during a call. The strip is hidden from screen share, so only the presenter sees it. The card stays until the presenter closes it. Use plain sentences, at most 2000 characters.",
              ["text": ["type": "string", "description": "The text to show on the strip."]], required: ["text"]),
         tool("load_script",
              "Load a script into the Cueline teleprompter strip, replacing the one it shows, exactly as if the presenter dropped the file on the strip. Use Cueline's markdown format: an optional title in front matter, # headings for sections, one short spoken line per line, and lines starting with > for notes that are not read aloud.",

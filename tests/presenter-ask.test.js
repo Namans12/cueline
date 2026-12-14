@@ -79,12 +79,15 @@ t('the thinking card has Cancel too', () => {
   const m = mk(); m.c.ask({ state: 'thinking' });
   assert.match(m.html(), /class="askcard thinking"/); assert.match(m.html(), /data-act="askCancel"/);
 });
-t('the answer card shows the question dimmed and the escaped answer; a click closes it', () => {
+t('the answer card shows the question dimmed and the escaped answer; only its x closes it', () => {
   const m = mk(); m.c.ask({ state: 'answer', question: 'Them: when?', answer: 'In <b>March</b>.' });
-  assert.match(m.html(), /class="askcard answer" data-act="askClose"/);
+  assert.match(m.html(), /class="askcard answer"><span class="ax" data-act="askClose" title="Close">\u00D7<\/span>/);
+  assert.strictEqual((m.html().match(/data-act="askClose"/g) || []).length, 1, 'the x is the only close target on the card');
   assert.match(m.html(), /<div class="aq">Them: when\?<\/div>/);
   assert.match(m.html(), /<div class="aa"><p>In &lt;b&gt;March&lt;\/b&gt;\.<\/p><\/div>/); assert.doesNotMatch(m.html(), /<b>/);
-  m.click(elem(null, elem('askClose'))); assert.deepStrictEqual(m.msgs.at(-1), { type: 'askClose' });
+  m.click(elem(null, elem(null))); assert.strictEqual(m.posted('askClose').length, 0, 'a click elsewhere on the card does nothing');
+  assert.match(m.html(), /askcard answer/, 'the answer stays up');
+  m.click(elem('askClose')); assert.deepStrictEqual(m.msgs.at(-1), { type: 'askClose' });
   assert.doesNotMatch(m.html(), /askcard/); assert.doesNotMatch(m.html(), /lines covered/);
   assert.match(m.html(), /class="pill ask"/);
 });
@@ -102,10 +105,11 @@ t('heard text and answers with quotes, backslashes or script tags render as text
     assert.match(m.html(), /&quot;quoted&quot; \\back\\slash/); assert.match(m.html(), /&amp;amp;/);
   }
 });
-t('the error card shows the note and a click closes it', () => {
+t('the error card shows the note and only its x closes it', () => {
   const m = mk(); m.c.ask({ state: 'error', note: 'No answer in 30 s' });
-  assert.match(m.html(), /class="askcard error" data-act="askClose"/); assert.match(m.html(), /No answer in 30 s/);
-  m.click(elem(null, elem('askClose'))); assert.deepStrictEqual(m.msgs.at(-1), { type: 'askClose' }); assert.doesNotMatch(m.html(), /askcard/);
+  assert.match(m.html(), /class="askcard error"><span class="ax" data-act="askClose"/); assert.match(m.html(), /No answer in 30 s/);
+  m.click(elem(null, elem(null))); assert.strictEqual(m.posted('askClose').length, 0); assert.match(m.html(), /askcard error/);
+  m.click(elem('askClose')); assert.deepStrictEqual(m.msgs.at(-1), { type: 'askClose' }); assert.doesNotMatch(m.html(), /askcard/);
 });
 t('idle hides any card and resets the Ask pill; an unknown state is idle', () => {
   const m = mk(); m.c.ask({ state: 'listening', note: 'x' }); m.c.ask({ state: 'idle' });
@@ -218,6 +222,8 @@ t('the page CSS lets `hide` and the clamp take effect on the card (a later `.aq 
   assert.doesNotMatch(css, /\.aa\.clamp/, 'an answer is never clamped');
   assert.doesNotMatch(css, /::after/, 'the more mark is a real element, not a pseudo-element a click cannot tell from the card');
   assert.match(css, /\.more-mark\s*\{[^}]*display:\s*none/, 'hidden unless the card has more below');
+  assert.match(css, /\.ax\s*\{[^}]*position:\s*absolute[^}]*top:\s*0[^}]*right:\s*0[^}]*cursor:\s*pointer/, 'the close x sits top right');
+  assert.match(css, /\.askcard\.answer \.aq, \.askcard\.answer \.aa, \.askcard\.error \.an\s*\{\s*padding-right:/, 'text keeps clear of the x');
   assert.match(css, /\.askcard\.more \.more-mark\s*\{[^}]*display:\s*block[^}]*right:\s*0[^}]*bottom:\s*0[^}]*padding:/, 'shown bottom right with room to click');
   assert.match(css, /\.askcard\.more \.aa\s*\{[^}]*padding-right:/, 'while the mark shows, the answer leaves its column free');
 });
@@ -323,7 +329,7 @@ t('keys scroll an overflowing answer card and close it at the ends; short answer
 t('the answer card has a real more mark (askMore); an error card has none', () => {
   const html = A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'answer', question: 'q', answer: '1. a\n2. b' } });
   assert.match(html, /<span class="more-mark" data-act="askMore">\u25BE<\/span><\/div>$/, 'inside the card, after the answer');
-  assert.match(html, /^<div data-k="ask" class="askcard answer" data-act="askClose">/, 'the card itself still closes');
+  assert.match(html, /^<div data-k="ask" class="askcard answer"><span class="ax" data-act="askClose"/, 'the card itself is no close target; its x is');
   assert.strictEqual((html.match(/data-act="askMore"/g) || []).length, 1);
   assert.doesNotMatch(A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'error', note: 'x' } }), /more-mark|askMore/);
   assert.doesNotMatch(A.renderAskCard({ ask: { available: true, hearing: 'caller', state: 'thinking' } }), /more-mark|askMore/);
@@ -333,13 +339,14 @@ t('a click on the more mark scrolls the answer one step and never closes the car
   const c = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, hit: () => target, scroll: d => { scrolled.push(d); return false; } });
   c.load('a.md', script(5)); c.configure({ ask: ASK });
   const closes = () => msgs.filter(m => m.type === 'askClose').length, click = el => { target = el; c.clickAt(1, 1); };
-  const card = elem('askClose');
+  const card = elem(null);
   c.ask({ state: 'answer', answer: '1. a\n2. b' });
   click(elem('askMore', card));
   assert.deepStrictEqual(scrolled, [1], 'scrolled down one step, as the forward key does'); assert.strictEqual(closes(), 0, 'not closed');
   click(elem('askMore', card));   // already at the end: scroll declines, and the card still stays
   assert.strictEqual(scrolled.length, 2); assert.strictEqual(closes(), 0);
-  click(elem(null, card)); assert.strictEqual(closes(), 1, 'a click on the card body closes it');
+  click(elem(null, card)); assert.strictEqual(closes(), 0, 'a click on the card body leaves it up');
+  click(elem('askClose', card)); assert.strictEqual(closes(), 1, 'the x closes it');
   assert.deepStrictEqual(msgs.at(-1), { type: 'askClose' });
   c.ask({ state: 'error', note: 'x' }); click(elem('askMore', card)); assert.strictEqual(scrolled.length, 2, 'an error card never scrolls'); assert.strictEqual(closes(), 1);
   const plain = P.createController({ render() {}, post: m => msgs.push(m), now: () => 0, hit: () => elem('askMore', card) });

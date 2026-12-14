@@ -18,7 +18,7 @@ public enum PluginTool {
     }
 
     /// load_script's rule: refused (with `busy`) only while Ask is listening or thinking. A card that is showing (a
-    /// plugin card, an answer, an error) does not refuse it; the app closes the card first, as a click on it does.
+    /// plugin card, an answer, an error) does not refuse it; the app closes the card first, as its close x does.
     public static func loadRefusal(_ state: AskFlow.State) -> String? {
         switch state {
         case .listening, .thinking: return busy

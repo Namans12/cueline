@@ -169,7 +169,7 @@ extension AskListener: AskEars {}
         return nil
     }
 
-    /// Closes a card that is showing (an answer, an error or a plugin card) exactly as a click on it does: what the
+    /// Closes a card that is showing (an answer, an error or a plugin card) exactly as its close x does: what the
     /// card paused resumes, and the page is told the card is gone. Does nothing in any other state.
     func closeCard() {
         switch flow.state {

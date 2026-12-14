@@ -11,7 +11,7 @@ import PresenterCore
     var calls: [String] = []
     var lastAsk = "idle"
     var status = ""
-    private var cardShown = false   // an answer or error card is open (keys and clicks close it)
+    private var cardShown = false   // an answer or error card is open (keys and its close x close it)
 
     func set(mode: String, playing: Bool) {
         self.mode = mode; self.playing = playing; calls = []

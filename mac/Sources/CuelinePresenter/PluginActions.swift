@@ -58,7 +58,7 @@ import PresenterCore
             case .success(let n): name = n
             }
             let text = PluginTool.markdown(args["markdown"])
-            ask.closeCard()   // a card on the strip (a plugin card, an answer, an error) goes as a click on it would
+            ask.closeCard()   // a card on the strip (a plugin card, an answer, an error) goes as its close x would
             return await withCheckedContinuation { reply in
                 let timeout = Task { [weak self] in
                     try? await Task.sleep(for: Self.loadLimit)

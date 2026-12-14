@@ -30,7 +30,7 @@ import PresenterCore
         func strip() -> String { "\(page.mode == "voice" ? "voice mode" : "steady pace"), \(page.playing ? (page.mode == "voice" ? "listening" : "playing") : "paused")" }
         guard ask.available else { print("Ask needs macOS 26 or later"); return false }
 
-        print("== 1. Voice mode listening; Ask by key; the answer; close with a click")
+        print("== 1. Voice mode listening; Ask by key; the answer; close with its x")
         page.set(mode: "voice", playing: true)
         ask.keyDown(); clock += 0.2; ask.keyUp()
         await settle()
@@ -186,7 +186,7 @@ import PresenterCore
                && prompts[1].contains(" (cut off)\n\nHeard on the call:"),
                "the cut-off answer is remembered with its marker")
 
-        print("== 11. A plugin card is on the strip; load_script closes it as a click does (steady pace playing)")
+        print("== 11. A plugin card is on the strip; load_script closes it as its close x does (steady pace playing)")
         page.set(mode: "steady", playing: true)
         ask.closeCard()
         expect(page.playing, "closeCard with no card does nothing")

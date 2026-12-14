@@ -62,7 +62,7 @@ You should see:
 - the answer as a numbered list, with one short line per step (up to 8), not one big paragraph;
 - no `**` or `#` marks in the text;
 - if the list is longer than the card, it moves up about two lines each press, and a small down arrow shows while there is more below;
-- a click on that down arrow scrolls the list the same way and does not close the card; a click anywhere else on the card closes it;
+- a click on that down arrow scrolls the list the same way and does not close the card; a click on the answer or the question does nothing, and only the × in the top right corner closes it;
 - at the bottom, one more press closes the card.
 
 Then Ask a plain question such as "What is the full form of NASA?". You should see a short spoken answer of up to three sentences, not a list.

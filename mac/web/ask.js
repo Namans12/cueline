@@ -57,6 +57,10 @@
     return out.join('');
   }
 
+  /** The only way to close an answer or error card with the mouse: a small x in its top right corner. A click
+   *  anywhere else on the card does nothing, so a stray click or a short press to move the strip never loses an answer. */
+  const CLOSE = '<span class="ax" data-act="askClose" title="Close">\u00D7</span>';
+
   /** view.ask -> the card drawn over the script lines ('' when there is none). Every text is escaped. */
   function renderAskCard(view) {
     const a = view && view.ask;
@@ -68,11 +72,11 @@
         + `<span class="ac" data-act="askCancel">Cancel</span></div>${note}</div>`;
     }
     if (a.state === 'answer') {
-      return '<div data-k="ask" class="askcard answer" data-act="askClose">'
+      return '<div data-k="ask" class="askcard answer">' + CLOSE
         + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa">${formatAnswer(a.answer)}</div>`
         + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
-    if (a.state === 'error') return `<div data-k="ask" class="askcard error" data-act="askClose">${note || '<div class="an">Ask did not work.</div>'}</div>`;
+    if (a.state === 'error') return `<div data-k="ask" class="askcard error">${CLOSE}${note || '<div class="an">Ask did not work.</div>'}</div>`;
     return '';
   }
 
