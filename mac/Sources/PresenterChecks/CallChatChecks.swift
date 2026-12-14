@@ -25,16 +25,16 @@ func callChatChecks() {
         }
     }
 
-    check("call chat: a fork that reports the chat it was forked from is not recorded (the next Ask would append to the user's own chat)") {
+    check("call chat: a Codex fork that reports the chat it was forked from is not recorded (the next Ask would append to the user's own chat)") {
         var calls = CallChats()
-        let p = plan(&calls, .claude, picked: ref("orig"), save: true)
+        let p = plan(&calls, .codex, picked: ref("orig"), save: true)
         precondition(p.fork && p.continueId == "orig")
         calls.finished(.done("ok"), session: "orig", plan: p)
-        precondition(calls.current(assistant: .claude, pickedId: "orig", save: true, inPlace: false) == nil, "same id: nothing recorded")
-        let p2 = plan(&calls, .claude, picked: ref("orig"), save: true)
+        precondition(calls.current(assistant: .codex, pickedId: "orig", save: true, inPlace: false) == nil, "same id: nothing recorded")
+        let p2 = plan(&calls, .codex, picked: ref("orig"), save: true)
         precondition(p2.fork && p2.continueId == "orig", "so the next Ask forks again")
         calls.finished(.done("ok"), session: "new1", plan: p2)
-        precondition(calls.current(assistant: .claude, pickedId: "orig", save: true, inPlace: false)?.id == "new1", "a new id is kept")
+        precondition(calls.current(assistant: .codex, pickedId: "orig", save: true, inPlace: false)?.id == "new1", "a new id is kept")
     }
 
     check("call chat: saving keeps the first Ask's chat, and later Asks continue it with nothing sent again") {
@@ -105,16 +105,19 @@ func callChatChecks() {
         precondition(calls.current(assistant: .codex, pickedId: nil, save: true, inPlace: false) == nil)
     }
 
-    check("call chat: Claude saving after a picked chat forks once, then runs the fork in the picked chat's folder") {
+    check("call chat: Claude saving after a picked chat makes one new chat from its text, then continues it from the ask folder") {
         var calls = CallChats()
         let pick = ref("p1", folder: "/Users/x/proj")
         let first = plan(&calls, .claude, picked: pick, save: true)
-        precondition(first.continueId == "p1" && first.fork && first.folder == "/Users/x/proj")
-        calls.finished(.done("ok"), session: "fork1", plan: first)
+        precondition(first.excerptOf == "p1" && first.continueId == nil && !first.fork && first.folder == nil && first.name != nil, "\(first)")
+        calls.finished(.done("ok"), session: "new1", plan: first)
         precondition(calls.current(assistant: .claude, pickedId: "p1", save: true, inPlace: false)
-                     == CallChat(assistant: .claude, id: "fork1", folder: "/Users/x/proj"))
+                     == CallChat(assistant: .claude, id: "new1", folder: nil), "the open-later command uses the ask folder")
         let second = plan(&calls, .claude, picked: pick, save: true)
-        precondition(second.continueId == "fork1" && !second.fork && second.folder == "/Users/x/proj" && !second.includeEarlier)
+        precondition(second.continueId == "new1" && !second.fork && second.folder == nil && second.excerptOf == nil && !second.includeEarlier, "\(second)")
+        let ask = "/Users/x/ask"
+        precondition(calls.current(assistant: .claude, pickedId: "p1", save: true, inPlace: false)?.openLater(askFolder: ask)
+                     == "cd '/Users/x/ask' && claude --resume new1")
     }
 
     check("call chat: Antigravity stays in one conversation whatever the save switch") {
@@ -164,7 +167,7 @@ func callChatChecks() {
         precondition(calls.current(assistant: .claude, pickedId: "p1", save: false, inPlace: true) != nil)
         precondition(calls.current(assistant: .claude, pickedId: "p1", save: false, inPlace: false) == nil, "the choice changed")
         let copy = plan(&calls, .claude, picked: pick, inPlace: false)
-        precondition(copy.fork && copy.continueId == "p1" && copy.includeEarlier, "\(copy)")
+        precondition(copy.excerptOf == "p1" && copy.continueId == nil && !copy.fork && copy.includeEarlier, "\(copy)")
         precondition(calls.current(assistant: .claude, pickedId: "p1", save: false, inPlace: true) == nil, "the old chat is forgotten")
     }
 

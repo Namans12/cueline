@@ -7,8 +7,8 @@ private let jsonSetting = #"{"alwaysThinkingEnabled":false}"#
 private let callName = "Cueline call, 12 Dec 14:05"
 
 private func plan(id: String? = nil, fork: Bool = false, save: Bool = false, name: String? = nil,
-                  folder: String? = nil, earlier: Bool = true) -> ChatPlan {
-    ChatPlan(continueId: id, fork: fork, save: save, name: name, folder: folder, includeEarlier: earlier)
+                  folder: String? = nil, earlier: Bool = true, excerptOf: String? = nil) -> ChatPlan {
+    ChatPlan(continueId: id, fork: fork, save: save, name: name, folder: folder, includeEarlier: earlier, excerptOf: excerptOf)
 }
 
 private func claudeArgs(_ lead: [String], _ model: String, _ rules: String) -> [String] {
@@ -217,6 +217,17 @@ func assistantChecks() {
             let x = Assistant.codex.arguments(plan: ChatPlan.make(assistant: .codex, callChat: nil, picked: pick, save: save, inPlace: true,
                                                                   folderExists: { _ in true }, now: Date()), askModel: "haiku", rules: "R", prompt: "U")
             precondition(x == codexArgs("low", ["resume", "p1"]), "codex save \(save): \(x)")
+        }
+    }
+
+    check("a Claude copy: ChatPlan.make gives arguments with no --resume and no --fork-session, saved or not") {
+        let pick = ChatRef(id: "p1", title: "T", updated: Date(timeIntervalSince1970: 1_800_000_000), folder: "/Users/x/proj")
+        for save in [false, true] {
+            let p = ChatPlan.make(assistant: .claude, callChat: nil, picked: pick, save: save, inPlace: false, folderExists: { _ in true },
+                                  now: Date(timeIntervalSince1970: 1_800_000_000))
+            let c = Assistant.claude.arguments(plan: p, askModel: "haiku", rules: "R", prompt: "U")
+            precondition(!c.contains("--resume") && !c.contains("--fork-session") && !c.contains("p1"), "copy save \(save): \(c)")
+            precondition(c.contains("--no-session-persistence") == !save && c.contains("-n") == save, "copy save \(save): \(c)")
         }
     }
 

@@ -373,7 +373,7 @@ What differs from the 5 Dec text above:
   with `-m gpt-6-luna` because the user's config default is refused on a ChatGPT login, and is found through the login
   shell (`zsh -lic`) or nvm folders. Codex answers arrive whole. Antigravity's prompt is a `-p` argument (it reads no
   stdin). Time limits: 30, 45 and 60 seconds.
-- **Chats.** A picked chat is continued: Claude Code and Codex fork it, Antigravity adds to it (no fork, and it always
+- **Chats.** A picked chat is continued: Codex forks it, Claude Code starts a new chat given the picked chat's recent conversation as text (a Claude fork replayed the chat's tool lists, and the model then wrote tool calls out as text; changed 14 Dec), Antigravity adds to it (no fork, and it always
   keeps its chats, so a call is one conversation whether or not "Save calls as chats" is on). A call's chat is recorded
   only after a whole answer. A call restarts at launch, on a new script, and when the assistant, picked chat or save
   switch changes. Claude resumes a picked chat from that chat's own folder. The chat list is the 25 most recent, read

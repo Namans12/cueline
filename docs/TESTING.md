@@ -74,7 +74,7 @@ Do:
 2. In Cueline, Settings, Ask, set Assistant to Claude Code. Open the Chat pop-up (it reads your recent chats when Settings opens, so reopen Settings if the chat is missing). Pick that chat. It is listed by its first message, with the date.
 3. Press Ask, say "What is the codeword?", and press Ask again.
 
-You should see: an answer that says PEAR17. Your original chat in Claude Code is unchanged: in Terminal, `cd` to the same folder you used in step 1 (`claude --resume` lists only the current folder's chats), run `claude --resume`, pick it, and its last message is still your own "Reply with only OK."
+You should see: an answer that says PEAR17. The answer comes from the recent conversation of that chat, given to a new chat as text. Your original chat in Claude Code is unchanged: in Terminal, `cd` to the same folder you used in step 1 (`claude --resume` lists only the current folder's chats), run `claude --resume`, pick it, and its last message is still your own "Reply with only OK."
 
 Then the same with "The chat itself":
 4. In Settings, with "Save calls as chats" off, set Continue in to "The chat itself" (it is enabled only while a chat is picked). Press Ask, say "What is the codeword?", and press Ask again.
@@ -126,5 +126,5 @@ You should see: the answer as before, and the follow-up uses the first exchange.
 
 ## Things worth telling the next agent
 
-- If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in, and the chat id after a branch, have not yet been seen with a real login.
+- If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.
 - If an assistant says "is not installed" though it works in Terminal, say which one.

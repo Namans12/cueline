@@ -55,7 +55,14 @@ extension AssistantRunner {
             let plan = calls.plan(assistant: assistant, picked: picked, save: options.save, inPlace: options.inPlace,
                                   folderExists: { FileManager.default.fileExists(atPath: $0) }, now: Date())
             print("--- ask \(n) (\(assistant.shortName), model \(options.model))")
-            print("plan: \(plan.continueId.map { (plan.fork ? "fork " : "continue ") + $0 } ?? "new chat"), "
+            // A Claude copy gets the picked chat's recent conversation as text, as the app does.
+            var excerpt: String?
+            var planText = plan.continueId.map { (plan.fork ? "fork " : "continue ") + $0 } ?? "new chat"
+            if let source = plan.excerptOf {
+                excerpt = ClaudeChatFolder.excerpt(id: source)
+                planText = "copy of \(source) as text (" + (excerpt.map { "\($0.count) characters" } ?? "chat not found") + ")"
+            }
+            print("plan: \(planText), "
                   + "\(plan.save ? "saved" : "not saved")" + (plan.name.map { ", named \"\($0)\"" } ?? ""))
             let start = Date()
             var first: Double?
@@ -63,12 +70,18 @@ extension AssistantRunner {
             var answer = AskAnswer()
             let id = answer.begin()
             var outcome = AskAnswer.Outcome.ignore
-            for await event in runner.ask(user: question, assistant: assistant, askModel: options.model, plan: plan) {
+            let prompt = excerpt.map {
+                AskPrompt.user(heard: "Them: \(question)", script: ScriptContext(title: "", section: "", lines: [], current: 0),
+                               pickedChat: $0)
+            } ?? question
+            for await event in runner.ask(user: prompt, assistant: assistant, askModel: options.model, plan: plan) {
                 if case .text = event, first == nil { first = Date().timeIntervalSince(start) }
                 if case .session(let s) = event { session = s }
                 let o = answer.take(event, for: id, assistant: assistant)
                 if o != .ignore { outcome = o }
+                if o != .ignore, answer.stoppedToolCall { runner.cancel(); break }   // as the app does: stop the process
             }
+            if answer.stoppedToolCall { print("tool call stopped") }
             let secs = { (t: Double?) in t.map { String(format: "%.2f s", $0) } ?? "none" }
             print("session: \(session ?? "none")")
             calls.finished(outcome, session: session, plan: plan)

@@ -295,13 +295,25 @@ extension AskListener: AskEars {}
     }
 
     /// Only the words heard and the script lines leave the Mac, through the user's own assistant. The call's earlier
-    /// exchanges go along only when the chat it continues does not already hold them.
+    /// exchanges go along only when the chat it continues does not already hold them. A Claude copy of a picked chat
+    /// also sends that chat's recent conversation as text; the file is read off the main actor (up to 4 MB), so the
+    /// strip never stalls, and an Ask closed meanwhile never starts.
     private func ask(_ id: Int, _ script: ScriptContext) {
         waitingForContext = nil
         contextTimeout?.cancel(); contextTimeout = nil
         guard answer.isCurrent(id) else { return }
         let plan = chats.begin()
-        let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: plan.includeEarlier ? memory.exchanges : [])
+        guard let picked = plan.excerptOf else { start(id, script, plan, excerpt: nil); return }
+        Task { [weak self] in
+            let excerpt = await Task.detached { ClaudeChatFolder.excerpt(id: picked) }.value
+            guard let self, self.answer.isCurrent(id) else { return }
+            self.start(id, script, plan, excerpt: excerpt)
+        }
+    }
+
+    private func start(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?) {
+        let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
+                                    pickedChat: excerpt)
         onSend(prompt)
         let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: settings().askModel, plan: plan)
         Task { [weak self] in
@@ -314,6 +326,9 @@ extension AskListener: AskEars {}
         if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
         memory.record(question: question, outcome)
+        // The assistant wrote a tool call out as text: the card has the clean part (or the failure), and the process
+        // stops now, so it does not loop on tokens.
+        if outcome != .ignore, answer.stoppedToolCall { runner.cancel() }
         switch outcome {
         case .ignore: return
         case .text: event(.answerStarted)

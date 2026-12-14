@@ -60,10 +60,16 @@ public struct AskPlayback: Equatable, Sendable {
 public struct AskAnswer: Sendable {
     public enum Outcome: Equatable, Sendable { case ignore, text(String), done(String), cutOff(String), failed(String) }
     public static let cutOffMarker = " (cut off)"
+    /// Shown when an answer was only a tool call written out as text.
+    public static let toolCallMessage = "The assistant tried to use a tool, such as web search, which Ask turns off. "
+        + "Ask again; if this chat keeps doing it, set Continue in to A copy of the chat in Settings."
 
     private var id = 0
     private var ended = true
     public private(set) var text = ""
+    /// This question ended because the assistant wrote a tool call out as text (see `ToolCallText`): the caller must
+    /// stop the assistant, which would otherwise keep going and burn tokens.
+    public private(set) var stoppedToolCall = false
 
     public init() {}
 
@@ -72,6 +78,7 @@ public struct AskAnswer: Sendable {
         id += 1
         ended = false
         text = ""
+        stoppedToolCall = false
         return id
     }
 
@@ -93,6 +100,13 @@ public struct AskAnswer: Sendable {
             return .ignore   // the chat's id is for the app, not the card
         case .text(let t):
             text += t
+            if let clean = ToolCallText.cleanPrefix(text) {
+                // The answer so far is what came before the markup; anything after it never counts.
+                ended = true
+                stoppedToolCall = true
+                text = clean
+                return clean.isEmpty ? .failed(Self.toolCallMessage) : .done(clean)
+            }
             return .text(text)
         case .done:
             ended = true
