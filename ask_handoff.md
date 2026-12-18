@@ -21,7 +21,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Run: `open mac/build/Cueline.app`.
   - Self-check: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --self-check` (`level=499`, `sharingType=none`).
 - **Checks:**
-  - `cd mac && swift run PresenterChecks`, which gives 205 ok.
+  - `cd mac && swift run PresenterChecks`, which gives 223 ok (205 on 12 Dec; Task 0 and Task 1 of the 18 Dec round brought it to 223).
   - `for f in tests/*.test.js; do node "$f" || break; done`.
   - Real runs through `CuelinePresenter --ask-check "<question>" [--assistant codex|antigravity] [--save] [--twice] [--chat <id>] [--in-place]`.
 - **Windows:** `windows_prompt.md` is the prompt for the Windows agent. It now has a Part 4 that brings the 12 Dec work to Windows.
@@ -41,6 +41,17 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - A strip call from Codex or Antigravity with Cueline running (only the not-running answer was seen from Codex).
   - The 15 older hand tests and the Bluetooth check (appendix).
 - **Known small things:** after Ask stops an assistant that wrote a tool call out as text, a saved or in-place Claude chat may hold no answer for that turn, or may hold the tool-call markup, and the next Ask resumes it (not yet seen with a real in-place run); a cut-off first Ask in "The chat itself" mode is retried with the earlier Asks sent again, so the picked chat can get them twice; the down-arrow "more" mark can overlap the last words of a scrolling answer; a picked chat that was deleted shows the assistant's own error; the Chat list is read when Settings opens; Antigravity's own check chat cannot be hidden from its list; `strip.js`, `tests/presenter-ask.test.js` and `AskController.swift` are a little over 300 lines.
+
+### 18 Dec 2026: the Ask features round (plan and reports in `.superpowers/sdd/2026-12-18-ask-features/`)
+
+- **Task 0** split `AskController.swift` into `AskController+*.swift`, moved the page's Ask wiring into `mac/web/strip-ask.js` and split the Ask page tests into `tests/presenter-ask*.test.js`. No behaviour change.
+- **Task 1: one-tap prompt chips** (ruling R1). Four chips ("What should I say?", "Follow-ups", "Fact check", "Sum up") sit in one scrolling line at the bottom of the listening card and the answer card.
+  - A chip while listening stops and sends now; on an answer card it sends a new Ask on the last heard words plus memory, with no new listening. With nothing heard and nothing remembered it ends in the error card "Nothing heard yet. Press Ask and let the caller speak first."
+  - New: `PresenterCore/AskPresets.swift` (`AskPreset`, and `AskRequest`, which later tasks extend with a typed case), `AskPrompt.user(... request:)` (an "Asked for:" line after the call text, plus a "Heard earlier in this call" block), one added rule sentence, `AskExchange.heard` and the 8,000-character heard cap in `AskMemory`, `AskFlow`'s `requested` event, `AskController+Request.swift`, and the page's `renderChips`, `presetOf` and `fitCard` chip-row allowance.
+  - The page shows chips only when the app's Ask `configure` has `presets: true`; the new message `{type: 'askPreset', preset}` is in both whitelists (`AppDelegate.handle` and `P.ASK_ACTS`). A card with no question (the plugin's) never gets chips.
+  - Memory now also keeps the heard words (in memory only, capped), and `scriptLoaded` clears the last heard text. The README says so.
+  - Checks: PresenterChecks 223 ok (13 new, in `AskPresetChecks.swift`); `node --test tests/*.test.js` 17 files pass (`presenter-ask-chips.test.js` is new); the flow check has steps 12, 12b and 12c and says "all ok". Hand test: `docs/TESTING.md` section 9. Windows: `windows_prompt.md` Part 5.
+  - Not done by hand yet: the chip row and its sideways scrolling in the real strip at the smallest size, and a real chip Ask with each assistant.
 
 ## 2. The user's 6 Dec question and the answer, exactly as written (history)
 

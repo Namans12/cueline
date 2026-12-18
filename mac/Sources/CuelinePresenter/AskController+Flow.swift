@@ -25,6 +25,8 @@ extension AskController {
             playback.end()
             endAnswer()
             shown = nil
+            request = nil
+            reusesHeard = false
             ticker?.cancel(); ticker = nil
         case .listening:
             endAnswer()

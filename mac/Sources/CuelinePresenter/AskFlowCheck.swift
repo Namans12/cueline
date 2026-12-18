@@ -203,6 +203,63 @@ import PresenterCore
         expect(page.lastAsk == "idle" && page.playing, "the page is told the card is gone and the playback it paused resumes")
         expect(ask.state == .idle, "the flow is idle")
 
+        print("== 12. One-tap chips: a chip while listening sends now; a chip on the answer card sends a new Ask without listening")
+        ask.scriptLoaded()
+        page.set(mode: "steady", playing: true)
+        prompts = []
+        ask.handle(["type": "askPress"])
+        await settle()
+        let started = ears.starts
+        ears.hear(.them, "Our price is five dollars a month.")
+        page.click("askPreset", preset: "check")
+        await answered()
+        expect(!ears.listening && ears.starts == started && prompts.count == 1, "the chip stopped the listener and sent once")
+        expect(prompts.count == 1 && prompts[0].contains("\nHeard on the call:\nThem: Our price is five dollars a month.\n\nAsked for: \(AskPreset.check.instruction)\n"),
+               "the prompt has the call text and the Asked for line after it")
+        expect(page.lastAsk.hasPrefix("answer") && page.lastAsk.contains("question=\"Fact check\""), "the answer card's question line is the chip's label")
+        page.click("askPreset", preset: "sumup")
+        await answered()
+        expect(ears.starts == started && !ears.listening, "a chip on the answer card does not listen again")
+        expect(prompts.count == 2 && prompts[1].contains("Asked for: \(AskPreset.sumup.instruction)\n")
+               && prompts[1].contains("Earlier in this call:\nQ: Fact check\nA: The Nimbus")
+               && prompts[1].contains("\nHeard on the call:\nThem: Our price is five dollars a month.\n"),
+               "the new Ask has the instruction, the earlier exchange and the last heard text")
+        expect(page.lastAsk.hasPrefix("answer") && page.lastAsk.contains("question=\"Sum up\""), "and its question line is Sum up")
+        expect(ask.memory.exchanges.map(\.heard) == ["Them: Our price is five dollars a month.", ""], "the reused words are kept once")
+        page.click("askClose")
+        await settle()
+        expect(page.playing, "closing the card gives the paused strip back")
+
+        print("== 12b. A chip while listening with no new words sends from memory (Sum up works on memory alone)")
+        ask.handle(["type": "askPress"])
+        await settle()
+        page.click("askPreset", preset: "followups")
+        await answered()
+        expect(prompts.count == 3 && prompts[2].contains("\nHeard earlier in this call, oldest first:\nThem: Our price is five dollars a month.\n")
+               && prompts[2].contains("\nHeard on the call:\n\(AskPrompt.nothingNew)\n\nAsked for: \(AskPreset.followups.instruction)\n"),
+               "memory's words are sent and the prompt says nothing new was heard")
+        page.click("askClose")
+        await settle()
+
+        print("== 12c. A chip with nothing heard and nothing remembered is the error card; a plugin card has no chips")
+        ask.scriptLoaded()
+        ask.handle(["type": "askPress"])
+        await settle()
+        page.click("askPreset", preset: "say")
+        await settle()
+        expect(ask.state == .error(AskFlow.nothingHeardYet) && !ears.listening && prompts.count == 3
+               && page.lastAsk == "error note=\"Nothing heard yet. Press Ask and let the caller speak first.\"",
+               "the error card says nothing was heard yet, and nothing was sent")
+        page.click("askClose")
+        await settle()
+        expect(ask.state == .idle && page.playing, "closing it gives the strip back")
+        expect(ask.show(text: "Hello from Claude") == nil, "a plugin card shows")
+        page.click("askPreset", preset: "say")
+        await settle()
+        expect(prompts.count == 3 && ask.state == .answer, "a chip on it does nothing")
+        ask.closeCard()
+        await settle()
+
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0
     }

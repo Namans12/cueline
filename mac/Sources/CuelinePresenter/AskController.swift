@@ -52,6 +52,9 @@ extension AskListener: AskEars {}
     var heard = AskTranscript()      // what was heard, kept only in memory until the next Ask
     var note = ""                    // the listening card's note
     var question = ""
+    var request: AskRequest?         // a chip's request, for the Ask it started (see AskController+Request.swift)
+    var reusesHeard = false          // that Ask sends the last heard words again, so memory does not keep them twice
+    var askedHeard = ""              // the words heard for the Ask being answered, kept in memory with its answer
     var waitingForContext: Int?      // the question waiting for the page's script lines
     var contextTimeout: Task<Void, Never>?
     var lastShown = ""
@@ -84,8 +87,8 @@ extension AskListener: AskEars {}
 
     var state: AskFlow.State { flow.state }
 
-    /// What the page needs to show the Ask pills.
-    var pageConfig: [String: Any] { ["available": available, "hearing": settings().askHearing.rawValue] }
+    /// What the page needs to show the Ask pills, and the one-tap chips (`presets`).
+    var pageConfig: [String: Any] { ["available": available, "hearing": settings().askHearing.rawValue, "presets": true] }
 
     /// The hear pill and the status menu: saved, shown on the page and in Settings, and applied at once while listening
     /// (the caller icon closes the microphone and drops what it heard).
@@ -101,6 +104,8 @@ extension AskListener: AskEars {}
     /// restart keeps them).
     func scriptLoaded() {
         memory.clear()
+        heard = AskTranscript()   // nothing of the old call is left to work from
+        request = nil
         chats.reset()
     }
 

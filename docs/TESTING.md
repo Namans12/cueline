@@ -126,6 +126,34 @@ Do:
 
 You should see: the answer as before, and the follow-up uses the first exchange. No "This call is saved." line. Nothing new in `claude --resume`. The Keys row in Settings is called "Ask" and still shows Control-Option-A.
 
+## 9. One-tap prompts
+
+Needs a working assistant (check 1 for Claude Code). Use a script with a few lines, so the card has something to sit over.
+
+Do:
+1. Press Ask. Say something that has a claim in it, such as "Our kettle costs five dollars a month." Look at the card while it listens: four small chips sit in one row at the bottom, "What should I say?", "Follow-ups", "Fact check" and "Sum up". Do not press Ask again.
+2. Click "Fact check".
+3. When the answer shows, look at its dim question line, then click "Follow-ups" on the answer card.
+4. When that answer shows, click "Sum up". Then click the × in the card's corner.
+5. Press Ask, say nothing for a couple of seconds, and click "Sum up" while it is still listening.
+6. Close the card. Load another script (open any other file), press Ask, say nothing, and click "What should I say?".
+7. Press Ask, say a line, wait for the answer, and drag the strip's left or right edge until the strip is about as narrow as it goes. Look at the chip row.
+8. Press Ask and, while it says Thinking, look for chips. Then press Cancel.
+
+You should see:
+- (1) the chips on the listening card, under the head and the note, on one line;
+- (2) the card goes straight to Thinking with no second Ask press, then an answer of a sentence or two about whether the price claim is right, with the question line reading "Fact check". Your strip stays paused while the card is up and plays again when you close it, as for any Ask;
+- (3) the question line now reads "Follow-ups", and the answer is three short numbered questions. Cueline did not listen again (no purple dot in the menu bar appeared);
+- (4) the answer is at most four short lines about the call so far, mentioning the price, and the question line reads "Sum up";
+- (5) Sum up still answers, from what the call already holds, and says nothing is new or sums up the earlier Asks;
+- (6) the error card "Nothing heard yet. Press Ask and let the caller speak first." (a new script starts a new call, so nothing is remembered). Its × closes it and gives the strip back;
+- (7) the chips stay on one line and scroll sideways (a trackpad swipe over the row, or Shift and the wheel) instead of wrapping, and the answer keeps its room: a long answer scrolls and its small down arrow sits just above the chips, never over them;
+- (8) no chips while it thinks, none on an error card, and none on a card Claude Code put on the strip with show_on_strip.
+
+Then do 1 to 3 again with Codex and with Antigravity as the Assistant (Settings, Ask). With Claude Code, check that the second Ask in step 3 is quick: it did not wait for you to speak.
+
+Windows: not yet. The Windows page never turns the chips on.
+
 ## Things worth telling the next agent
 
 - If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.

@@ -20,15 +20,21 @@ public struct ScriptContext: Equatable, Sendable {
 public struct AskExchange: Equatable, Sendable {
     public var question: String
     public var answer: String
+    /// What was heard for that Ask (empty when it reused earlier words, or when `AskMemory` dropped it to stay under its cap).
+    public var heard: String
 
-    public init(question: String, answer: String) {
+    public init(question: String, answer: String, heard: String = "") {
         self.question = question
         self.answer = answer
+        self.heard = heard
     }
 }
 
 /// The text sent to `claude -p` on stdin. Heard words and script lines go in as plain text, never escaped.
 public enum AskPrompt {
+    /// Stands in for the call text when a chip is tapped with no new words (a sum-up from memory alone).
+    public static let nothingNew = "Nothing new was heard since the earlier parts of this call."
+
     public static let rules = """
     You are helping a presenter who is on a live call and has just been asked something. \
     Answer the most recent question in the call text, whether the caller or the presenter asked it. \
@@ -45,6 +51,8 @@ public enum AskPrompt {
     for news, prices or anything else live, say briefly that you cannot check it from here. \
     Never invent facts about the presenter's company or product that are not in the script or the call. \
     Earlier questions and answers from this call, when given, are there to help you understand follow-up questions. \
+    When the prompt has an "Asked for" line, do that instead of answering the most recent question, \
+    and count the text heard earlier in this call as part of the call text; the format rules above still apply. \
     The chat the presenter picked to continue, when given, is background the presenter wants kept in mind. \
     In the call text, Them is the caller and Me is the presenter, and the words come from speech \
     recognition, so they may contain small mistakes. \
@@ -53,8 +61,11 @@ public enum AskPrompt {
 
     /// `earlier`: this call's earlier exchanges, oldest first, put in as plain text like the heard words.
     /// `pickedChat`: the recent conversation of the chat the presenter picked (see `ClaudeChatExcerpt`).
+    /// `request`: what the presenter asked for with a chip. It adds the words heard in `earlier` Asks (so a sum-up or
+    /// a fact check sees the call, not just the answers) and an "Asked for:" line after the call text. With nil the
+    /// prompt is exactly what it was before requests existed.
     public static func user(heard: String, script: ScriptContext, earlier: [AskExchange] = [],
-                            pickedChat: String? = nil) -> String {
+                            pickedChat: String? = nil, request: AskRequest? = nil) -> String {
         var out = "Talk: \(script.title)\n"
         if !script.section.isEmpty { out += "Section: \(script.section)\n" }
         out += "\nScript around the presenter's place (the line marked with > is being read now):\n"
@@ -68,7 +79,15 @@ public enum AskPrompt {
             out += "\nEarlier in this call:\n"
             for e in earlier { out += "Q: \(e.question)\nA: \(e.answer)\n" }
         }
-        out += "\nHeard on the call:\n\(heard)\n"
+        guard let request else {
+            out += "\nHeard on the call:\n\(heard)\n"
+            return out
+        }
+        // The current words are already below, so an earlier Ask that heard the same words adds nothing.
+        let before = earlier.map(\.heard).filter { !$0.isEmpty && $0 != heard }
+        if !before.isEmpty { out += "\nHeard earlier in this call, oldest first:\n" + before.joined(separator: "\n\n") + "\n" }
+        out += "\nHeard on the call:\n" + (heard.isEmpty ? Self.nothingNew : heard) + "\n"
+        out += "\nAsked for: \(request.instruction)\n"
         return out
     }
 }

@@ -104,6 +104,15 @@ The Mac now has these. Bring each to Windows, TDD first, in `Cueline.Core` and `
 - Cueline itself writes no transcript or answer to disk. A chat is kept only by the assistant.
 - The Windows app shows nothing new in the strip unless the native side asks for it.
 
+## Part 5: One-tap prompt chips (18 Dec 2026)
+
+The shared page (`mac/web/ask.js`, `strip-ask.js`, `strip.js`, `strip.css`) now draws four chips on the listening and answer cards, and posts `{type: 'askPreset', preset}` when one is tapped (`preset` is `say`, `followups`, `check` or `sumup`). Nothing changes on Windows until the host opts in, so do this when you port the rest of Ask:
+
+- **Whitelist `askPreset`** in the host's page-message handler, next to `askPress`, `askCancel` and `askClose`. The page's own list (`P.ASK_ACTS` in `strip-ask.js`) already has it. A message that is in only one of the two lists is dropped without a sound.
+- **Send `presets: true`** in the `ask` part of the `configure` message. Without it the page shows no chips. Never send it before the native side handles the message.
+- **Port the pure part from `P/AskPresets.swift`** (`AskPreset` with its four labels and instruction sentences, `AskRequest`), the `Asked for:` line and the "Heard earlier in this call" block in `P/AskPrompt.swift`, the one added rule sentence about the `Asked for` line, the heard text and the 8,000-character cap in `AskMemory`, and `AskFlow`'s `requested` event. Copy the chip labels and instruction sentences exactly. The Mac checks in `AskPresetChecks.swift` pin all of it.
+- **Behaviour:** a chip while listening stops and sends at once with that preset; on an answer card it sends a new Ask on the last heard words plus memory, with no new listening; with nothing heard and nothing remembered it shows the error card "Nothing heard yet. Press Ask and let the caller speak first."; Sum up works with no new words when memory holds an exchange; the answer card's question line is the chip's label; a card from the plugin (an answer with no question) gets no chips.
+
 ## Rules (on top of `windows_handoff.md` section 4)
 
 - **No API key.** Use only the user's own login for the assistant they chose: Claude Code, Codex (ChatGPT) or Antigravity (Google).

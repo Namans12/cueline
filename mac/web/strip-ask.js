@@ -5,7 +5,7 @@
   const P = (window.Presenter = window.Presenter || {});
 
   /** The data-act values that belong to Ask; strip.js adds them to the acts a click may carry. */
-  const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore'];
+  const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore', 'askPreset'];
 
   /**
    * `post(message)` sends a message to the app, `draw()` redraws the strip and `scroll(dir)` scrolls an answer card
@@ -29,13 +29,15 @@
       set(o) { ask.set(o); draw(); },
       close,
       more,
-      /** A click whose act is Ask's: posts its message. False when the act is not one of Ask's. */
-      click(act) {
+      /** A click whose act is Ask's: posts its message. False when the act is not one of Ask's. `el` is what was clicked
+       *  (a chip says which prompt it is). A chip never closes the card: the app moves it on. */
+      click(act, el) {
         if (act === 'ask') post({ type: 'askPress' });
         else if (act === 'hear') post({ type: 'hearSwitch' });
         else if (act === 'askCancel') post({ type: 'askCancel' });
         else if (act === 'askClose') close();
         else if (act === 'askMore') more();
+        else if (act === 'askPreset') { const preset = window.PresenterAsk.presetOf(el); if (preset) post({ type: 'askPreset', preset }); }
         else return false;
         return true;
       },

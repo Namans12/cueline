@@ -49,9 +49,10 @@ import PresenterCore
     func setStatus(_ text: String, clearAfter: TimeInterval?) { status = text; print("  page: status \"\(text)\"") }
 
     /// A click on the strip, as strip.js clickAt reports it.
-    func click(_ act: String) {
-        print("  click: \(act)")
+    func click(_ act: String, preset: String = "") {
+        print("  click: \(act)" + (preset.isEmpty ? "" : " (\(preset))"))
         switch act {
+        case "askPreset": post(["type": "askPreset", "preset": preset])
         case "askClose": closeCard()
         case "hear": post(["type": "hearSwitch"])
         case "askCancel": post(["type": "askCancel"])
@@ -98,6 +99,7 @@ import PresenterCore
     private(set) var listening = false
     private(set) var micOpen = false
     private(set) var micOpened = false
+    private(set) var starts = 0
     private var transcript = AskTranscript()
     private var them = "", me = ""
     private var at = 0.0
@@ -106,6 +108,7 @@ import PresenterCore
         transcript = AskTranscript()
         them = ""; me = ""; at = 0
         listening = true
+        starts += 1
         micOpen = hearing == .callerAndMe
         micOpened = micOpen
         print("  listener: started, hearing \(AskFlowCheck.name(of: hearing)); mic open: \(micOpen ? "yes" : "no")")

@@ -75,6 +75,31 @@
    *  anywhere else on the card does nothing, so a stray click or a short press to move the strip never loses an answer. */
   const CLOSE = '<span class="ax" data-act="askClose" title="Close">\u00D7</span>';
 
+  /** The one-tap prompt chips: the id the app is sent, and the label on the chip. The app's AskPreset has the same four. */
+  const PRESETS = [
+    { id: 'say', label: 'What should I say?' },
+    { id: 'followups', label: 'Follow-ups' },
+    { id: 'check', label: 'Fact check' },
+    { id: 'sumup', label: 'Sum up' },
+  ];
+
+  /** A chip row, one line, for the listening and answer cards. '' unless the app said presets are available (Windows
+   *  never does), and never for a card from Claude Code's plugin (an answer with no question: nothing was heard). */
+  function renderChips(a, presets = PRESETS) {
+    if (!a.presets || !(a.state === 'listening' || (a.state === 'answer' && a.question))) return '';
+    return '<div class="chips">' + presets.map(p =>
+      `<span class="chip" data-act="askPreset" data-preset="${esc(p.id)}">${esc(p.label)}</span>`).join('') + '</div>';
+  }
+
+  /** The preset id of the chip under a click (the element or a parent), or '' when it is not one of the four. */
+  function presetOf(el) {
+    for (let n = el; n; n = n.parentElement) {
+      const id = n.getAttribute && n.getAttribute('data-preset');
+      if (id) return PRESETS.some(p => p.id === id) ? id : '';
+    }
+    return '';
+  }
+
   /** view.ask -> the card drawn over the script lines ('' when there is none). Every text is escaped. */
   function renderAskCard(view) {
     const a = view && view.ask;
@@ -83,12 +108,12 @@
     if (a.state === 'listening' || a.state === 'thinking') {
       const word = a.state === 'listening' ? 'Listening' : 'Thinking';
       return `<div data-k="ask" class="askcard ${a.state}"><div class="ah">${icon(a)}<span class="at">${word}</span>`
-        + `<span class="ac" data-act="askCancel">Cancel</span></div>${note}</div>`;
+        + `<span class="ac" data-act="askCancel">Cancel</span></div>${note}${renderChips(a)}</div>`;
     }
     if (a.state === 'answer') {
       return '<div data-k="ask" class="askcard answer">' + CLOSE
         + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa${a.part >= 0 ? ' reading' : ''}">${formatAnswer(a.answer, a.part)}</div>`
-        + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
+        + renderChips(a) + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
     if (a.state === 'error') return `<div data-k="ask" class="askcard error">${CLOSE}${note || '<div class="an">Ask did not work.</div>'}</div>`;
     return '';
@@ -167,6 +192,10 @@
     const card = root.querySelector('.askcard');
     if (!card || !card.clientHeight) return;
     const GAP = 6, aa = card.querySelector('.aa'), an = card.querySelector('.an');
+    // The chip row sits at the bottom of the card, so the answer or note gets what is left above it, and the "more"
+    // mark (absolute, at the card's bottom) moves up by the same amount.
+    const chips = card.querySelector('.chips'), below = chips ? chips.offsetHeight + GAP : 0;
+    if (chips && card.style) card.style.setProperty('--chips-h', below + 'px');
     const clamp = (el, avail) => {
       el.style.setProperty('--lines', clampLines(avail, parseFloat(getComputedStyle(el).lineHeight) || 20));
       el.classList.add('clamp');
@@ -174,7 +203,7 @@
     if (aa) {
       const aq = card.querySelector('.aq');
       const heights = scales.map(sc => { aa.style.setProperty('--aa-scale', sc); return aa.scrollHeight; });
-      const plan = fitAnswer({ avail: card.clientHeight, question: aq ? aq.offsetHeight + GAP : 0, heights, scales });
+      const plan = fitAnswer({ avail: card.clientHeight - below, question: aq ? aq.offsetHeight + GAP : 0, heights, scales });
       aa.style.setProperty('--aa-scale', plan.scale);
       if (plan.hideQuestion) aq.classList.add('hide');
       if (plan.scroll) aa.classList.add('scroll');
@@ -190,16 +219,16 @@
     }
     if (an) {
       const head = card.querySelector('.ah');
-      clamp(an, card.clientHeight - (head ? head.offsetHeight + GAP : 0));
+      clamp(an, card.clientHeight - below - (head ? head.offsetHeight + GAP : 0));
     }
   }
 
-  /** What Ask is doing, as the app last said: { available, hearing, state, note, question, answer }. */
+  /** What Ask is doing, as the app last said: { available, hearing, presets, state, note, question, answer }. */
   function createAskState() {
     // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
-    let v = { available: false, hearing: 'caller', state: 'idle', note: '', question: '', answer: '', part: -1 };
+    let v = { available: false, hearing: 'caller', presets: false, state: 'idle', note: '', question: '', answer: '', part: -1 };
     const self = {
-      configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o) }); },
+      configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true }); },
       set(o) {
         o = o || {};
         const s = STATES.includes(o.state) ? o.state : 'idle';
@@ -228,5 +257,5 @@
     return self;
   }
 
-  Object.assign(A, { renderAskPills, renderAskCard, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
+  Object.assign(A, { renderAskPills, renderAskCard, renderChips, presetOf, PRESETS, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
 })();

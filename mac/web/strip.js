@@ -253,11 +253,11 @@
       /** A click Swift saw at (x, y) in page pixels: the pill pauses or resumes, the logo asks for Settings, the
        *  look pill asks the app to switch between Paper and Glass (the app owns the look and sends it back). */
       clickAt(x, y) {
-        const act = clickAct(hit ? hit(x, y) : null);
+        const el = hit ? hit(x, y) : null, act = clickAct(el);
         if (act === 'toggle') api.toggle();
         else if (act === 'settings') post({ type: 'openSettings' });
         else if (act === 'look') post({ type: 'switchLook' });
-        else ask.click(act);
+        else ask.click(act, el);
       },
       /** The "more" mark on a long answer: scrolls it down one step, as the forward key does, and never closes the card. */
       askMore() { ask.more(); },

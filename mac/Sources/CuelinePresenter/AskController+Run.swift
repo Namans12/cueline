@@ -6,7 +6,8 @@ extension AskController {
     /// Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without them.
     func send() {
         let id = answer.begin()
-        question = AskQuestion.pick(from: heard.text)
+        question = request?.label ?? AskQuestion.pick(from: heard.text)
+        askedHeard = reusesHeard ? "" : heard.text
         waitingForContext = id
         contextTimeout = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
@@ -43,7 +44,7 @@ extension AskController {
 
     private func start(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?) {
         let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
-                                    pickedChat: excerpt)
+                                    pickedChat: excerpt, request: request)
         onSend(prompt)
         let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: settings().askModel, plan: plan)
         Task { [weak self] in
@@ -55,7 +56,7 @@ extension AskController {
     private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
         if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
-        memory.record(question: question, outcome)
+        memory.record(question: question, heard: askedHeard, outcome)
         // The assistant wrote a tool call out as text: the card has the clean part (or the failure), and the process
         // stops now, so it does not loop on tokens.
         if outcome != .ignore, answer.stoppedToolCall { runner.cancel() }

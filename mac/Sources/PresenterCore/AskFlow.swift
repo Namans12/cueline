@@ -16,6 +16,9 @@ public struct AskFlow {
         case close, cancel, pageRestarted
         /// A card from Claude Code (the plugin's show_on_strip): an answer with no question.
         case show
+        /// A chip: while listening, stop and send now; on an answer or error card, send a new Ask without listening.
+        /// `earlier` is true when something was heard before (the last Ask's words) or memory holds an exchange.
+        case requested(Double, earlier: Bool)
     }
     public enum Effect: Equatable {
         case startListening, stopListening, send, cancelAnswer, pausePlayback, resumePlayback, note(String)
@@ -25,6 +28,8 @@ public struct AskFlow {
     public static let listenLimit = 60.0
     public static let callNoteAfter = 10.0
     public static let answerLimit = 30.0
+    /// The error card when a chip is tapped and there is nothing to work from.
+    public static let nothingHeardYet = "Nothing heard yet. Press Ask and let the caller speak first."
 
     public private(set) var state: State = .idle
     private var keyDownAt: Double?
@@ -81,6 +86,8 @@ public struct AskFlow {
             case .answer, .error: state = .answer; return []
             case .listening, .thinking: return []
             }
+        case .requested(let t, let earlier):
+            return requested(t, earlier: earlier)
         case .pageRestarted:
             let was = state
             state = .idle
@@ -122,6 +129,23 @@ public struct AskFlow {
         }
         state = .thinking(since: t)
         return [.stopListening, .send]
+    }
+
+    /// A chip. It needs something to work from: words from this listen, or `earlier`. With neither, an error card says so
+    /// (playback stays held, as for any card, and the close gives it back). A chip while thinking or idle does nothing.
+    private mutating func requested(_ t: Double, earlier: Bool) -> [Effect] {
+        switch state {
+        case .listening:
+            guard sendable || earlier else { state = .error(Self.nothingHeardYet); return [.stopListening] }
+            state = .thinking(since: t)
+            return [.stopListening, .send]
+        case .answer, .error:
+            guard earlier else { state = .error(Self.nothingHeardYet); return [] }
+            state = .thinking(since: t)
+            return [.send]
+        case .idle, .thinking:
+            return []
+        }
     }
 
     private mutating func cancel(_ resume: [Effect]) -> [Effect] {

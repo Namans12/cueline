@@ -112,8 +112,14 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .askcard.answer .aq, .askcard.answer .aa, .askcard.error .an { padding-right: calc(var(--font) * .7); }
 .askcard.more .aa { padding-right: calc(var(--font) * .7); }  /* room for the mark, so it never covers a letter */
 .more-mark { display: none; }
-.askcard.more .more-mark { display: block; position: absolute; right: 0; bottom: 0; padding: calc(var(--font) * .12) calc(var(--font) * .1); color: var(--ink);
+.askcard.more .more-mark { display: block; position: absolute; right: 0; bottom: var(--chips-h, 0px); padding: calc(var(--font) * .12) calc(var(--font) * .1); color: var(--ink);
   font: 700 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }  /* a real element, so a click on it shows more */
+/* The one-tap prompt chips: one small line at the bottom of the listening and answer cards. When the strip is too narrow
+   they scroll sideways instead of wrapping, so the answer keeps its height. fitCard reads the row's height. */
+.chips { display: flex; flex-wrap: nowrap; gap: 5px; flex: none; margin-top: auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; white-space: nowrap; padding: 3px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
+  color: var(--pill-ink); font: 600 10.5px/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }
 /* fitCard hides the question with `hide`; the question sets its own display, so this must be as specific as it is */
 .askcard .hide { display: none; }
 /* Ellipsis clamp (fitCard sets --lines): notes only, when too long */

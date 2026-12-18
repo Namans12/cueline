@@ -129,18 +129,23 @@ extension AskAnswer {
 }
 
 /// The questions and answers of this call, so a follow-up Ask can be understood. Kept only in memory: the last 5
-/// answered exchanges, each as the card showed it. A failed, cancelled or nothing-heard Ask adds nothing.
+/// answered exchanges, each as the card showed it, with the words heard for it. A failed, cancelled or nothing-heard
+/// Ask adds nothing. The heard words are kept up to 8,000 characters in all, so a long call cannot grow a prompt
+/// without end; the oldest words go first and the question and answer stay.
 public struct AskMemory: Sendable {
     public static let limit = 5
+    public static let heardLimit = 8_000
     public private(set) var exchanges: [AskExchange] = []
 
     public init() {}
 
-    /// `outcome` is how the answer ended: only a whole or cut-off answer is kept.
-    public mutating func record(question: String, _ outcome: AskAnswer.Outcome) {
+    /// `outcome` is how the answer ended: only a whole or cut-off answer is kept. `heard` is what this Ask heard;
+    /// pass nothing when the Ask reused words an earlier exchange already holds (a chip on an answer card).
+    public mutating func record(question: String, heard: String = "", _ outcome: AskAnswer.Outcome) {
         switch outcome {
         case .done(let answer), .cutOff(let answer):
-            exchanges = Array((exchanges + [AskExchange(question: question, answer: answer)]).suffix(Self.limit))
+            exchanges = Array((exchanges + [AskExchange(question: question, answer: answer, heard: heard)]).suffix(Self.limit))
+            trimHeard()
         case .ignore, .text, .failed:
             break
         }
@@ -148,6 +153,21 @@ public struct AskMemory: Sendable {
 
     /// Another script was loaded: a new call.
     public mutating func clear() { exchanges = [] }
+
+    /// The total of the heard words is at most `heardLimit`: the oldest exchanges lose theirs first. One Ask whose
+    /// words alone are over the limit keeps its newest `heardLimit` characters.
+    private mutating func trimHeard() {
+        if let last = exchanges.indices.last, exchanges[last].heard.count > Self.heardLimit {
+            exchanges[last].heard = String(exchanges[last].heard.suffix(Self.heardLimit))
+        }
+        var total = exchanges.reduce(0) { $0 + $1.heard.count }
+        var i = 0
+        while total > Self.heardLimit, i < exchanges.count {
+            total -= exchanges[i].heard.count
+            exchanges[i].heard = ""
+            i += 1
+        }
+    }
 }
 
 /// The Ask key: one key down per physical press. Key auto-repeat sends more key downs while the key is held;

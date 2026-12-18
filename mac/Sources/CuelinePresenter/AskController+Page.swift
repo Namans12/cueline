@@ -15,6 +15,7 @@ extension AskController {
         case "askClose": event(.close)
         case "hearSwitch": setHearing(settings().askHearing == .caller ? .callerAndMe : .caller)
         case "askContext": contextArrived(m)
+        case "askPreset": if let p = AskPreset(rawValue: m["preset"] as? String ?? "") { requestPreset(p) }
         default: break
         }
     }

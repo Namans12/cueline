@@ -88,7 +88,7 @@ t('the page CSS lets `hide` and the clamp take effect on the card (a later `.aq 
   assert.match(css, /\.more-mark\s*\{[^}]*display:\s*none/, 'hidden unless the card has more below');
   assert.match(css, /\.ax\s*\{[^}]*position:\s*absolute[^}]*top:\s*0[^}]*right:\s*0[^}]*cursor:\s*pointer/, 'the close x sits top right');
   assert.match(css, /\.askcard\.answer \.aq, \.askcard\.answer \.aa, \.askcard\.error \.an\s*\{\s*padding-right:/, 'text keeps clear of the x');
-  assert.match(css, /\.askcard\.more \.more-mark\s*\{[^}]*display:\s*block[^}]*right:\s*0[^}]*bottom:\s*0[^}]*padding:/, 'shown bottom right with room to click');
+  assert.match(css, /\.askcard\.more \.more-mark\s*\{[^}]*display:\s*block[^}]*right:\s*0[^}]*bottom:\s*var\(--chips-h, 0px\)[^}]*padding:/, 'shown bottom right (above the chip row) with room to click');
   assert.match(css, /\.askcard\.more \.aa\s*\{[^}]*padding-right:/, 'while the mark shows, the answer leaves its column free');
 });
 

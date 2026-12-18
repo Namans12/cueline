@@ -246,7 +246,7 @@ import PresenterCore
             }
             if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
             settings.save(.standard)
-        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext":
+        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext", "askPreset":
             ask.handle(m)
         case "log":
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")

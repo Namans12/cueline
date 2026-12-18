@@ -9,6 +9,8 @@ extension AskController {
         note = ""
         heardCallSent = false
         heard = AskTranscript()
+        request = nil
+        reusesHeard = false
         let s = settings()
         Task { [weak self] in
             guard let self else { return }

@@ -326,6 +326,7 @@ spawnChecks()
 answerStreamChecks()
 
 askSessionChecks()
+askPresetChecks()
 chatExcerptChecks()
 
 pluginChecks()
