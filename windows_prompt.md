@@ -154,3 +154,5 @@ The shared page (`mac/web/ask.js`, `strip-ask.js`, `strip.js`, `strip.css`) now 
   - what works;
   - what differs from the Mac, and why;
   - what they still need to test by hand.
+
+**18 Dec: page file added.** `mac/web/strip-ask.js` (the strip's Ask wiring and the `ASK_ACTS` click list) loads after `ask.js` and before `strip.js`. If the Windows host lists the web files one by one, add it; if it copies `mac/web` whole, nothing to do.
