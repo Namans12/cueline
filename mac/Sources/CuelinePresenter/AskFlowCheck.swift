@@ -230,14 +230,14 @@ import PresenterCore
         await settle()
         expect(page.playing, "closing the card gives the paused strip back")
 
-        print("== 12b. A chip while listening with no new words sends from memory (Sum up works on memory alone)")
+        print("== 12b. A chip while listening with no new words works on the last words heard and on memory (Sum up works without new words)")
         ask.handle(["type": "askPress"])
         await settle()
         page.click("askPreset", preset: "followups")
         await answered()
-        expect(prompts.count == 3 && prompts[2].contains("\nHeard earlier in this call, oldest first:\nThem: Our price is five dollars a month.\n")
-               && prompts[2].contains("\nHeard on the call:\n\(AskPrompt.nothingNew)\n\nAsked for: \(AskPreset.followups.instruction)\n"),
-               "memory's words are sent and the prompt says nothing new was heard")
+        expect(prompts.count == 3 && prompts[2].contains("\nHeard on the call:\nThem: Our price is five dollars a month.\n\nAsked for: \(AskPreset.followups.instruction)\n")
+               && !prompts[2].contains("Heard earlier in this call"),
+               "this listen heard nothing, so the last words heard are the call text, and are not sent twice")
         page.click("askClose")
         await settle()
 
@@ -353,6 +353,23 @@ import PresenterCore
         await settle()
         settings.askMode = .general
         settings.askInstructions = ""
+
+        print("== 12d. Words heard in a listen that was cancelled still count: a later chip with no new words works on them")
+        ask.scriptLoaded()
+        prompts = []
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "The budget is ten thousand dollars.")
+        page.click("askCancel")
+        await settle()
+        ask.handle(["type": "askPress"])
+        await settle()
+        page.click("askPreset", preset: "check")
+        await answered()
+        expect(prompts.count == 1 && prompts[0].contains("\nHeard on the call:\nThem: The budget is ten thousand dollars.\n\nAsked for: \(AskPreset.check.instruction)\n"),
+               "the chip used the last words heard in this call, though this listen heard nothing")
+        page.click("askClose")
+        await settle()
 
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0

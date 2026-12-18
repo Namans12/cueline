@@ -17,7 +17,7 @@ public struct AskFlow {
         /// A card from Claude Code (the plugin's show_on_strip): an answer with no question.
         case show
         /// A chip: while listening, stop and send now; on an answer or error card, send a new Ask without listening.
-        /// `earlier` is true when something was heard before (the last Ask's words) or memory holds an exchange.
+        /// `earlier` is true when words were heard earlier in this call (the last words heard) or memory holds an exchange.
         case requested(Double, earlier: Bool)
     }
     public enum Effect: Equatable {
@@ -141,8 +141,10 @@ public struct AskFlow {
             return [.stopListening, .send]
         case .answer, .error:
             guard earlier else { state = .error(Self.nothingHeardYet); return [] }
+            // An answer may still be streaming (its card is up from the first word): stop it before the new Ask, so two
+            // assistant processes never write to one chat at once.
             state = .thinking(since: t)
-            return [.send]
+            return [.cancelAnswer, .send]
         case .idle, .thinking:
             return []
         }

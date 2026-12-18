@@ -96,7 +96,7 @@ func askPresetChecks() {
         precondition(m.exchanges.isEmpty)
     }
 
-    check("memory: the heard words are capped at 8,000 characters, oldest first, and questions and answers stay") {
+    check("memory: the heard words are capped at 8,000 characters, the oldest cut by characters, and questions and answers stay") {
         precondition(AskMemory.heardLimit == 8_000)
         var m = AskMemory()
         let block = String(repeating: "w", count: 3_000)
@@ -104,13 +104,14 @@ func askPresetChecks() {
         m.record(question: "q2", heard: block + "2", .done("a2"))
         precondition(m.exchanges.map(\.heard.count) == [3_001, 3_001], "6,002 is under the cap")
         m.record(question: "q3", heard: block + "3", .done("a3"))
-        precondition(m.exchanges.map(\.heard.count) == [0, 3_001, 3_001], "9,003 is over: the oldest loses its words")
+        precondition(m.exchanges.map(\.heard.count) == [1_998, 3_001, 3_001], "9,003 is 1,003 over: the oldest is cut by that many characters, not emptied")
+        precondition(m.exchanges[0].heard.hasPrefix("w") && m.exchanges[0].heard.hasSuffix("1"), "its newest words stay")
         precondition(m.exchanges.map(\.question) == ["q1", "q2", "q3"] && m.exchanges.map(\.answer) == ["a1", "a2", "a3"])
         m.record(question: "q4", heard: String(repeating: "z", count: 8_000), .done("a4"))
-        precondition(m.exchanges.map(\.heard.count) == [0, 0, 0, 8_000], "a full-size newest pushes every older one out")
+        precondition(m.exchanges.map(\.heard.count) == [0, 0, 0, 8_000], "a full-size newest takes all the room: the older ones go, oldest first")
         m.record(question: "q5", heard: "Them: short", .done("a5"))
-        precondition(m.exchanges.map(\.heard.count) == [0, 0, 0, 0, 11], "a short newest cannot undo the cap: the 8,000 stays out")
-        precondition(m.exchanges.reduce(0) { $0 + $1.heard.count } <= 8_000, "never over the cap")
+        precondition(m.exchanges.map(\.heard.count) == [0, 0, 0, 7_989, 11], "11 new characters cost the oldest words 11 characters, not a whole exchange")
+        precondition(m.exchanges.reduce(0) { $0 + $1.heard.count } == 8_000, "exactly at the cap")
         precondition(m.exchanges.last?.heard == "Them: short", "the newest words are always kept")
         var big = AskMemory()
         big.record(question: "q", heard: String(repeating: "a", count: 5_000) + String(repeating: "b", count: 9_000), .done("a"))
@@ -119,6 +120,15 @@ func askPresetChecks() {
         var five = AskMemory()
         for i in 1...7 { five.record(question: "q\(i)", heard: "Them: \(i)", .done("a\(i)")) }
         precondition(five.exchanges.count == 5 && five.exchanges.map(\.heard) == (3...7).map { "Them: \($0)" }, "the five-exchange limit still applies")
+    }
+
+    check("the prompt skips earlier words that are the current words, or the tail of them (memory cut the start)") {
+        let full = "Them: one two three four"
+        let cut = AskExchange(question: "q", answer: "a", heard: "three four")   // memory kept only the end
+        let other = AskExchange(question: "q2", answer: "a2", heard: "Them: something else")
+        let p = AskPrompt.user(heard: full, script: script, earlier: [cut, other], request: .preset(.say))
+        precondition(p.contains("Heard earlier in this call, oldest first:\nThem: something else\n\nHeard on the call:\n\(full)\n"), p)
+        precondition(p.components(separatedBy: "three four").count == 2, "the words are in once")
     }
 
     check("flow: a chip while listening stops and sends now, when words were heard") {
@@ -144,14 +154,15 @@ func askPresetChecks() {
         for end in [AskFlow.Event.answerDone, .answerStarted] {
             var f = answer(end)
             precondition(f.state == .answer)
-            precondition(f.handle(.requested(9, earlier: true), playbackWasRunning: true) == [.send], "no startListening, no stopListening")
+            precondition(f.handle(.requested(9, earlier: true), playbackWasRunning: true) == [.cancelAnswer, .send],
+                         "the running answer is stopped first; no startListening, no stopListening")
             precondition(f.state == .thinking(since: 9))
             precondition(f.handle(.answerDone, playbackWasRunning: true) == [] && f.state == .answer, "the new answer arrives as any other")
             precondition(f.handle(.close, playbackWasRunning: true) == [.resumePlayback], "and its close gives playback back")
         }
         var e = answer(.failed("No answer in 30 s"))
         precondition(e.state == .error("No answer in 30 s"))
-        precondition(e.handle(.requested(9, earlier: true), playbackWasRunning: true) == [.send] && e.state == .thinking(since: 9))
+        precondition(e.handle(.requested(9, earlier: true), playbackWasRunning: true) == [.cancelAnswer, .send] && e.state == .thinking(since: 9))
         var thinking = e
         precondition(thinking.handle(.cancel, playbackWasRunning: true) == [.cancelAnswer, .resumePlayback] && thinking.state == .idle, "a chip Ask cancels as any Ask")
     }

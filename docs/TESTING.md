@@ -139,6 +139,7 @@ Do:
 6. Close the card. Load another script (open any other file), press Ask, say nothing, and click "What should I say?".
 7. Press Ask, say a line, wait for the answer, and drag the strip's left or right edge until the strip is about as narrow as it goes. Look at the chip row.
 8. Press Ask and, while it says Thinking, look for chips. Then press Cancel.
+9. In Claude Code (with the Cueline plugin, check 2), ask: "Use the cueline show_on_strip tool to show the text: hello". Look at the card on the strip, then close it.
 
 You should see:
 - (1) the chips on the listening card, under the head and the note, on one line;
@@ -148,7 +149,7 @@ You should see:
 - (5) Sum up still answers, from what the call already holds, and says nothing is new or sums up the earlier Asks;
 - (6) the error card "Nothing heard yet. Press Ask and let the caller speak first." (a new script starts a new call, so nothing is remembered). Its × closes it and gives the strip back;
 - (7) the chips stay on one line and scroll sideways (a trackpad swipe over the row, or Shift and the wheel) instead of wrapping, and the answer keeps its room: a long answer scrolls and its small down arrow sits just above the chips, never over them;
-- (8) no chips while it thinks, none on an error card, and none on a card Claude Code put on the strip with show_on_strip.
+- (8) no chips while it thinks, none on an error card, and none on the card Claude Code put on the strip in step 9.
 
 Then do 1 to 3 again with Codex and with Antigravity as the Assistant (Settings, Ask). With Claude Code, check that the second Ask in step 3 is quick: it did not wait for you to speak.
 

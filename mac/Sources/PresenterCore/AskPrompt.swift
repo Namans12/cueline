@@ -102,8 +102,9 @@ public enum AskPrompt {
             out += "\nHeard on the call:\n\(heard)\n"
             return out
         }
-        // The current words are already below, so an earlier Ask that heard the same words adds nothing.
-        let before = earlier.map(\.heard).filter { !$0.isEmpty && $0 != heard }
+        // The current words are already below, so an earlier Ask whose words are the same, or the tail of them (memory cuts
+        // the oldest words from the start to fit its cap), adds nothing.
+        let before = earlier.map(\.heard).filter { !$0.isEmpty && !heard.contains($0) }
         if !before.isEmpty { out += "\nHeard earlier in this call, oldest first:\n" + before.joined(separator: "\n\n") + "\n" }
         out += "\nHeard on the call:\n" + (heard.isEmpty ? Self.nothingNew : heard) + "\n"
         out += "\nAsked for: \(request.instruction)\n"

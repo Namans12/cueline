@@ -51,6 +51,7 @@ extension AskController {
             case .stopListening:
                 listenSession += 1
                 heard = ears.stop()
+                if heard.hasWords { lastHeard = heard.text }
             case .send: send()
             case .cancelAnswer: endAnswer()
             case .note(let text): show(note: text)

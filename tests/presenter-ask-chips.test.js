@@ -134,7 +134,7 @@ t('the page CSS keeps the chip row on one line at the bottom, scrolling sideways
   assert.match(chips, /flex-wrap:\s*nowrap/); assert.match(chips, /overflow-x:\s*auto/); assert.match(chips, /margin-top:\s*auto/); assert.match(chips, /flex:\s*none/);
   assert.doesNotMatch(chips, /flex-wrap:\s*wrap\b/);
   const chip = /\.chip\s*\{([^}]*)\}/.exec(css)[1];
-  assert.match(chip, /white-space:\s*nowrap/); assert.match(chip, /flex:\s*none/); assert.match(chip, /font:\s*600 10\.5px/);
+  assert.match(chip, /white-space:\s*nowrap/); assert.match(chip, /flex:\s*none/); assert.match(chip, /font:\s*600 clamp\(9\.5px, calc\(var\(--font\) \* \.38\), 15px\)/, 'scales with the text size, with a floor and a ceiling');
   assert.match(css, /\.chips::-webkit-scrollbar\s*\{\s*display:\s*none/);
   assert.match(css, /\.more-mark\s*\{[^}]*bottom:\s*var\(--chips-h, 0px\)/);
 });

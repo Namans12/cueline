@@ -57,6 +57,9 @@ extension AskListener: AskEars {}
     var request: AskRequest?         // a chip's request, for the Ask it started (see AskController+Request.swift)
     var reusesHeard = false          // that Ask sends the last heard words again, so memory does not keep them twice
     var askedHeard = ""              // the words heard for the Ask being answered, kept in memory with its answer
+    var lastHeard = ""               // the last non-empty words heard in this call, for a chip when this listen heard nothing
+    var sentHeard = ""               // what the prompt of the Ask being sent carries as the call text, fixed at send()
+    var sentRequest: AskRequest?     // and its request, so a script loaded meanwhile cannot change what is sent
     var waitingForContext: Int?      // the question waiting for the page's script lines
     var contextTimeout: Task<Void, Never>?
     var lastShown = ""
@@ -111,6 +114,7 @@ extension AskListener: AskEars {}
         history.clear()
         recorded = false
         heard = AskTranscript()   // nothing of the old call is left to work from
+        lastHeard = ""
         request = nil
         chats.reset()
     }

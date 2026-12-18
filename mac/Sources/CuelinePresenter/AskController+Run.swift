@@ -10,6 +10,10 @@ extension AskController {
         recorded = false
         question = request?.label ?? AskQuestion.pick(from: heard.text)
         askedHeard = reusesHeard ? "" : heard.text
+        // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears
+        // `heard` and `request`. A chip with no words in this listen works on the last words heard in this call.
+        sentRequest = request
+        sentHeard = request != nil && heard.text.isEmpty ? lastHeard : heard.text
         waitingForContext = id
         contextTimeout = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))
@@ -45,8 +49,8 @@ extension AskController {
     }
 
     private func start(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?) {
-        let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
-                                    pickedChat: excerpt, request: request)
+        let prompt = AskPrompt.user(heard: sentHeard, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
+                                    pickedChat: excerpt, request: sentRequest)
         onSend(prompt)
         let s = settings()
         let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: s.askModel, plan: plan,

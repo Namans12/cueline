@@ -14,7 +14,7 @@ extension AskController {
         }
         request = .preset(preset)
         reusesHeard = !listening
-        event(.requested(now(), earlier: heard.hasWords || !memory.exchanges.isEmpty))
+        event(.requested(now(), earlier: heard.hasWords || !lastHeard.isEmpty || !memory.exchanges.isEmpty))
         if case .error = flow.state { request = nil }   // nothing to work from: the error card says so, nothing was sent
     }
 }
