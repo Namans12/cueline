@@ -12,6 +12,10 @@ import PresenterCore
     var lastAsk = "idle"
     var lastHistory: (index: Int, count: Int)?   // the `history` the last answer card carried (the pager)
     var status = ""
+    var visible = true           // the strip is on screen, so typing can open
+    var keyboard = false         // the strip has the keyboard (typing is open)
+    var typingBegun = 0, typingEnded = 0
+    var lastInput = false        // the last card carried an open follow-up field
     private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
     func set(mode: String, playing: Bool) {
@@ -40,6 +44,9 @@ import PresenterCore
             cardState = state == "answer" || state == "error" ? state : ""
             var line = state
             for k in ["note", "question", "answer"] { if let v = a[k] as? String, !v.isEmpty { line += " \(k)=\"\(v)\"" } }
+            lastInput = a["input"] as? Bool == true
+            if a["typeCard"] as? Bool == true { line += " (type card)" }
+            if lastInput { line += " input" }
             lastAsk = line
             lastHistory = (a["history"] as? [String: Int]).flatMap { h in h["index"].flatMap { i in h["count"].map { (i, $0) } } }
             print("  page: ask \(line)")
@@ -50,11 +57,36 @@ import PresenterCore
 
     func setStatus(_ text: String, clearAfter: TimeInterval?) { status = text; print("  page: status \"\(text)\"") }
 
+    func beginTyping() -> Bool {
+        guard visible else { print("  strip: hidden, so typing does not open"); return false }
+        keyboard = true; typingBegun += 1
+        print("  strip: key, field focused (the app is not activated)")
+        return true
+    }
+
+    func endTyping() {
+        guard keyboard else { return }
+        keyboard = false; typingEnded += 1
+        print("  strip: gives the keyboard back")
+    }
+
+    /// Keys in the open field, as strip-ask.js typeKey posts them: Return sends the text, Escape closes, anything else is
+    /// activity.
+    func type(_ text: String) {
+        print("  typed: \"\(text)\" and Return")
+        post(["type": "askTyped", "text": text])
+    }
+    func typeKey(_ key: String) {
+        print("  key in the field: \(key)")
+        post(["type": key == "Escape" ? "askTypeClose" : "askTypeActivity"])
+    }
+
     /// A click on the strip, as strip.js clickAt reports it.
     func click(_ act: String, preset: String = "") {
         print("  click: \(act)" + (preset.isEmpty ? "" : " (\(preset))"))
         switch act {
         case "askPreset": post(["type": "askPreset", "preset": preset])
+        case "askType": post(["type": "askType"])
         case "askClose": closeCard()
         case "askOlder", "askNewer": post(["type": act])   // the pager's arrows
         case "hear": post(["type": "hearSwitch"])

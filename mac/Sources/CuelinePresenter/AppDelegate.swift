@@ -114,12 +114,17 @@ import PresenterCore
         switch a {
         case .toggle, .back, .forward, .slower, .faster: controller.send(a.rawValue)
         case .showHide:
-            if panel.isVisible { panel.orderOut(nil) } else if controller.usable { panel.orderFrontRegardless() }
+            if panel.isVisible {
+                ask.closeTyping()   // a hidden strip cannot be typed into; the keyboard goes back first
+                panel.orderOut(nil)
+            } else if controller.usable { panel.orderFrontRegardless() }
             settingsWindow?.refresh()
         case .ask:
             ask.handle(["type": "askPress"])
         case .history:
             ask.historyKey()
+        case .type:
+            ask.openTyping()
         }
     }
 
@@ -248,8 +253,11 @@ import PresenterCore
             }
             if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
             settings.save(.standard)
-        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext", "askPreset", "askOlder", "askNewer":
+        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext", "askPreset", "askOlder", "askNewer",
+             "askType", "askTyped", "askTypeClose", "askTypeActivity":
             ask.handle(m)
+        case "askTypeBox":
+            controller.setTypingBox(m)   // where the follow-up field is, so a click in it reaches it
         case "log":
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")
         case "error":
@@ -297,6 +305,11 @@ import PresenterCore
     func windowDidMove(_ n: Notification) {
         // A left-edge drag moves the origin too; like resizing, it is saved once when the drag ends.
         if phase != .waitingForSample, !controller.webView.isResizing, n.object as? NSPanel === panel { saveFrame() }
+    }
+    /// The strip stopped being key while a follow-up was typed: the user clicked into another app (which now has the
+    /// keyboard), so the field closes. Also posted when the strip gives up key itself; typing is already closed then.
+    func windowDidResignKey(_ n: Notification) {
+        if n.object as? NSPanel === panel { ask?.closeTyping() }
     }
     func windowDidResize(_ n: Notification) {
         // While the grip or an edge is being dragged the frame is saved once, when the drag ends.

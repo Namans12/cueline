@@ -100,12 +100,24 @@
   ];
 
   /** A chip row, one line, for the listening and answer cards. '' unless the app said presets are available (Windows
-   *  never does), and never for a card from Claude Code's plugin (an answer with no question: nothing was heard). */
+   *  never does), and never for a card from Claude Code's plugin (an answer with no question: nothing was heard). An
+   *  answer card also gets a "Type" chip first when the app says typing is available (`types`); it opens the field. */
   function renderChips(a, presets = PRESETS) {
-    if (!a.presets || !(a.state === 'listening' || (a.state === 'answer' && a.question))) return '';
+    if (!(a.state === 'listening' || (a.state === 'answer' && a.question))) return '';
     if (a.history && a.history.index < a.history.count - 1) return '';   // an older answer: a chip would work from the latest words, not its own
-    return '<div class="chips">' + presets.map(p =>
-      `<span class="chip" data-act="askPreset" data-preset="${esc(p.id)}">${esc(p.label)}</span>`).join('') + '</div>';
+    const type = a.types && a.state === 'answer' ? '<span class="chip type" data-act="askType">Type</span>' : '';
+    const chips = a.presets ? presets.map(p =>
+      `<span class="chip" data-act="askPreset" data-preset="${esc(p.id)}">${esc(p.label)}</span>`).join('') : '';
+    return type || chips ? '<div class="chips">' + type + chips + '</div>' : '';
+  }
+
+  /** The follow-up field (one line, at most 500 characters, the app's AskRequest.typedLimit). Its key keeps the same
+   *  node across renders, so what is typed and the caret survive an answer growing or a card redraw. Nothing typed
+   *  is ever put into HTML: the text stays in the field until Return posts it. */
+  const TYPE_LIMIT = 500;
+  function renderTypeBox(placeholder = 'Type a follow-up') {
+    return `<div data-k="askin" class="typebox"><input id="askin" class="askin" type="text" maxlength="${TYPE_LIMIT}"`
+      + ` placeholder="${esc(placeholder)}" autocomplete="off" spellcheck="false" enterkeyhint="send"></div>`;
   }
 
   /** The preset id of the chip under a click (the element or a parent), or '' when it is not one of the four. */
@@ -127,11 +139,17 @@
       return `<div data-k="ask" class="askcard ${a.state}"><div class="ah">${icon(a)}<span class="at">${word}</span>`
         + `<span class="ac" data-act="askCancel">Cancel</span></div>${note}${renderChips(a)}</div>`;
     }
+    if (a.state === 'answer' && a.typeCard && a.types) {   // opened by the Type a follow-up key with no answer up
+      return `<div data-k="ask" class="askcard answer asking">${CLOSE}<div class="ah"><span class="at">Ask a question</span></div>`
+        + (a.input ? renderTypeBox('Type a question') : '') + '</div>';
+    }
     if (a.state === 'answer') {
       const pager = renderPager(a.history);
+      // While the field is open it takes the chip row's place at the bottom of the card.
+      const bottom = a.input && a.types && a.question ? renderTypeBox() : renderChips(a);
       return `<div data-k="ask" class="askcard answer${pager ? ' paged' : ''}">` + CLOSE + pager
         + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa${a.part >= 0 ? ' reading' : ''}">${formatAnswer(a.answer, a.part)}</div>`
-        + renderChips(a) + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
+        + bottom + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
     if (a.state === 'error') return `<div data-k="ask" class="askcard error">${CLOSE}${note || '<div class="an">Ask did not work.</div>'}</div>`;
     return '';
@@ -210,9 +228,9 @@
     const card = root.querySelector('.askcard');
     if (!card || !card.clientHeight) return;
     const GAP = 6, aa = card.querySelector('.aa'), an = card.querySelector('.an');
-    // The chip row sits at the bottom of the card, so the answer or note gets what is left above it, and the "more"
-    // mark (absolute, at the card's bottom) moves up by the same amount.
-    const chips = card.querySelector('.chips'), below = chips ? chips.offsetHeight + GAP : 0;
+    // The chip row (or the follow-up field in its place) sits at the bottom of the card, so the answer or note gets
+    // what is left above it, and the "more" mark (absolute, at the card's bottom) moves up by the same amount.
+    const chips = card.querySelector('.chips') || card.querySelector('.typebox'), below = chips ? chips.offsetHeight + GAP : 0;
     if (chips && card.style) card.style.setProperty('--chips-h', below + 'px');
     const clamp = (el, avail) => {
       el.style.setProperty('--lines', clampLines(avail, parseFloat(getComputedStyle(el).lineHeight) || 20));
@@ -241,14 +259,18 @@
     }
   }
 
-  /** What Ask is doing, as the app last said: { available, hearing, presets, pages, state, note, question, answer, history }.
+  /** What Ask is doing, as the app last said: { available, hearing, presets, pages, types, state, note, question, answer,
+   *  history, input, typeCard }.
    *  `pages`: the app pages through the call's answers, so the pace keys do that while an answer card is up.
-   *  `history`: `{ index, count }` of the answer shown, only when the app sent it (see historyOf). */
+   *  `history`: `{ index, count }` of the answer shown, only when the app sent it (see historyOf).
+   *  `types`: the app takes typed follow-ups (configure `typing: true`; Windows never sends it, so nothing shows there).
+   *  `input`: the follow-up field is open on this answer card. `typeCard`: the card holds only the field. */
   function createAskState() {
     // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
-    let v = { available: false, hearing: 'caller', presets: false, pages: false, state: 'idle', note: '', question: '', answer: '', history: null, part: -1 };
+    let v = { available: false, hearing: 'caller', presets: false, pages: false, types: false, state: 'idle', note: '', question: '', answer: '',
+      history: null, input: false, typeCard: false, part: -1 };
     const self = {
-      configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true, pages: o.history === true }); },
+      configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true, pages: o.history === true, types: o.typing === true }); },
       set(o) {
         o = o || {};
         const s = STATES.includes(o.state) ? o.state : 'idle';
@@ -259,7 +281,7 @@
         const sameEntry = !history || !v.history || history.index === v.history.index;
         const same = s === 'answer' && v.state === 'answer' && text('question') === v.question && sameEntry;
         v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer'),
-          history, part: same ? v.part : -1 });
+          history, input: s === 'answer' && o.input === true, typeCard: s === 'answer' && o.typeCard === true, part: same ? v.part : -1 });
       },
       /** The arrow keys on an answer: `dir` +1 lights the next part (the first, at the start), -1 the one before.
        *  It never goes past either end and never closes the card. False when there is no answer to move in. */
@@ -282,5 +304,5 @@
     return self;
   }
 
-  Object.assign(A, { renderAskPills, renderAskCard, renderPager, renderChips, presetOf, PRESETS, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
+  Object.assign(A, { renderAskPills, renderAskCard, renderPager, renderChips, renderTypeBox, TYPE_LIMIT, presetOf, PRESETS, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
 })();

@@ -28,7 +28,7 @@ func askChecks() {
         let all = Action.allCases
         precondition(Action.offered(askAvailable: true) == all)
         let without = Action.offered(askAvailable: false)
-        precondition(!without.contains(.ask) && !without.contains(.history) && without == all.filter { !$0.needsAsk } && without.count == all.count - 2)
+        precondition(!without.contains(.ask) && !without.contains(.history) && !without.contains(.type) && without == all.filter { !$0.needsAsk } && without.count == all.count - 3)
     }
 
     check("settings: Ask fields default and decode from old JSON") {

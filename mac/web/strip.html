@@ -80,6 +80,19 @@
   }
   window.addEventListener('resize', function () { if (c) c.configure({}); });
 
+  // The follow-up field (only drawn while the app has made the strip key for typing): it takes the focus as soon as it
+  // is drawn, and the app is told where it is, so a click in it places the caret. Its keys go to the controller:
+  // Return sends, Escape closes, the rest only count as activity. Keys while an input method is composing are its own.
+  function typingField() {
+    var f = document.getElementById('askin');
+    if (f && document.activeElement !== f) f.focus({ preventScroll: true });
+    if (c) c.askBox(f ? f.getBoundingClientRect() : null);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!c || !e.target || e.target.id !== 'askin' || e.isComposing) return;
+    if (c.askKey(e.key, e.target.value)) e.preventDefault();
+  });
+
   // Load parse.js next to this page (app bundle) or from the repo, then the strip scripts, in order.
   function add(src) {
     return new Promise(function (ok, fail) {
@@ -93,7 +106,7 @@
     var P = window.Presenter;
     var post = function (m) { if (!send(m)) console.log(JSON.stringify(m)); };
     c = P.createController({
-      render: function (html) { P.paint(el, html, fit); },   // in place, so transitions can run
+      render: function (html) { P.paint(el, html, fit); typingField(); },   // in place, so transitions can run
       post: post,
       now: function () { return performance.now() / 1000; },
       hit: function (x, y) { return document.elementFromPoint(x, y); },

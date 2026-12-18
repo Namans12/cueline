@@ -132,7 +132,7 @@
     let factor = 1, defaultWpm = 150;
     let override = '';             // status text from Swift (or a refused drop); replaces the pill text while set
     let lastPos = '', lastHtml = null;
-    const ask = P.createAskWiring({ post, draw: () => draw(), scroll });   // Ask's state, clicks and keys (strip-ask.js)
+    const ask = P.createAskWiring({ post, draw: () => draw(), scroll, now });   // Ask's state, clicks and keys (strip-ask.js)
     const look = { theme: 'paper', opacity: LOOK_DEFAULT.glass, paperOpacity: LOOK_DEFAULT.paper };
 
     const playing = () => (mode === 'steady' ? !!steady && steady.playing() : listening);
@@ -261,6 +261,9 @@
       },
       /** The "more" mark on a long answer: scrolls it down one step, as the forward key does, and never closes the card. */
       askMore() { ask.more(); },
+      /** A key in the follow-up field, and where the field is after a render (strip-ask.js typeKey and box). */
+      askKey(key, value) { return ask.typeKey(key, value); },
+      askBox(rect) { ask.box(rect); },
       // With a card up the line keys belong to it (see strip-ask.js); with none they move the script.
       back() { if (!ask.key(-1)) goto(cur - 1); },
       forward() { if (!ask.key(1)) goto(cur + 1); },

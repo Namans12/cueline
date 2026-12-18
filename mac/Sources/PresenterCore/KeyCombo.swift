@@ -2,10 +2,10 @@ import Carbon.HIToolbox
 import Foundation
 
 public enum Action: String, CaseIterable, Codable, Sendable {
-    case toggle, back, forward, slower, faster, showHide, ask, history
+    case toggle, back, forward, slower, faster, showHide, ask, history, type
 
     /// The actions that only mean something with Ask.
-    public var needsAsk: Bool { self == .ask || self == .history }
+    public var needsAsk: Bool { self == .ask || self == .history || self == .type }
 
     /// The actions that get a global key and a Settings row. Ask's are left out where it is not available (macOS before 26).
     public static func offered(askAvailable: Bool) -> [Action] {

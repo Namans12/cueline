@@ -191,6 +191,47 @@ Do 3 again with Codex and with Antigravity as the Assistant (Settings, Ask). Wit
 
 Windows: not yet. The Windows page shows no pager and the pace keys keep changing the pace.
 
+## 11. Type a follow-up
+
+Needs a working assistant (check 1 for Claude Code). The focus checks (steps 9 to 15) can only be done by a person: no check run by an agent can see which window has the keyboard, the caret, or a screen share. Use a script with a few lines.
+
+Do:
+1. Open Settings, Keys. Find "Type a follow-up", Control-Option-T. Close Settings.
+2. Open TextEdit with a new document and click into it, so it has the keyboard.
+3. Press Ask, say or have someone say "What does the kettle cost?", press Ask again. Look at the chip row on the answer card.
+4. Click the **Type** chip. Look at the bottom of the card, then type "And is there a student discount?" without clicking anything.
+5. Press Return. Wait for the answer. Look at the question line. Then type a few letters.
+6. Press Control-Option-T. Type a question of three or four lines' worth (more than 80 characters), and press Return.
+7. Press Control-Option-T, type "hello", and press Escape. Then type a few letters.
+8. Close the card with its ×. Press Control-Option-T with no card up. Type "What is the warranty?" and press Return.
+9. Copy a word in TextEdit (Command-C). Press Control-Option-T, then Command-V in the field, then Command-A, then press Left and Right a few times, then Escape.
+10. Press Control-Option-T, then click into TextEdit's window.
+11. Press Control-Option-T and do nothing for 30 seconds. Then type a few letters.
+12. Press Control-Option-T, then press Control-Option-H (hide the strip). Type a few letters. Press Control-Option-H again.
+13. Press Control-Option-T, click inside the field between two words you typed, and drag across a word.
+14. Keynote: start a slideshow (full screen). Press Ask on a question, then Control-Option-T, type a question and press Return. When the answer shows, press the Right arrow key (not with Control-Option).
+15. Zoom (or Teams): join a test meeting full screen and share your screen. With the shared screen visible on another device (or record it), press Control-Option-T, type a question, press Return. Also try Escape halfway through a word.
+
+You should see:
+- (1) "Type a follow-up" shows Control-Option-T;
+- (3) a "Type" chip first in the row, before "What should I say?";
+- (4) a one-line field in place of the chips, with "Type a follow-up" in grey and a blinking caret; the letters go into the field, not into TextEdit. TextEdit stays the app in the menu bar (its name stays at the top left);
+- (5) Thinking, then a new answer with "And is there a student discount?" as its question line; the field is gone, and the letters typed after go into TextEdit again;
+- (6) the question line shows the start of your question and ends in "…"; the answer is about the whole question;
+- (7) the field closes, the answer stays up, and the letters go into TextEdit;
+- (8) a card titled "Ask a question" with an empty field and the strip paused; after Return, Thinking, then the answer with "What is the warranty?" as its question line;
+- (9) Command-V pastes the word, Command-A selects the field's text, Left and Right move the caret and never change the lit part of the answer or your script line; after Escape the keyboard is back in TextEdit;
+- (10) the field closes at once and TextEdit has the keyboard;
+- (11) after 30 seconds the field closes by itself and the letters go into TextEdit;
+- (12) hiding the strip closes the field and the letters go into TextEdit; when the strip shows again the field is closed;
+- (13) the click puts the caret where you clicked, and the drag selects the word; the strip does not move;
+- (14) the slideshow stays full screen the whole time and never switches to the Keynote editor or another Space. While the field is open the arrow keys move the caret; after Return the Right arrow advances the slide again;
+- (15) Zoom stays full screen and in front; nobody watching the share sees the strip, the field, the caret or the typed text, before or after Return.
+
+If the field shows but takes no keys, or shows no caret, note which step and which app was in front: that is the one thing about this feature that no automated check can confirm.
+
+Windows: not yet. The Windows page never shows the Type chip or the field.
+
 ## Things worth telling the next agent
 
 - If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.

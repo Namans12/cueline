@@ -18,6 +18,10 @@ extension AskController {
         case "askOlder": pageHistory(-1)
         case "askNewer": pageHistory(1)
         case "askPreset": if let p = AskPreset(rawValue: m["preset"] as? String ?? "") { requestPreset(p) }
+        case "askType": openTyping()
+        case "askTyped": sendTyped(m["text"] as? String ?? "")
+        case "askTypeClose": closeTyping()
+        case "askTypeActivity": typingActivity()
         default: break
         }
     }

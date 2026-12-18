@@ -147,7 +147,7 @@ already does that with Claude and drops the Markdown file on the strip.
 
 - On-device speech only. The only things that leave the Mac are the words heard and the nearby script lines, sent
   through the user's Claude Code, and only after the user presses Ask.
-- The strip still never takes focus; the Ask pill works like the mode and look pills.
+- The strip still never takes focus, except while you type a follow-up (added 18 Dec 2026, ruling R3); the Ask pill works like the mode and look pills.
 - User-facing text in plain English with no em or en dashes, as the rest of Cueline.
 - Pure logic (labelling, de-duplicating the two streams, the prompt built from the script, parsing Claude's stream,
   the 60 s and 10 s timers) lives in PresenterCore or the page's JS with checks, as before.

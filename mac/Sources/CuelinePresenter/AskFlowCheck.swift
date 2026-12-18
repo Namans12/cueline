@@ -7,7 +7,7 @@ import PresenterCore
 @MainActor enum AskFlowCheck {
     private static var failures = 0
 
-    private static func expect(_ ok: Bool, _ what: String) {
+    static func expect(_ ok: Bool, _ what: String) {
         print(ok ? "  ok: \(what)" : "  FAILED: \(what)")
         if !ok { failures += 1 }
     }
@@ -371,16 +371,19 @@ import PresenterCore
         page.click("askClose")
         await settle()
 
+        prompts = []
+        await typingSteps(ask, page, ears, prompts: { prompts }, advance: { clock += $0 })
+
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0
     }
 
     static func name(of h: Hearing) -> String { h == .caller ? "the caller only" : "the caller and me" }
 
-    private static func settle(_ seconds: Double = 0.2) async { try? await Task.sleep(for: .seconds(seconds)) }
+    static func settle(_ seconds: Double = 0.2) async { try? await Task.sleep(for: .seconds(seconds)) }
 
     /// Until an answer or error card shows and Claude's stream has gone quiet (10 s at most).
-    private static func waitForAnswer(_ ask: AskController, _ page: StandInPage) async {
+    static func waitForAnswer(_ ask: AskController, _ page: StandInPage) async {
         let start = Date()
         var quiet = 0
         while Date().timeIntervalSince(start) < 10 {

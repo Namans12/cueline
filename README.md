@@ -151,4 +151,4 @@ MIT
 
 ## Presenting on a Mac
 
-A small Mac menu bar app shows your script in a strip that stays out of screen shares and never steals focus from your slides. [Download it](#download-the-presenter-app), or see [mac/README.md](mac/README.md) to build it.
+A small Mac menu bar app shows your script in a strip that stays out of screen shares and never steals focus from your slides (except while you type a follow-up to Ask). [Download it](#download-the-presenter-app), or see [mac/README.md](mac/README.md) to build it.

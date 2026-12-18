@@ -32,22 +32,53 @@ public enum AskPreset: String, CaseIterable, Sendable {
     }
 }
 
-/// What the presenter asked Ask to do instead of answering the caller's last question. Today only a chip; a typed
-/// follow-up is meant to join as one more case, which the two switches below then require handling.
+/// What the presenter asked Ask to do instead of answering the caller's last question: a chip, or a follow-up the
+/// presenter typed on the strip. Each case answers the switches below.
 public enum AskRequest: Equatable, Sendable {
     case preset(AskPreset)
+    /// A typed follow-up, already cleaned by `typedQuestion` (one line, trimmed, at most `typedLimit` characters).
+    case typed(String)
 
-    /// Shown as the question line of the answer card, and kept as the question in the call's memory.
+    /// The most characters of a typed follow-up that are sent. The page's field stops at the same number.
+    public static let typedLimit = 500
+    /// About how many characters of a typed follow-up the card's question line shows; the rest is cut with an ellipsis.
+    public static let typedShown = 80
+
+    /// What the presenter typed -> the request to send, or nil when nothing is left once it is trimmed (Return in an
+    /// empty field does nothing). Line breaks become spaces, so a pasted paragraph is still one question.
+    public static func typedQuestion(_ raw: String) -> AskRequest? {
+        let oneLine = raw.components(separatedBy: .newlines).joined(separator: " ")
+        let text = String(oneLine.trimmingCharacters(in: .whitespacesAndNewlines).prefix(typedLimit))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : .typed(text)
+    }
+
+    /// Shown as the question line of the answer card, and kept as the question in the call's history. A long typed
+    /// question is cut for the card, which has room for a line or two.
     public var label: String {
         switch self {
         case .preset(let p): return p.label
+        case .typed(let text):
+            guard text.count > Self.typedShown else { return text }
+            let cut = String(text.prefix(Self.typedShown - 1))
+            return cut.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression) + "\u{2026}"
         }
     }
 
-    /// The sentence that goes into the prompt after "Asked for:".
+    /// Kept as the question in the call's memory, which later prompts read: a typed question whole, so a follow-up
+    /// to it still has all of it.
+    public var remembered: String {
+        switch self {
+        case .preset(let p): return p.label
+        case .typed(let text): return text
+        }
+    }
+
+    /// The sentence that goes into the prompt after "Asked for:". A typed question goes as the presenter typed it.
     public var instruction: String {
         switch self {
         case .preset(let p): return p.instruction
+        case .typed(let text): return text
         }
     }
 }

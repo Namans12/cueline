@@ -47,7 +47,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public static let defaultKeys: [Action: String] = [
         .toggle: "ctrl+opt+space", .back: "ctrl+opt+up", .forward: "ctrl+opt+down",
         .slower: "ctrl+opt+left", .faster: "ctrl+opt+right", .showHide: "ctrl+opt+h",
-        .ask: "ctrl+opt+a", .history: "ctrl+opt+r",
+        .ask: "ctrl+opt+a", .history: "ctrl+opt+r", .type: "ctrl+opt+t",
     ]
     static let storageKey = "cueline.presenter.settings"
 

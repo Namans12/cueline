@@ -5,6 +5,10 @@ import PresenterCore
 @MainActor protocol AskPage: AnyObject {
     func send(_ fn: String, _ args: Any...)
     func setStatus(_ text: String, clearAfter: TimeInterval?)
+    /// Lets the strip take the keyboard for a typed follow-up; false when it cannot (the strip is hidden).
+    func beginTyping() -> Bool
+    /// Gives the keyboard back to the app that had it. Does nothing when typing is not open.
+    func endTyping()
 }
 
 /// Pausing and resuming the strip for Ask (VoiceMode in the app).
@@ -64,6 +68,10 @@ extension AskListener: AskEars {}
     var contextTimeout: Task<Void, Never>?
     var lastShown = ""
     var shown: String?               // a card from Claude Code (the plugin), in place of an answer
+    var askedQuestion = ""           // the question memory keeps for the Ask being answered (a typed one whole)
+    var typing = false               // the follow-up field is open and the strip has the keyboard (AskController+Type.swift)
+    var questionCard = false         // the card up holds only the field: it was opened with no answer card up
+    var typedAt = 0.0                // the last key in the field (the page reports at most one a second), for the idle limit
 
     /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
@@ -92,9 +100,10 @@ extension AskListener: AskEars {}
 
     var state: AskFlow.State { flow.state }
 
-    /// What the page needs to show the Ask pills, the one-tap chips (`presets`) and the history keys (`history`).
+    /// What the page needs to show the Ask pills, the one-tap chips (`presets`), the history keys (`history`) and the
+    /// typed follow-up (`typing`).
     var pageConfig: [String: Any] {
-        ["available": available, "hearing": settings().askHearing.rawValue, "presets": true, "history": true]
+        ["available": available, "hearing": settings().askHearing.rawValue, "presets": true, "history": true, "typing": true]
     }
 
     /// The hear pill and the status menu: saved, shown on the page and in Settings, and applied at once while listening
@@ -110,6 +119,7 @@ extension AskListener: AskEars {}
     /// Another script was loaded: a new call, so the earlier exchanges and the call's chat are forgotten (a page
     /// restart keeps them).
     func scriptLoaded() {
+        closeTyping()   // a new call: a field opened for the old one is closed (and a card that held only it)
         memory.clear()
         history.clear()
         recorded = false

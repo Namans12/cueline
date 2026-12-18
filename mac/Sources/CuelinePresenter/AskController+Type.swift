@@ -1,0 +1,70 @@
+import Foundation
+import PresenterCore
+
+/// Typing a follow-up on the strip (plan ruling R3). The field opens from the Type chip on an answer card, or with the
+/// Type a follow-up key, which from idle opens a card that holds only the field. Return sends the text as a new Ask
+/// (no listening) with the call's memory and the last words heard, and its answer replaces the card. Escape, the
+/// card's x, 30 s with no key, a click into another app, hiding the strip or a new script closes it, and the strip
+/// gives the keyboard back.
+extension AskController {
+    /// Seconds with no key in the field before it closes by itself, so a forgotten field never keeps the keyboard.
+    static let typingIdleLimit = 30.0
+
+    /// The Type chip or the Type a follow-up key. On an answer card the field opens there. From idle, an error card or
+    /// a plugin card, a card that holds only the field opens in its place (pausing what runs, as any card does).
+    /// Nothing while Ask listens or thinks, or while the strip is hidden.
+    func openTyping() {
+        guard available else { return }
+        let onAnswer: Bool
+        switch flow.state {
+        case .listening, .thinking: return
+        case .answer where shown == nil: onAnswer = true
+        case .idle, .answer, .error: onAnswer = false
+        }
+        guard page.beginTyping() else { return }
+        typing = true
+        typedAt = now()
+        if onAnswer { render(); return }
+        shown = nil
+        history.stopViewing()
+        recorded = false
+        questionCard = true
+        event(.typeCard)
+    }
+
+    /// Return in the field. An empty field does nothing and stays open. Otherwise the field closes and the text goes
+    /// as a new Ask, like a chip on the card: the last words heard and the call's memory go with it, the question line
+    /// shows the text (cut for the card), memory keeps all of it, and its answer goes into history.
+    func sendTyped(_ raw: String) {
+        guard available, typing, let req = AskRequest.typedQuestion(raw) else { return }
+        typing = false
+        page.endTyping()
+        questionCard = false
+        request = req
+        reusesHeard = true   // nothing new is heard, so memory does not keep the last words a second time
+        event(.typed(now()))
+    }
+
+    /// Closes the field and gives the keyboard back: Escape, the idle limit, a click into another app, hiding the strip
+    /// or a new script. A card that held only the field closes with it (`closeBlank`); an answer card stays up.
+    func closeTyping(closeBlank: Bool = true) {
+        guard typing else { return }
+        typing = false
+        page.endTyping()
+        if closeBlank, questionCard, flow.state == .answer {
+            event(.close)
+            return
+        }
+        render()
+    }
+
+    /// The page saw a key in the field (it reports at most one a second).
+    func typingActivity() {
+        if typing { typedAt = now() }
+    }
+
+    /// Run with each tick of Ask's one-second clock, which runs while any card is up.
+    func typingTick() {
+        if typing, now() - typedAt >= Self.typingIdleLimit { closeTyping() }
+    }
+}

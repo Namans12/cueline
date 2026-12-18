@@ -39,6 +39,11 @@ extension AskController {
         case .thinking, .answer, .error:
             startTicker()
         }
+        // The field lives only on an answer card: any other state (a send, a new Ask, a close) ends typing.
+        if flow.state != .answer {
+            questionCard = false
+            if typing { typing = false; page.endTyping() }
+        }
         render()
     }
 
@@ -74,6 +79,7 @@ extension AskController {
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled, let self else { return }
                 self.event(.tick(self.now()))
+                self.typingTick()
             }
         }
     }

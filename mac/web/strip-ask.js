@@ -4,15 +4,23 @@
 (function () {
   const P = (window.Presenter = window.Presenter || {});
 
-  /** The data-act values that belong to Ask; strip.js adds them to the acts a click may carry. */
-  const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore', 'askPreset', 'askOlder', 'askNewer'];
+  /** The data-act values that belong to Ask; strip.js adds them to the acts a click may carry. The last four are not
+   *  clicks: they are the messages the follow-up field posts (typeKey and box below), named here too so this list and
+   *  the app's (AppDelegate.handle) name every Ask message. A click on them does nothing. */
+  const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore', 'askPreset', 'askOlder', 'askNewer', 'askType',
+    'askTyped', 'askTypeClose', 'askTypeActivity', 'askTypeBox'];
+  /** Seconds between two activity reports from the field: the app only needs to know it is still in use (its idle limit is 30 s). */
+  const ACTIVITY_EVERY = 1;
 
   /**
-   * `post(message)` sends a message to the app, `draw()` redraws the strip and `scroll(dir)` scrolls an answer card
-   * (absent in Node). Returns what the controller needs to hold Ask's state and route its clicks and keys.
+   * `post(message)` sends a message to the app, `draw()` redraws the strip, `scroll(dir)` scrolls an answer card
+   * (absent in Node) and `now()` is the clock in seconds. Returns what the controller needs to hold Ask's state and
+   * route its clicks and keys.
    */
-  function createAskWiring({ post, draw, scroll }) {
+  function createAskWiring({ post, draw, scroll, now }) {
     const ask = window.PresenterAsk.createAskState();   // what Ask is doing, as the app last said
+    let activityAt = null;   // when the field last reported a key
+    let lastBox = '';        // the field's frame last reported, so an unchanged one is not sent again
 
     /** The user closed an answer or error card (a click on it, or a key). */
     function close() { post({ type: 'askClose' }); ask.close(); draw(); }
@@ -39,8 +47,36 @@
         else if (act === 'askMore') more();
         else if (act === 'askOlder' || act === 'askNewer') post({ type: act });
         else if (act === 'askPreset') { const preset = window.PresenterAsk.presetOf(el); if (preset) post({ type: 'askPreset', preset }); }
+        else if (act === 'askType') { if (ask.view().types) post({ type: 'askType' }); }
         else return false;
         return true;
+      },
+      /**
+       * A key pressed in the follow-up field: Return posts the text (trimmed; an empty field posts nothing), Escape asks
+       * the app to close the field, and any other key tells the app the field is in use, at most once a second.
+       * Returns true when the page should stop the key's default action (Return, Escape, and Tab, which would move the
+       * focus out of the field). Arrow keys stay in the field: they move the caret, never the answer or the script.
+       */
+      typeKey(key, value) {
+        if (key === 'Enter') {
+          const text = String(value == null ? '' : value).trim();
+          if (text) post({ type: 'askTyped', text });
+          return true;
+        }
+        if (key === 'Escape') { post({ type: 'askTypeClose' }); return true; }
+        const t = now ? now() : 0;
+        if (activityAt === null || t - activityAt >= ACTIVITY_EVERY) { activityAt = t; post({ type: 'askTypeActivity' }); }
+        return key === 'Tab';
+      },
+      /** After each render: where the field is (`{ left, top, width, height }` in page pixels), or null when it is not
+       *  drawn. The app passes a press inside it to the field. Sent only when it changes. */
+      box(r) {
+        if (!r) { lastBox = ''; return; }
+        const m = { type: 'askTypeBox', x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) };
+        const key = [m.x, m.y, m.w, m.h].join(',');
+        if (key === lastBox || !(m.w > 0 && m.h > 0)) return;
+        lastBox = key;
+        post(m);
       },
       /** The pace keys (Left slower, Right faster) while an answer card is up: they page to the older (`dir` below 0) or newer
        *  answer instead of changing pace, and the app moves the card. False when they should change pace as usual. */
@@ -62,5 +98,6 @@
   }
 
   P.ASK_ACTS = ASK_ACTS;
+  P.ACTIVITY_EVERY = ACTIVITY_EVERY;
   P.createAskWiring = createAskWiring;
 })();

@@ -20,6 +20,16 @@ import PresenterCore
         // Size limits are set by the owner from the text size (see AppDelegate.applyLayout).
     }
 
-    override var canBecomeKey: Bool { false }
+    /// True only while the presenter types a follow-up in an Ask card (StripController+Typing.swift). At every other
+    /// time the strip can never be key, so a click, a drag or a key never takes focus from the slides. Being key does
+    /// not make the app active: the panel is non-activating, so Zoom or Keynote stays the active app.
+    var allowsTyping = false
+
+    override var canBecomeKey: Bool { allowsTyping }
     override var canBecomeMain: Bool { false }
+
+    // While the panel is key, Escape and Command-W would reach these through the responder chain. The page handles
+    // Escape itself (it closes the field), and the strip is never closed by a key, so both do nothing here.
+    override func cancelOperation(_ sender: Any?) {}
+    override func performClose(_ sender: Any?) {}
 }

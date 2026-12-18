@@ -8,13 +8,18 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
 /// The strip's page view. It takes every mouse event itself, so the page never sees one: a drag moves the panel,
 /// a click (released within 3 pt) is passed to the page as `onClick` in page pixels, the left and right edges
 /// resize its width, and the grip the page draws in the bottom-right corner resizes width and height freely with
-/// the top edge fixed. File drops are left to WebKit and the page.
+/// the top edge fixed. File drops are left to WebKit and the page. The one exception: while a follow-up is typed, a
+/// press in its field goes to WebKit (`typingBox`).
 @MainActor final class StripWebView: WKWebView {
     private let edge: CGFloat = 8
     private let grip: CGFloat = 24   // bottom-right square around the page's grip (strip.css .grip: 13 pt, 7 pt in)
     var textSize: () -> Double = { 28 }
     var onResizeEnded: () -> Void = {}
     var onClick: (CGPoint) -> Void = { _ in }
+    /// While a follow-up is typed: the field's frame in page pixels (origin top-left), as the page reports it. A press
+    /// inside it goes to WebKit, so a click places the caret and a drag selects; every other press is handled as
+    /// before. Nil at every other time (see StripController+Typing.swift).
+    var typingBox: CGRect?
     private(set) var isResizing = false
 
     private enum Zone { case left, right, grip, body }
@@ -39,7 +44,15 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
         if p.x >= w - edge { return .right }
         return .body
     }
+    /// Where an event is in page pixels (origin top-left), as clicks are reported to the page.
+    private func pagePoint(_ e: NSEvent) -> CGPoint {
+        let p = convert(e.locationInWindow, from: nil)
+        return CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y)
+    }
+    private func inTypingBox(_ e: NSEvent) -> Bool { typingBox?.contains(pagePoint(e)) ?? false }
+
     private func updateCursor(_ event: NSEvent) {
+        if inTypingBox(event) { NSCursor.iBeam.set(); return }
         switch zone(event) {
         case .left, .right: NSCursor.resizeLeftRight.set()
         case .grip:
@@ -66,6 +79,9 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
 
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
+        // The open follow-up field: WebKit follows this press (and its drag and release, which go to the view that took
+        // the press), as in any web page.
+        if inTypingBox(event) { super.mouseDown(with: event); return }
         let z = zone(event)
         guard z == .body else { resize(w, z); return }
         switch clickOrDrag(w, event) {
@@ -86,10 +102,7 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
             let dx = e.locationInWindow.x - start.x, dy = e.locationInWindow.y - start.y
             let far = hypot(dx, dy) > slop
             if e.type == .leftMouseUp {
-                if !far {
-                    let p = convert(start, from: nil)
-                    return .click(CGPoint(x: p.x, y: isFlipped ? p.y : bounds.height - p.y))
-                }
+                if !far { return .click(pagePoint(down)) }
                 // A flick released before the drag began: move by what it moved.
                 w.setFrameOrigin(NSPoint(x: w.frame.minX + dx, y: w.frame.minY + dy))
                 return .done

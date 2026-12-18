@@ -133,9 +133,9 @@ func askModeChecks() {
     }
 
     check("keys: the ids of the existing actions are unchanged and Show last answer is appended at the end") {
-        precondition(Action.allCases.map(\.rawValue) == ["toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history"],
+        precondition(Array(Action.allCases.map(\.rawValue).prefix(8)) == ["toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history"],
                      "global key ids are indices of allCases")
-        precondition(Action.allCases.firstIndex(of: .ask) == 6 && Action.allCases.last == .history)
+        precondition(Action.allCases.firstIndex(of: .ask) == 6 && Action.allCases.firstIndex(of: .history) == 7, "later keys go after it (Type a follow-up)")
         let s = PresenterSettings()
         precondition(s.keys[.history] == "ctrl+opt+r" && s.combo(for: .history) == KeyCombo("ctrl+opt+r")!)
         precondition(KeyCombo("ctrl+opt+r")?.keyCode == 15)
@@ -143,7 +143,7 @@ func askModeChecks() {
         for a in Action.allCases { precondition(seen.insert(s.keys[a] ?? "").inserted, "\(a): two actions share a default key") }
         precondition(Action.history.needsAsk && Action.ask.needsAsk && !Action.faster.needsAsk)
         let without = Action.offered(askAvailable: false)
-        precondition(!without.contains(.history) && !without.contains(.ask) && without.count == Action.allCases.count - 2)
+        precondition(!without.contains(.history) && !without.contains(.ask) && without == Action.allCases.filter { !$0.needsAsk })
         precondition(Action.offered(askAvailable: true) == Action.allCases)
         let old = try JSONDecoder().decode(PresenterSettings.self, from: Data(#"{"keys":{"toggle":"ctrl+opt+p"}}"#.utf8))
         precondition(old.keys[.history] == "ctrl+opt+r" && old.combo(for: .toggle) == KeyCombo("ctrl+opt+p")!, "an old settings file gets the new key")

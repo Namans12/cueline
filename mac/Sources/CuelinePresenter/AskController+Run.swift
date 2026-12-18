@@ -9,6 +9,7 @@ extension AskController {
         history.stopViewing()
         recorded = false
         question = request?.label ?? AskQuestion.pick(from: heard.text)
+        askedQuestion = request?.remembered ?? question
         askedHeard = reusesHeard ? "" : heard.text
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears
         // `heard` and `request`. A chip with no words in this listen works on the last words heard in this call.
@@ -64,7 +65,7 @@ extension AskController {
     private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
         if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
-        memory.record(question: question, heard: askedHeard, outcome)
+        memory.record(question: askedQuestion, heard: askedHeard, outcome)
         history.record(question: question, outcome)
         // The assistant wrote a tool call out as text: the card has the clean part (or the failure), and the process
         // stops now, so it does not loop on tokens.

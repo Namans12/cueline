@@ -33,7 +33,7 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 
 - The strip is always excluded from screen capture (`sharingType = .none`). There is no setting to turn this off.
 - The strip floats above every window, including a full-screen PowerPoint slideshow and full-screen Teams, and shows on every Space.
-- The strip never takes focus. Clicking it, dragging it or pressing the app's keys leaves PowerPoint or Teams as the active app.
+- The strip never takes focus, except while you type a follow-up (18 Dec 2026, Ask ruling R3: the panel is key only while its follow-up field is open, and the app is never activated). Clicking it, dragging it or pressing the app's keys leaves PowerPoint or Teams as the active app.
 - Scripts in Cueline's formats load by Open, by drag-and-drop onto the strip, or by paste: Cueline Markdown, plain text, `.srt`, `.vtt`, JSON. They are read by Cueline's own `src/parse.js`, so both apps read a script the same way. Word (`.docx`, `.doc`) and `.rtf` files are converted to plain text on the Mac by Swift, one paragraph per line, then read the same way.
 - Section headings and `>` notes show dimmed and are never followed by voice. `{say: ...}` text is what the voice mode listens for; the written text is what is shown.
 - Video times in a script are ignored: there is no video while presenting. Every line is timed from its word count at the current pace (`wpm` from the script or the app's setting; `{wpm: n}` on a heading and `{pause: n}` still apply).
@@ -100,7 +100,7 @@ One key pauses at the current line and the same key resumes from there. Keys wor
 - **Numbers.** `follow.js` normalises simple numbers both ways (digits and words for whole numbers, so "64", "sixty four" and "sixty-four" match) and treats a script token it cannot match (an acronym, a version) as a skippable word, so it never blocks progress. `{say:}` remains the exact fix. Test cases cover both.
 - **Strip size.** (Changed 30 Nov after the user's hands-on test.) The user sets the strip's size by dragging a resize grip drawn inside the strip's bottom-right corner (both width and height, freely) or its left/right edges (width). The strip shows as many lines as fit; text size comes from Settings. There is no visible-lines setting.
 - **Displays.** The strip starts top centre on the display with the menu bar. A saved position on a display that is gone falls back to that default.
-- **Focus.** Open, Paste and Settings may activate the app (they happen before presenting); when their window closes, the previously active app is reactivated. Only the strip and the keys must never take focus.
+- **Focus.** Open, Paste and Settings may activate the app (they happen before presenting); when their window closes, the previously active app is reactivated. Only the strip and the keys must never take focus, except while you type a follow-up into an Ask card.
 - **Smaller calls:** at the end of the script the strip stops on the last line; switching mode continues from the current line; the last script is remembered as text with its file name, so pasted scripts come back too; `strip.css` copies only Cueline's line rules it needs rather than loading all of `styles.css`.
 
 ## Look (decided 30 Nov after the hands-on test, extended 1 Dec)

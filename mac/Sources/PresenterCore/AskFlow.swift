@@ -19,6 +19,12 @@ public struct AskFlow {
         /// A chip: while listening, stop and send now; on an answer or error card, send a new Ask without listening.
         /// `earlier` is true when words were heard earlier in this call (the last words heard) or memory holds an exchange.
         case requested(Double, earlier: Bool)
+        /// The Type a follow-up key with no answer card up: a card that holds only the input opens, and pauses what runs, as
+        /// a card does. On an answer or error card it changes nothing (the input opens on the card that is there).
+        case typeCard
+        /// A typed follow-up sent from an answer card: a new Ask without listening, like a chip. The typed text is always
+        /// something to work from, so it never ends in the nothing heard error.
+        case typed(Double)
     }
     public enum Effect: Equatable {
         case startListening, stopListening, send, cancelAnswer, pausePlayback, resumePlayback, note(String)
@@ -78,7 +84,7 @@ public struct AskFlow {
             }
         case .cancel:
             return cancel(resume)
-        case .show:
+        case .show, .typeCard:
             // Like an Ask: what runs pauses, and a close resumes it. It replaces a card; the app refuses it while Ask
             // listens or thinks, and it changes nothing then.
             switch state {
@@ -88,6 +94,12 @@ public struct AskFlow {
             }
         case .requested(let t, let earlier):
             return requested(t, earlier: earlier)
+        case .typed(let t):
+            // As a chip on a card: a streaming answer stops first. The input is only ever open on a card.
+            switch state {
+            case .answer, .error: state = .thinking(since: t); return [.cancelAnswer, .send]
+            case .idle, .listening, .thinking: return []
+            }
         case .pageRestarted:
             let was = state
             state = .idle

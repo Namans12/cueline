@@ -129,6 +129,15 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; white-space: nowrap; padding: .3em .85em; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
   color: var(--pill-ink); font: 600 clamp(9.5px, calc(var(--font) * .38), 15px)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }
+/* The follow-up field: in the chip row's place at the bottom of an answer card (or alone on the Ask a question card).
+   The page is unselectable, so the field turns text selection back on for itself. */
+.typebox { display: flex; flex: none; margin-top: auto; }
+.askin { flex: 1; min-width: 0; padding: .35em .9em; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
+  color: var(--ink); caret-color: var(--bright); outline: none; user-select: text; -webkit-user-select: text; cursor: text;
+  font: 500 clamp(11px, calc(var(--font) * .45), 18px)/1.3 Inter, -apple-system, system-ui, sans-serif; }
+.askin::placeholder { color: var(--note); }
+.askin:focus { border-color: var(--bright); }
+.chip.type { color: var(--ink); border-color: var(--bright); }
 /* fitCard hides the question with `hide`; the question sets its own display, so this must be as specific as it is */
 .askcard .hide { display: none; }
 /* Ellipsis clamp (fitCard sets --lines): notes only, when too long */

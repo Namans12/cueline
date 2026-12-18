@@ -328,6 +328,7 @@ answerStreamChecks()
 askSessionChecks()
 askPresetChecks()
 askModeChecks()
+askTypeChecks()
 chatExcerptChecks()
 
 pluginChecks()

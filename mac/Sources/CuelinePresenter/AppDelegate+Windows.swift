@@ -154,6 +154,12 @@ extension AppDelegate {
     func selfCheck() {
         let b = panel.collectionBehavior.rawValue
         print("sharingType=\(panel.sharingType == .none ? "none" : "other") canBecomeKey=\(panel.canBecomeKey) canBecomeMain=\(panel.canBecomeMain) level=\(panel.level.rawValue) draggingWindowLevel=\(CGWindowLevelForKey(.draggingWindow)) behavior=\(b) nonactivating=\(panel.styleMask.contains(.nonactivatingPanel))")
+        // The one exception to "never key": only while a follow-up is typed. Not made key here, so the check takes no focus.
+        let rest = panel.canBecomeKey
+        panel.allowsTyping = true
+        let whileTyping = panel.canBecomeKey
+        panel.allowsTyping = false
+        print("typing: canBecomeKey=\(rest) at rest, \(whileTyping) while typing a follow-up, \(panel.canBecomeKey) after")
         let info = Bundle.main.infoDictionary ?? [:]
         let icon = (info["CFBundleIconFile"] as? String).flatMap { Bundle.main.url(forResource: $0, withExtension: "icns") } != nil
         print(AppWindows.describe("settings", makeSettingsWindow().window))
