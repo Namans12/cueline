@@ -154,6 +154,42 @@ Then do 1 to 3 again with Codex and with Antigravity as the Assistant (Settings,
 
 Windows: not yet. The Windows page never turns the chips on.
 
+## 10. Modes and history
+
+Needs a working assistant (check 1 for Claude Code). Use a script with a few lines.
+
+Do:
+1. Open Settings, Ask. Under Answers find "Mode" (General) and "My instructions" (an empty box with "0 of 1000 characters" under it). Open Keys and find "Show last answer", Control-Option-R.
+2. Set Mode to Sales. In My instructions type "Always end with the words: ask me about the free trial." Watch the count change as you type. Close Settings.
+3. Press Ask, say or have someone say "What does the kettle cost?", press Ask again. Read the answer.
+4. Close the card. Set Mode back to General and empty the box. Ask the same question again.
+5. Paste a very long text (more than 1,000 characters) into My instructions.
+6. With the strip showing a script, press Control-Option-R before any Ask in this call.
+7. Ask three different questions in a row, closing nothing in between: press Ask, speak, press Ask again, and when the answer shows, press Ask again for the next one (or close the card each time). After the third answer look at the top right of the card.
+8. With the third answer showing, press Control-Option-Left. Press it again. Press it once more. Then press Control-Option-Right twice.
+9. Click the left arrow of the pager, then the right one. Press the line keys (Control-Option-Down and Up) on an older answer.
+10. Close the card with its ×. Press Control-Option-R. Press it again while the card is up. Close the card.
+11. With no card up, press Control-Option-Right and Left and look at the pill (it shows the pace).
+12. Load another script (open any other file) and press Control-Option-R.
+
+You should see:
+- (1) the Mode pop-up lists General, Sales, Demo, Interview and Support; the box and the count are there; "Show last answer" shows Control-Option-R;
+- (2) the count goes up as you type;
+- (3) a sales-leaning answer that follows your instruction (the exact wording is the assistant's, so judge by the tone and the closing words, not letter for letter);
+- (4) an ordinary answer like before the change;
+- (5) the box stops at 1,000 characters and the count reads "1000 of 1000 characters";
+- (6) nothing happens: no card, and the strip keeps going;
+- (7) on the third answer a small "‹ 3/3 ›" beside the × (and none after only one answer);
+- (8) the first Left shows the second answer's question and answer with "‹ 2/3 ›", the second shows the first with "1/3" and a dimmed left arrow, the third does nothing (it stops, and the card stays). Right twice brings the third back. The pace shown in the pill does not change. Nothing new was sent: no Thinking, no purple dot, no new chat in your assistant;
+- (9) the arrows do the same as the keys, and the line keys step through the older answer's parts as usual. No chips show on an older answer, and they show again on the newest;
+- (10) Control-Option-R with no card opens the newest answer (and the strip stays paused while it is up); with the card up it steps one older. The × closes it and gives the strip back;
+- (11) the pace changes as it always did;
+- (12) nothing happens: a new script starts a new call with no history.
+
+Do 3 again with Codex and with Antigravity as the Assistant (Settings, Ask). With "Save calls as chats" on, paging back through answers does not add anything to the saved chat.
+
+Windows: not yet. The Windows page shows no pager and the pace keys keep changing the pace.
+
 ## Things worth telling the next agent
 
 - If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.

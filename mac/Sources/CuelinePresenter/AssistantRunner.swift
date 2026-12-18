@@ -69,7 +69,10 @@ final class AssistantRunner {
     /// Streams the answer to `user`. A second ask stops the first. The stream ends at the first done or failed; with
     /// neither within the assistant's time limit the process is killed and it fails with "No answer in N s".
     /// `.session(id)` arrives once, as the assistant reports its chat. `askModel` is "haiku" (Faster) or "sonnet".
-    func ask(user: String, assistant: Assistant = .claude, askModel: String, plan: ChatPlan = .plain) -> AsyncStream<ClaudeEvent> {
+    /// `rules` is the system text for this Ask (the mode and the presenter's own instructions are in it); the default is
+    /// the plain rules, for a connection test and the checks.
+    func ask(user: String, assistant: Assistant = .claude, askModel: String, plan: ChatPlan = .plain,
+             rules: String = AskPrompt.rules) -> AsyncStream<ClaudeEvent> {
         cancel()
         let (stream, continuation) = AsyncStream<ClaudeEvent>.makeStream()
         let run = AskRun(assistant, continuation)
@@ -79,7 +82,7 @@ final class AssistantRunner {
             try? await Task.sleep(for: .seconds(assistant.timeoutSeconds))
             if !Task.isCancelled { run.timeOut() }
         }
-        Task { await start(run, user: user, askModel: askModel, plan: plan) }
+        Task { await start(run, user: user, askModel: askModel, plan: plan, rules: rules) }
         return stream
     }
 
@@ -95,7 +98,7 @@ final class AssistantRunner {
         return await Self.find(assistant)
     }
 
-    private func start(_ run: AskRun, user: String, askModel: String, plan: ChatPlan) async {
+    private func start(_ run: AskRun, user: String, askModel: String, plan: ChatPlan, rules: String) async {
         let assistant = run.assistant
         guard let url = await resolve(assistant) else { run.fail(.notInstalled); return }
         let home = NSHomeDirectory()
@@ -104,10 +107,10 @@ final class AssistantRunner {
         try? fm.createDirectory(atPath: askFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: askFolder)
 
-        let prompt = assistant.stdinText(rules: AskPrompt.rules, user: user)
+        let prompt = assistant.stdinText(rules: rules, user: user)
         let spec = AskChild.Spec(
             path: url.path,
-            arguments: assistant.arguments(plan: plan, askModel: askModel, rules: AskPrompt.rules, prompt: user),
+            arguments: assistant.arguments(plan: plan, askModel: askModel, rules: rules, prompt: user),
             environment: assistant.environment(from: ProcessInfo.processInfo.environment, home: home,
                                                binaryFolder: url.deletingLastPathComponent().path),
             directory: plan.folder ?? askFolder,   // Claude resumes a picked chat in its own folder

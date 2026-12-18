@@ -15,6 +15,8 @@ extension AskController {
         case "askClose": event(.close)
         case "hearSwitch": setHearing(settings().askHearing == .caller ? .callerAndMe : .caller)
         case "askContext": contextArrived(m)
+        case "askOlder": pageHistory(-1)
+        case "askNewer": pageHistory(1)
         case "askPreset": if let p = AskPreset(rawValue: m["preset"] as? String ?? "") { requestPreset(p) }
         default: break
         }
@@ -28,7 +30,7 @@ extension AskController {
         case .idle: a = ["state": "idle"]
         case .listening: a = ["state": "listening", "note": note]
         case .thinking: a = ["state": "thinking"]
-        case .answer: a = shown.map { ["state": "answer", "answer": $0] } ?? ["state": "answer", "question": question, "answer": answer.text]
+        case .answer: a = answerCard()
         case .error(let message): a = ["state": "error", "note": message]
         }
         let key = Bridge.call("ask", [a])

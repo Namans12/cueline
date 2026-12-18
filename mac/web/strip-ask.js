@@ -5,7 +5,7 @@
   const P = (window.Presenter = window.Presenter || {});
 
   /** The data-act values that belong to Ask; strip.js adds them to the acts a click may carry. */
-  const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore', 'askPreset'];
+  const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore', 'askPreset', 'askOlder', 'askNewer'];
 
   /**
    * `post(message)` sends a message to the app, `draw()` redraws the strip and `scroll(dir)` scrolls an answer card
@@ -37,8 +37,16 @@
         else if (act === 'askCancel') post({ type: 'askCancel' });
         else if (act === 'askClose') close();
         else if (act === 'askMore') more();
+        else if (act === 'askOlder' || act === 'askNewer') post({ type: act });
         else if (act === 'askPreset') { const preset = window.PresenterAsk.presetOf(el); if (preset) post({ type: 'askPreset', preset }); }
         else return false;
+        return true;
+      },
+      /** The pace keys (Left slower, Right faster) while an answer card is up: they page to the older (`dir` below 0) or newer
+       *  answer instead of changing pace, and the app moves the card. False when they should change pace as usual. */
+      page(dir) {
+        if (!ask.pages()) return false;
+        post({ type: dir < 0 ? 'askOlder' : 'askNewer' });
         return true;
       },
       // On an answer the line keys step through its parts as through script lines: never past an end, never closing

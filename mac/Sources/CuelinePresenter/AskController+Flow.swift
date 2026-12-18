@@ -27,10 +27,14 @@ extension AskController {
             shown = nil
             request = nil
             reusesHeard = false
+            history.stopViewing()
+            recorded = false
             ticker?.cancel(); ticker = nil
         case .listening:
             endAnswer()
             shown = nil
+            history.stopViewing()
+            recorded = false
             startTicker()
         case .thinking, .answer, .error:
             startTicker()

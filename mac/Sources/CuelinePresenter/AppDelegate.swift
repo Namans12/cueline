@@ -118,6 +118,8 @@ import PresenterCore
             settingsWindow?.refresh()
         case .ask:
             ask.handle(["type": "askPress"])
+        case .history:
+            ask.historyKey()
         }
     }
 
@@ -246,7 +248,7 @@ import PresenterCore
             }
             if let f = m["factor"] as? Double, f.isFinite { settings.factor = min(1.5, max(0.8, f)) }
             settings.save(.standard)
-        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext", "askPreset":
+        case "askPress", "hearSwitch", "askCancel", "askClose", "askContext", "askPreset", "askOlder", "askNewer":
             ask.handle(m)
         case "log":
             dropLog.info("page: \(m["text"] as? String ?? "", privacy: .public)")

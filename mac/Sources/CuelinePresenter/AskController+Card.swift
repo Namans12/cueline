@@ -10,6 +10,8 @@ extension AskController {
         if case .listening = flow.state { return PluginTool.busy }
         if case .thinking = flow.state { return PluginTool.busy }
         endAnswer()   // an answer still streaming in must not write over it
+        history.stopViewing()
+        recorded = false
         shown = text
         event(.show)
         return nil

@@ -35,6 +35,10 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     /// Claude Code and Codex continue a picked chat in a copy (false) or in the chat itself (true).
     public var askChatInPlace = false
     public var askChats: [String: ChatRef] = [:]
+    /// What kind of call this is (it adds a few sentences to Ask's rules), and the presenter's own instructions, at most
+    /// `AskPrompt.customLimit` characters. Both go to the user's own assistant with each Ask.
+    public var askMode: AskMode = .general
+    public var askInstructions = ""
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
     public var recents: [LastScript] = []
@@ -43,14 +47,14 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public static let defaultKeys: [Action: String] = [
         .toggle: "ctrl+opt+space", .back: "ctrl+opt+up", .forward: "ctrl+opt+down",
         .slower: "ctrl+opt+left", .faster: "ctrl+opt+right", .showHide: "ctrl+opt+h",
-        .ask: "ctrl+opt+a",
+        .ask: "ctrl+opt+a", .history: "ctrl+opt+r",
     ]
     static let storageKey = "cueline.presenter.settings"
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -73,6 +77,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         askSaveChats = (try? c.decodeIfPresent(Bool.self, forKey: .askSaveChats)) ?? askSaveChats
         askChatInPlace = (try? c.decodeIfPresent(Bool.self, forKey: .askChatInPlace)) ?? askChatInPlace
         askChats = Self.decodeChats(c)
+        askMode = (try? c.decodeIfPresent(AskMode.self, forKey: .askMode)) ?? askMode
+        askInstructions = String(((try? c.decodeIfPresent(String.self, forKey: .askInstructions)) ?? askInstructions).prefix(AskPrompt.customLimit))
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
         recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
@@ -97,6 +103,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encode(askSaveChats, forKey: .askSaveChats)
         try c.encode(askChatInPlace, forKey: .askChatInPlace)
         try c.encode(askChats, forKey: .askChats)
+        try c.encode(askMode, forKey: .askMode)
+        try c.encode(askInstructions, forKey: .askInstructions)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)
         try c.encode(recents, forKey: .recents)

@@ -75,6 +75,22 @@
    *  anywhere else on the card does nothing, so a stray click or a short press to move the strip never loses an answer. */
   const CLOSE = '<span class="ax" data-act="askClose" title="Close">\u00D7</span>';
 
+  /** The pager of an answer card, `\u2039 2/5 \u203A`, beside the close x: only with 2 or more answers in the call's history and
+   *  only when the app sent where this one is. A click on an arrow pages; an arrow at its end is dimmed and does nothing. */
+  function renderPager(raw) {
+    const h = historyOf(raw);
+    if (!h || h.count < 2) return '';
+    const off = ok => (ok ? '' : ' off');
+    return `<span class="pager"><span class="pg${off(h.index > 0)}" data-act="askOlder" title="Older answer">\u2039</span>`
+      + ` ${h.index + 1}/${h.count} <span class="pg${off(h.index < h.count - 1)}" data-act="askNewer" title="Newer answer">\u203A</span></span>`;
+  }
+
+  /** What the app sent as `history` -> `{ index, count }` of whole numbers with 0 <= index < count, or null. */
+  function historyOf(h) {
+    if (!h || !Number.isInteger(h.index) || !Number.isInteger(h.count)) return null;
+    return h.count >= 1 && h.index >= 0 && h.index < h.count ? { index: h.index, count: h.count } : null;
+  }
+
   /** The one-tap prompt chips: the id the app is sent, and the label on the chip. The app's AskPreset has the same four. */
   const PRESETS = [
     { id: 'say', label: 'What should I say?' },
@@ -87,6 +103,7 @@
    *  never does), and never for a card from Claude Code's plugin (an answer with no question: nothing was heard). */
   function renderChips(a, presets = PRESETS) {
     if (!a.presets || !(a.state === 'listening' || (a.state === 'answer' && a.question))) return '';
+    if (a.history && a.history.index < a.history.count - 1) return '';   // an older answer: a chip would work from the latest words, not its own
     return '<div class="chips">' + presets.map(p =>
       `<span class="chip" data-act="askPreset" data-preset="${esc(p.id)}">${esc(p.label)}</span>`).join('') + '</div>';
   }
@@ -111,7 +128,8 @@
         + `<span class="ac" data-act="askCancel">Cancel</span></div>${note}${renderChips(a)}</div>`;
     }
     if (a.state === 'answer') {
-      return '<div data-k="ask" class="askcard answer">' + CLOSE
+      const pager = renderPager(a.history);
+      return `<div data-k="ask" class="askcard answer${pager ? ' paged' : ''}">` + CLOSE + pager
         + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa${a.part >= 0 ? ' reading' : ''}">${formatAnswer(a.answer, a.part)}</div>`
         + renderChips(a) + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
@@ -223,20 +241,25 @@
     }
   }
 
-  /** What Ask is doing, as the app last said: { available, hearing, presets, state, note, question, answer }. */
+  /** What Ask is doing, as the app last said: { available, hearing, presets, pages, state, note, question, answer, history }.
+   *  `pages`: the app pages through the call's answers, so the pace keys do that while an answer card is up.
+   *  `history`: `{ index, count }` of the answer shown, only when the app sent it (see historyOf). */
   function createAskState() {
     // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
-    let v = { available: false, hearing: 'caller', presets: false, state: 'idle', note: '', question: '', answer: '', part: -1 };
+    let v = { available: false, hearing: 'caller', presets: false, pages: false, state: 'idle', note: '', question: '', answer: '', history: null, part: -1 };
     const self = {
-      configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true }); },
+      configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true, pages: o.history === true }); },
       set(o) {
         o = o || {};
         const s = STATES.includes(o.state) ? o.state : 'idle';
         const text = k => (s === 'idle' || o[k] == null ? '' : String(o[k]));
         // A growing answer to the same question keeps its place; a new question or another state starts over.
-        const same = s === 'answer' && v.state === 'answer' && text('question') === v.question;
+        // Two answers with the same question (a chip asked twice) are told apart by their place in the history.
+        const history = s === 'answer' ? historyOf(o.history) : null;
+        const sameEntry = !history || !v.history || history.index === v.history.index;
+        const same = s === 'answer' && v.state === 'answer' && text('question') === v.question && sameEntry;
         v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer'),
-          part: same ? v.part : -1 });
+          history, part: same ? v.part : -1 });
       },
       /** The arrow keys on an answer: `dir` +1 lights the next part (the first, at the start), -1 the one before.
        *  It never goes past either end and never closes the card. False when there is no answer to move in. */
@@ -252,10 +275,12 @@
       /** An answer or an error stays until the user closes it (listening and thinking end when the app says so). */
       closable: () => v.available && (v.state === 'answer' || v.state === 'error'),
       available: () => v.available,
+      /** The pace keys page through the history: an answer card is up and the app says it pages. */
+      pages: () => v.available && v.pages && v.state === 'answer',
       close() { self.set({ state: 'idle' }); },
     };
     return self;
   }
 
-  Object.assign(A, { renderAskPills, renderAskCard, renderChips, presetOf, PRESETS, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
+  Object.assign(A, { renderAskPills, renderAskCard, renderPager, renderChips, presetOf, PRESETS, covers, contextWindow, contextMessage, createAskState, formatAnswer, sentences, answerParts, fitAnswer, clampLines, scrollStep, scrollCard, showMore, fitCard, RADIUS });
 })();

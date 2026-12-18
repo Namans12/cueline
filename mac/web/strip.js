@@ -264,8 +264,9 @@
       // With a card up the line keys belong to it (see strip-ask.js); with none they move the script.
       back() { if (!ask.key(-1)) goto(cur - 1); },
       forward() { if (!ask.key(1)) goto(cur + 1); },
-      slower() { step(-0.05); },
-      faster() { step(0.05); },
+      // With an answer card up, and an app that pages through the call's answers, the pace keys page instead (strip-ask.js).
+      slower() { if (!ask.page(-1)) step(-0.05); },
+      faster() { if (!ask.page(1)) step(0.05); },
       tick: sync,
       /** Voice mode: the recogniser's running transcript. Moves word by word; heard while paused, it never counts. */
       speech(text) {

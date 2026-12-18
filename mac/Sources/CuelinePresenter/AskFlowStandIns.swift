@@ -10,6 +10,7 @@ import PresenterCore
     var answersContext = true
     var calls: [String] = []
     var lastAsk = "idle"
+    var lastHistory: (index: Int, count: Int)?   // the `history` the last answer card carried (the pager)
     var status = ""
     private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
@@ -40,6 +41,7 @@ import PresenterCore
             var line = state
             for k in ["note", "question", "answer"] { if let v = a[k] as? String, !v.isEmpty { line += " \(k)=\"\(v)\"" } }
             lastAsk = line
+            lastHistory = (a["history"] as? [String: Int]).flatMap { h in h["index"].flatMap { i in h["count"].map { (i, $0) } } }
             print("  page: ask \(line)")
         default:
             print("  page: \(fn)")
@@ -54,6 +56,7 @@ import PresenterCore
         switch act {
         case "askPreset": post(["type": "askPreset", "preset": preset])
         case "askClose": closeCard()
+        case "askOlder", "askNewer": post(["type": act])   // the pager's arrows
         case "hear": post(["type": "hearSwitch"])
         case "askCancel": post(["type": "askCancel"])
         default: post(["type": "askPress"])
@@ -65,6 +68,13 @@ import PresenterCore
     func forward() {
         print("  key: next line")
         if cardState == "error" { closeCard() }
+    }
+
+    /// The pace keys, as strip.js slower and faster do once the app says it pages: with an answer card up they ask the app
+    /// for the older or newer answer, and pace stays as it was. With no card they would change pace (nothing to do here).
+    func paceKey(older: Bool) {
+        print("  key: \(older ? "slower" : "faster")")
+        if cardState == "answer" { post(["type": older ? "askOlder" : "askNewer"]) }
     }
 
     /// The pause key, as strip.js toggle does: with a card up it closes the card (back to the script).

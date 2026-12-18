@@ -42,6 +42,7 @@ extension SettingsWindow {
         row("Hears", hearing)
         row("", wrapping("With the mic icon, Bluetooth earbuds switch to call quality while Ask listens.", secondary: true))
         row("Answers", answers)
+        buildMode()
         chatRows.sentNote.stringValue = Self.sentNote(for: current)
         chatRows.sentNote.textColor = .secondaryLabelColor
         chatRows.sentNote.preferredMaxLayoutWidth = 340
@@ -134,6 +135,7 @@ extension SettingsWindow {
         let s = hooks.get()
         hearing.selectedSegment = s.askHearing == .caller ? 0 : 1
         answers.selectedSegment = s.askModel == "sonnet" ? 1 : 0
+        refreshMode()
         refreshChats()
     }
 }

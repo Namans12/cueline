@@ -21,7 +21,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Run: `open mac/build/Cueline.app`.
   - Self-check: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --self-check` (`level=499`, `sharingType=none`).
 - **Checks:**
-  - `cd mac && swift run PresenterChecks`, which gives 223 ok (205 on 12 Dec; Task 0 and Task 1 of the 18 Dec round brought it to 223).
+  - `cd mac && swift run PresenterChecks`, which gives 234 ok (205 on 12 Dec; Tasks 0 to 2 of the 18 Dec round brought it to 234).
   - `for f in tests/*.test.js; do node "$f" || break; done`.
   - Real runs through `CuelinePresenter --ask-check "<question>" [--assistant codex|antigravity] [--save] [--twice] [--chat <id>] [--in-place]`.
 - **Windows:** `windows_prompt.md` is the prompt for the Windows agent. It now has a Part 4 that brings the 12 Dec work to Windows.
@@ -52,6 +52,13 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Memory now also keeps the heard words (in memory only, capped), and `scriptLoaded` clears the last heard text. The README says so.
   - Checks: PresenterChecks 223 ok (13 new, in `AskPresetChecks.swift`); `node --test tests/*.test.js` 17 files pass (`presenter-ask-chips.test.js` is new); the flow check has steps 12, 12b and 12c and says "all ok". Hand test: `docs/TESTING.md` section 9. Windows: `windows_prompt.md` Part 5.
   - Not done by hand yet: the chip row and its sideways scrolling in the real strip at the smallest size, and a real chip Ask with each assistant.
+- **Task 2: modes, "My instructions" and call history** (ruling R2).
+  - Modes: `PresenterCore/AskMode.swift` (General, Sales, Demo, Interview, Support, each with one plain sentence) and `AskPrompt.rules(mode:custom:)`: exactly `AskPrompt.rules` for General with no text, else the rules plus "Mode: ..." and "The presenter's own instructions: ..." (trimmed, at most 1,000 characters) and a closing sentence that says the tool, no-invented-facts and plain-format rules still apply. `AssistantRunner.ask(... rules:)` uses it in both `stdinText` and `arguments`; `AskController.start` passes it per Ask. Settings has `askMode` and `askInstructions` (all three Codable places, old-JSON check; text over 1,000 characters is cut on load). Settings, Ask has the Mode pop-up and the My instructions box with a live count (`SettingsMode.swift`).
+  - History: `PresenterCore/AskHistory.swift` keeps the last 20 answered Asks (question line, answer, time) with a paging index. It is separate from `AskMemory` (which feeds the prompt, 5 exchanges). It is cleared in `scriptLoaded`. `AskController+History.swift` has `answerCard()`, `pageHistory(_:)` and `historyKey()`. Showing an old entry only changes the card: nothing is sent or recorded.
+  - Page: the app sends `history: {index, count}` with an answer (a whole answer, or an old one by paging). The pager `‹ 2/5 ›` draws only with 2 or more entries and a valid `history`. Left and Right (the page's `slower` and `faster`) post `askOlder` or `askNewer` instead of changing pace while an answer card is up, but only when the app's `configure` says `history: true`; with no card they change pace as before. The pager's arrows are the acts `askOlder` and `askNewer`, and the same two are the messages the page posts (in `P.ASK_ACTS` and in `AppDelegate.handle`). Chips are hidden on an older entry, because they would use the latest heard words.
+  - Hotkey: `Action.history` is appended at the end (ids unchanged), default `ctrl+opt+r`, label "Show last answer", Ask-only (`Action.needsAsk`, used by `offered(askAvailable:)`). It opens the newest answer when no card is up (also over an error or plugin card), pages one older when an answer card is up, and does nothing with no history or while Ask listens, thinks or an answer is still arriving.
+  - Checks: PresenterChecks 234 ok (11 new, in `AskModeChecks.swift`; one old check in `AskChecks.swift` now expects two Ask-only keys); `node --test tests/*.test.js` 18 files pass (`presenter-ask-history.test.js` is new); the flow check has steps 13, 13b, 13c and 13d and says "all ok". Hand test: `docs/TESTING.md` section 10. Windows: `windows_prompt.md` Part 6.
+  - Not done by hand yet: the pager's look next to the × in the real strip (and at the smallest height), the real Control-Option-Left and Right keys in the app, and a real Ask with a mode set for each assistant.
 
 ## 2. The user's 6 Dec question and the answer, exactly as written (history)
 

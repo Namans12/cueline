@@ -44,6 +44,8 @@ extension AskListener: AskEars {}
     var playback = AskPlayback()
     var answer = AskAnswer()
     var memory = AskMemory()          // this call's earlier exchanges, in memory only
+    var history = AskHistory()        // this call's answers the presenter can page back to, in memory only (AskController+History.swift)
+    var recorded = false              // the answer on the card is whole and in `history`
     lazy var chats = AskChats(settings: settings)   // which chat this call is in, once its first Ask has answered
     var keys = AskKeyGate()
     var ticker: Task<Void, Never>?
@@ -87,8 +89,10 @@ extension AskListener: AskEars {}
 
     var state: AskFlow.State { flow.state }
 
-    /// What the page needs to show the Ask pills, and the one-tap chips (`presets`).
-    var pageConfig: [String: Any] { ["available": available, "hearing": settings().askHearing.rawValue, "presets": true] }
+    /// What the page needs to show the Ask pills, the one-tap chips (`presets`) and the history keys (`history`).
+    var pageConfig: [String: Any] {
+        ["available": available, "hearing": settings().askHearing.rawValue, "presets": true, "history": true]
+    }
 
     /// The hear pill and the status menu: saved, shown on the page and in Settings, and applied at once while listening
     /// (the caller icon closes the microphone and drops what it heard).
@@ -104,6 +108,8 @@ extension AskListener: AskEars {}
     /// restart keeps them).
     func scriptLoaded() {
         memory.clear()
+        history.clear()
+        recorded = false
         heard = AskTranscript()   // nothing of the old call is left to work from
         request = nil
         chats.reset()

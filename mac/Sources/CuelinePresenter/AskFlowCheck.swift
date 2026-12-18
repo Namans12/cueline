@@ -260,6 +260,100 @@ import PresenterCore
         ask.closeCard()
         await settle()
 
+        print("== 13. Two Asks, then page back to the first and forward again (nothing is sent or remembered by paging)")
+        ask.scriptLoaded()
+        page.set(mode: "steady", playing: true)
+        prompts = []
+        for words in ["What does the kettle cost?", "When does it ship?"] {
+            ask.handle(["type": "askPress"])
+            await settle()
+            ears.hear(.them, words)
+            ask.handle(["type": "askPress"])
+            await answered()
+            if words.hasPrefix("What") { page.click("askClose"); await settle() }
+        }
+        expect(prompts.count == 2 && ask.memory.exchanges.count == 2 && ask.history.count == 2, "two Asks were answered and kept")
+        expect(page.lastHistory?.index == 1 && page.lastHistory?.count == 2 && page.lastAsk.contains("question=\"When does it ship?\""),
+               "the card shows the second answer with the pager at 2 of 2")
+        page.paceKey(older: false)
+        await settle()
+        expect(page.lastHistory?.index == 1 && page.lastAsk.contains("question=\"When does it ship?\""), "Right on the newest stays on it")
+        page.paceKey(older: true)
+        await settle()
+        expect(page.lastHistory?.index == 0 && page.lastAsk.contains("question=\"What does the kettle cost?\""), "Left pages to the first answer, 1 of 2")
+        page.paceKey(older: true)
+        await settle()
+        expect(page.lastHistory?.index == 0 && ask.state == .answer, "Left at the oldest stays on it and never closes the card")
+        page.click("askNewer")
+        await settle()
+        expect(page.lastHistory?.index == 1 && page.lastAsk.contains("question=\"When does it ship?\""), "the pager's arrow pages forward again")
+        page.paceKey(older: true)
+        await settle()
+        expect(prompts.count == 2 && ask.memory.exchanges.count == 2 && ask.history.count == 2 && !ears.listening,
+               "paging sent nothing, recorded nothing again and did not listen")
+        page.paceKey(older: false)
+        await settle()
+        expect(page.lastHistory?.index == 1, "and forward again")
+        page.click("askClose")
+        await settle()
+        expect(ask.state == .idle && page.playing, "the x closes a paged card and gives the strip back")
+
+        print("== 13b. The Show last answer key opens the newest answer, steps older on a card, does nothing with no history")
+        ask.historyKey()
+        await settle()
+        expect(ask.state == .answer && page.lastHistory?.index == 1 && !page.playing && page.lastAsk.contains("question=\"When does it ship?\""),
+               "from idle it opens the newest answer and pauses the strip")
+        ask.historyKey()
+        await settle()
+        expect(page.lastHistory?.index == 0, "with a card up it pages one older, like Left")
+        page.click("askClose")
+        await settle()
+        expect(page.playing && prompts.count == 2, "closing gives the strip back; still nothing was sent")
+        ask.scriptLoaded()
+        ask.historyKey()
+        await settle()
+        expect(ask.state == .idle && page.lastAsk == "idle", "a new call clears the history, so the key does nothing")
+
+        print("== 13c. Paging is refused while Ask listens or thinks, and a plugin card is paged over by the key")
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "Is it dishwasher safe?")
+        ask.handle(["type": "askPress"])
+        await answered()
+        page.click("askClose")
+        await settle()
+        ask.handle(["type": "askPress"])
+        await settle()
+        ask.historyKey()
+        ask.handle(["type": "askOlder"])
+        await settle()
+        expect(ears.listening && ask.state != .idle && page.lastAsk.hasPrefix("listening"), "the key and the arrows do nothing while listening")
+        ask.handle(["type": "askCancel"])
+        await settle()
+        expect(ask.show(text: "Hello from Claude") == nil, "a plugin card shows")
+        ask.historyKey()
+        await settle()
+        expect(ask.state == .answer && page.lastAsk.contains("question=\"Is it dishwasher safe?\"") && page.lastHistory?.count == 1,
+               "the key replaces it with the newest answer")
+        ask.closeCard()
+        await settle()
+        expect(ask.state == .idle, "closed")
+
+        print("== 13d. A mode and My instructions change the rules, not the prompt text")
+        settings.askMode = .sales
+        settings.askInstructions = "Mention the free trial."
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "Is there a trial?")
+        ask.handle(["type": "askPress"])
+        await answered()
+        expect(prompts.last?.contains("Mode:") == false && prompts.last?.contains("free trial") == false && page.lastAsk.hasPrefix("answer"),
+               "the rules travel apart from the prompt (a check of the arguments is in PresenterChecks)")
+        page.click("askClose")
+        await settle()
+        settings.askMode = .general
+        settings.askInstructions = ""
+
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0
     }

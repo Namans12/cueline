@@ -6,6 +6,8 @@ extension AskController {
     /// Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without them.
     func send() {
         let id = answer.begin()
+        history.stopViewing()
+        recorded = false
         question = request?.label ?? AskQuestion.pick(from: heard.text)
         askedHeard = reusesHeard ? "" : heard.text
         waitingForContext = id
@@ -46,7 +48,9 @@ extension AskController {
         let prompt = AskPrompt.user(heard: heard.text, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
                                     pickedChat: excerpt, request: request)
         onSend(prompt)
-        let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: settings().askModel, plan: plan)
+        let s = settings()
+        let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: s.askModel, plan: plan,
+                                rules: AskPrompt.rules(mode: s.askMode, custom: s.askInstructions))
         Task { [weak self] in
             // A cancelled ask's stream just finishes, with no ending event: no card change.
             for await e in stream { self?.claudeEvent(e, id) }
@@ -57,6 +61,7 @@ extension AskController {
         if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
         memory.record(question: question, heard: askedHeard, outcome)
+        history.record(question: question, outcome)
         // The assistant wrote a tool call out as text: the card has the clean part (or the failure), and the process
         // stops now, so it does not loop on tokens.
         if outcome != .ignore, answer.stoppedToolCall { runner.cancel() }
@@ -65,6 +70,7 @@ extension AskController {
         case .text: event(.answerStarted)
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
             chats.finished(outcome)
+            recorded = true
             event(.answerDone)
         case .failed(let message): event(.failed(message + (answer.stoppedToolCall && resumedPickedChat ? AskAnswer.toolCallAdvice : "")))
         }

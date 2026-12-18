@@ -47,6 +47,7 @@ import PresenterCore
     let connectButton = NSButton(title: "", target: nil, action: nil)
     let assistantStatus = NSTextField(wrappingLabelWithString: "")
     let chatRows = ChatRows()
+    let modeRows = ModeRows()
     let hearing = NSSegmentedControl()
     let answers = NSSegmentedControl()
     let pluginButton = NSButton(title: "", target: nil, action: nil)

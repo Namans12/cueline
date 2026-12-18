@@ -110,6 +110,15 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .ax { position: absolute; top: 0; right: 0; padding: 0 calc(var(--font) * .1) calc(var(--font) * .1) calc(var(--font) * .2); color: var(--note);
   font: 600 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }
 .askcard.answer .aq, .askcard.answer .aa, .askcard.error .an { padding-right: calc(var(--font) * .7); }
+/* The pager of the answer history sits left of the x; the question gives it room so the two never overlap. */
+.pager { position: absolute; top: 0; right: calc(var(--font) * .7); white-space: pre; color: var(--note);
+  font: 600 calc(var(--font) * .38)/1.5 Inter, -apple-system, system-ui, sans-serif; }
+.pg { cursor: pointer; padding: 0 calc(var(--font) * .08); color: var(--ink); }
+.pg.off { color: var(--note); opacity: .5; cursor: default; }
+.askcard.paged .aq { padding-right: calc(var(--font) * 2.6); }
+/* With the question dropped to fit a long answer, the answer's first line keeps clear of the pager instead. */
+.askcard.paged .aq.hide + .aa > p:first-child, .askcard.paged .aq.hide + .aa > ol:first-child > li:first-child,
+.askcard.paged .aq.hide + .aa > ul:first-child > li:first-child { padding-right: calc(var(--font) * 1.9); }
 .askcard.more .aa { padding-right: calc(var(--font) * .7); }  /* room for the mark, so it never covers a letter */
 .more-mark { display: none; }
 .askcard.more .more-mark { display: block; position: absolute; right: 0; bottom: var(--chips-h, 0px); padding: calc(var(--font) * .12) calc(var(--font) * .1); color: var(--ink);
