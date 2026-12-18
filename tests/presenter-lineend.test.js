@@ -7,6 +7,7 @@ require('../mac/web/numbers.js');
 require('../mac/web/steady.js');
 require('../mac/web/follow.js');
 require('../mac/web/ask.js');
+require('../mac/web/strip-ask.js');
 require('../mac/web/strip.js');
 const S = window.Presenter.script, P = window.Presenter;
 const assert = require('assert');

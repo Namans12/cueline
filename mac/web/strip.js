@@ -1,5 +1,5 @@
 // The Presenter strip: draws the top bar, the script lines and the progress line, and runs the steady/voice
-// controller. Needs script.js, steady.js, numbers.js, follow.js and ask.js loaded first. The controller never touches the
+// controller. Needs script.js, steady.js, numbers.js, follow.js, ask.js and strip-ask.js loaded first. The controller never touches the
 // DOM, so Node can test it.
 (function () {
   const P = (window.Presenter = window.Presenter || {});
@@ -88,7 +88,7 @@
       + `<div class="prog"><i style="width:${done}%"></i></div>`;
   }
 
-  const ACTS = ['toggle', 'settings', 'look', 'ask', 'hear', 'askCancel', 'askClose', 'askMore'];
+  const ACTS = ['toggle', 'settings', 'look'].concat(P.ASK_ACTS);
 
   // See-through looks: each look's background opacity (10% to 100%); the words, pills and progress line stay opaque.
   // At or above its default a look is exactly as before; below it the border fades in proportion; below 60% the
@@ -132,7 +132,7 @@
     let factor = 1, defaultWpm = 150;
     let override = '';             // status text from Swift (or a refused drop); replaces the pill text while set
     let lastPos = '', lastHtml = null;
-    const ask = window.PresenterAsk.createAskState();   // what Ask is doing, as the app last said
+    const ask = P.createAskWiring({ post, draw: () => draw(), scroll });   // Ask's state, clicks and keys (strip-ask.js)
     const look = { theme: 'paper', opacity: LOOK_DEFAULT.glass, paperOpacity: LOOK_DEFAULT.paper };
 
     const playing = () => (mode === 'steady' ? !!steady && steady.playing() : listening);
@@ -214,11 +214,11 @@
         lastHtml = null; sync();
       },
       /** Ask Claude: the app says what it is doing (see PresenterAsk). Idle hides any card. */
-      ask(o) { ask.set(o); draw(); },
+      ask(o) { ask.set(o); },
       /** The script lines around the current one, for the app to send with a question. */
       askContext() { if (script) post(window.PresenterAsk.contextMessage(script, cur)); },
       /** The user closed an answer or error card (a click on it, or a key). */
-      askClose() { post({ type: 'askClose' }); ask.close(); draw(); },
+      askClose() { ask.close(); },
       restore({ line, factor: f } = {}) {
         if (!script) return;
         if (f != null) factor = steady.setFactor(f, now());
@@ -257,18 +257,13 @@
         if (act === 'toggle') api.toggle();
         else if (act === 'settings') post({ type: 'openSettings' });
         else if (act === 'look') post({ type: 'switchLook' });
-        else if (act === 'ask') post({ type: 'askPress' });
-        else if (act === 'hear') post({ type: 'hearSwitch' });
-        else if (act === 'askCancel') post({ type: 'askCancel' });
-        else if (act === 'askClose') api.askClose();
-        else if (act === 'askMore') api.askMore();
+        else ask.click(act);
       },
       /** The "more" mark on a long answer: scrolls it down one step, as the forward key does, and never closes the card. */
-      askMore() { if (ask.view().state === 'answer' && scroll) scroll(1); },
-      // On an answer the line keys step through its parts as through script lines: never past an end, never closing
-      // it. On an error card they close it (there is nothing to read). Then keys move the script as usual.
-      back() { if (ask.closable()) keyOnCard(-1); else goto(cur - 1); },
-      forward() { if (ask.closable()) keyOnCard(1); else goto(cur + 1); },
+      askMore() { ask.more(); },
+      // With a card up the line keys belong to it (see strip-ask.js); with none they move the script.
+      back() { if (!ask.key(-1)) goto(cur - 1); },
+      forward() { if (!ask.key(1)) goto(cur + 1); },
       slower() { step(-0.05); },
       faster() { step(0.05); },
       tick: sync,
@@ -285,11 +280,6 @@
       /** The current line's effective words per minute (null before a script loads). */
       wpm() { return script ? Math.round(script.lines[cur].wpm * factor) : null; },
     };
-
-    function keyOnCard(dir) {
-      if (ask.view().state === 'answer') { if (ask.move(dir)) draw(); return; }
-      api.askClose();
-    }
 
     // Voice mode moves with the voice, so pace does not apply there.
     function step(d) {

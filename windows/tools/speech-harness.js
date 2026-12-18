@@ -7,7 +7,7 @@ const path = require('path');
 
 const repo = path.resolve(__dirname, '..', '..');
 global.window = {};
-for (const f of ['src/parse.js', 'mac/web/script.js', 'mac/web/numbers.js', 'mac/web/steady.js', 'mac/web/follow.js', 'mac/web/strip.js'])
+for (const f of ['src/parse.js', 'mac/web/script.js', 'mac/web/numbers.js', 'mac/web/steady.js', 'mac/web/follow.js', 'mac/web/ask.js', 'mac/web/strip-ask.js', 'mac/web/strip.js'])
   require(path.join(repo, f));
 const P = window.Presenter;
 

@@ -1,0 +1,73 @@
+import Foundation
+import PresenterCore
+
+/// How AskController turns key presses and flow events into effects: it feeds `AskFlow`, carries out what it decides,
+/// and runs the one-second clock.
+extension AskController {
+    // MARK: input
+
+    func keyDown() {
+        guard available, keys.down(at: now()) else { return }
+        event(.keyDown(now()))
+    }
+
+    func keyUp() {
+        guard available, keys.up() else { return }
+        event(.keyUp(now()))
+    }
+
+    // MARK: the flow
+
+    func event(_ e: AskFlow.Event) {
+        perform(flow.handle(e, playbackWasRunning: playback.wasRunning))
+        switch flow.state {
+        case .idle:
+            playback.end()
+            endAnswer()
+            shown = nil
+            ticker?.cancel(); ticker = nil
+        case .listening:
+            endAnswer()
+            shown = nil
+            startTicker()
+        case .thinking, .answer, .error:
+            startTicker()
+        }
+        render()
+    }
+
+    func perform(_ effects: [AskFlow.Effect]) {
+        for effect in effects {
+            switch effect {
+            case .pausePlayback: if playback.pause() != nil { voice.pauseForAsk() }
+            case .resumePlayback: if playback.resume() != nil { voice.resumeForAsk() }
+            case .startListening: startListening()
+            case .stopListening:
+                listenSession += 1
+                heard = ears.stop()
+            case .send: send()
+            case .cancelAnswer: endAnswer()
+            case .note(let text): show(note: text)
+            }
+        }
+    }
+
+    /// Stops any assistant still running for an earlier or closed question; its events are dropped.
+    func endAnswer() {
+        runner.cancel()
+        answer.drop()
+        waitingForContext = nil
+        contextTimeout?.cancel(); contextTimeout = nil
+    }
+
+    private func startTicker() {
+        guard ticker == nil else { return }
+        ticker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled, let self else { return }
+                self.event(.tick(self.now()))
+            }
+        }
+    }
+}
