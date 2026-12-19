@@ -50,8 +50,10 @@ public struct AntigravityStream: Sendable {
     private var finished = false
     private var session = false
     private var wrote = false
+    private let timeout: Int
 
-    public init() {}
+    /// `timeout` is the limit this run was started with, for the failure Antigravity reports when it stops at it.
+    public init(timeout: Int = Assistant.antigravity.timeoutSeconds) { self.timeout = timeout }
 
     public mutating func read(line: String) -> [ClaudeEvent] {
         guard !finished, let o = object(line), let event = o["event"] as? String else { return [] }
@@ -73,7 +75,7 @@ public struct AntigravityStream: Sendable {
                 return (wrote || response.isEmpty ? [] : [.text(response)]) + [.done]
             }
             if (r["status"] as? String)?.uppercased() == "TIMEOUT" {
-                return [.failed(AskFailure.timedOut(seconds: Assistant.antigravity.timeoutSeconds).message(for: .antigravity))]
+                return [.failed(AskFailure.timedOut(seconds: timeout).message(for: .antigravity))]
             }
             let error = (r["error"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return [.failed(error.isEmpty ? AskFailure.stoppedText(for: .antigravity) : error)]

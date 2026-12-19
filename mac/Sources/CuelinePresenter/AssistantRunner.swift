@@ -72,17 +72,18 @@ final class AssistantRunner {
     /// neither within the assistant's time limit the process is killed and it fails with "No answer in N s".
     /// `.session(id)` arrives once, as the assistant reports its chat. `askModel` is "haiku" (Faster) or "sonnet".
     /// `rules` is the system text for this Ask (the mode and the presenter's own instructions are in it); the default is
-    /// the plain rules, for a connection test and the checks.
+    /// the plain rules, for a connection test and the checks. `timeout` is the limit in seconds when it is not the
+    /// assistant's usual one (the recap runs on its own runner with a longer one).
     func ask(user: String, assistant: Assistant = .claude, askModel: String, plan: ChatPlan = .plain,
-             rules: String = AskPrompt.rules) -> AsyncStream<ClaudeEvent> {
+             rules: String = AskPrompt.rules, timeout: Int? = nil) -> AsyncStream<ClaudeEvent> {
         cancel()
         lastRules = rules
         let (stream, continuation) = AsyncStream<ClaudeEvent>.makeStream()
-        let run = AskRun(assistant, continuation)
+        let run = AskRun(assistant, continuation, timeout: timeout)
         continuation.onTermination = { if case .cancelled = $0 { run.cancel() } }
         current = run
         timer = Task {
-            try? await Task.sleep(for: .seconds(assistant.timeoutSeconds))
+            try? await Task.sleep(for: .seconds(run.timeoutSeconds))
             if !Task.isCancelled { run.timeOut() }
         }
         Task { await start(run, user: user, askModel: askModel, plan: plan, rules: rules) }
@@ -113,7 +114,7 @@ final class AssistantRunner {
         let prompt = assistant.stdinText(rules: rules, user: user)
         let spec = AskChild.Spec(
             path: url.path,
-            arguments: assistant.arguments(plan: plan, askModel: askModel, rules: rules, prompt: user),
+            arguments: assistant.arguments(plan: plan, askModel: askModel, rules: rules, prompt: user, timeout: run.timeoutSeconds),
             environment: assistant.environment(from: ProcessInfo.processInfo.environment, home: home,
                                                binaryFolder: url.deletingLastPathComponent().path),
             directory: plan.folder ?? askFolder,   // Claude resumes a picked chat in its own folder

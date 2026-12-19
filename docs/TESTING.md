@@ -232,6 +232,45 @@ If the field shows but takes no keys, or shows no caret, note which step and whi
 
 Windows: not yet. The Windows page never shows the Type chip or the field.
 
+## 12. Recap
+
+Needs a working assistant (check 1 for Claude Code). Use a script with a title (the first heading or the file name) and a call, or a second person, to ask questions.
+
+Do:
+1. Click the menu bar icon. Look at "End Call and Write Recap" (under Ask Hears).
+2. Open Settings, Ask. Find "Save recaps to": it should say None, with Choose and Clear (Clear is grey). Leave it as it is. Close Settings.
+3. Press Ask, have the caller ask something about your script, press Ask again to send. Close the card. Do it once more with another question.
+4. Click the menu bar icon and choose **End Call and Write Recap**. Look at the strip while it works, and press Ask (Control-Option-A) once during that time.
+5. When the recap shows, read it. Look for the chip row. Then press Control-Option-T.
+6. Press Control-Option-Left once, then Control-Option-Right. Close the card.
+7. Press Ask, ask one more question, send it. Look at the answer card's pager, and what the answer says about earlier questions.
+8. Open Settings, Ask, click Choose next to "Save recaps to", pick a new empty folder (for example `~/Documents/Cueline Recaps`, make it with New Folder), and close Settings. Run a short call again (two Asks) and choose End Call and Write Recap. Then open the folder in Finder and open the file in a text editor. In Terminal run `ls -l` on the folder.
+9. Choose End Call and Write Recap again after two more Asks in the same minute with the same script. Look at the folder.
+10. In Settings, Ask, click Clear. Run two Asks and End Call. Look at the folder.
+11. Press Ask and, while it is listening, choose End Call and Write Recap from the menu. Do the same while the answer is Thinking, and with the Type field open (click Type on an answer card first).
+12. Run two Asks with Wi-Fi on. Then turn Wi-Fi off and choose End Call and Write Recap. Turn Wi-Fi on and choose it again.
+13. With "Save calls as chats" ticked, run two Asks, choose End Call and Write Recap, then in Terminal run the command Settings showed under "This call is saved." (copy it before you choose End Call).
+14. Pick Sales as the Mode in Settings, Ask, run two Asks, and choose End Call and Write Recap.
+15. Load another script with the menu (Open Script) after two Asks, and look at the menu item again. Then quit Cueline in the middle of a recap.
+
+You should see:
+- (1) the item greyed out, since no Ask has been answered yet;
+- (2) "None", and the note "Recaps are shown on the strip; a file is written only if you pick a folder.";
+- (4) a card that says "Writing recap…" and the strip paused; the Ask key does nothing and the pill says "Writing the recap. Ask is back in a moment."; after a few seconds, up to 2 minutes, the card changes to the recap;
+- (5) the question line "Recap", a line "Summary" with up to 5 short lines, a line "Action items" with lines that start with "- " (or "No action items."), and no dashes other than those. No chips. Control-Option-T does nothing;
+- (6) the call's two earlier answers, each with its own question line; the pager says 2 of 3 and 3 of 3;
+- (7) one answer, no pager, and no mention of the earlier questions: it is a new call;
+- (8) a file named `Cueline recap <date> <time> <script title>.md`; it starts with "# Call recap: <title>", then the date and time, "## Summary", "## Action items" and "## Questions and answers" with the questions and answers; the words that were heard are not in it. `ls -l` shows `-rw-------`;
+- (9) a second file with " 2" before ".md"; the first is unchanged;
+- (10) no new file, and the recap still shows on the strip;
+- (11) the listening or thinking Ask stops, the field closes, and the recap runs from the earlier answered Asks (the item is grey when there is none, so there is nothing to choose);
+- (12) with Wi-Fi off: a card "The recap did not work." with the reason and "The call is kept: choose End Call and Write Recap to try again."; with Wi-Fi on, the same menu item works and nothing was lost;
+- (13) the chat has the two Asks and then the recap as its last turn;
+- (14) a recap that leans on the sales points (value, objections);
+- (15) the item is grey with no answered Ask in the new call; a quit during a recap writes no recap and no file.
+
+Windows: not yet. The Windows page never shows "Recap" cards; the menu item and the settings row are Mac only for now.
+
 ## Things worth telling the next agent
 
 - If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.

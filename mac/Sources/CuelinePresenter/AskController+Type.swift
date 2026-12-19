@@ -14,7 +14,9 @@ extension AskController {
     /// a plugin card, a card that holds only the field opens in its place (pausing what runs, as any card does).
     /// Nothing while Ask listens or thinks, or while the strip is hidden.
     func openTyping() {
-        guard available else { return }
+        // Not while the recap is written, and not on the recap card: a question typed there would start a new call from a
+        // card that looks like part of this one.
+        guard available, !recapping, history.shown?.recap != true else { return }
         let onAnswer: Bool
         switch flow.state {
         case .listening, .thinking: return

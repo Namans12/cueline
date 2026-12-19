@@ -7,7 +7,7 @@ extension AskController {
     // MARK: input
 
     func keyDown() {
-        guard available, keys.down(at: now()) else { return }
+        guard available, !recapRefuses(), keys.down(at: now()) else { return }
         event(.keyDown(now()))
     }
 

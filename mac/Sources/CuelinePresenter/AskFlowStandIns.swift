@@ -16,6 +16,7 @@ import PresenterCore
     var keyboard = false         // the strip has the keyboard (typing is open)
     var typingBegun = 0, typingEnded = 0
     var lastInput = false        // the last card carried an open follow-up field
+    var lastRecap = false        // the last card was the recap (the page leaves the chips off it)
     private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
     func set(mode: String, playing: Bool) {
@@ -46,6 +47,8 @@ import PresenterCore
             for k in ["note", "question", "answer"] { if let v = a[k] as? String, !v.isEmpty { line += " \(k)=\"\(v)\"" } }
             lastInput = a["input"] as? Bool == true
             if a["typeCard"] as? Bool == true { line += " (type card)" }
+            lastRecap = a["recap"] as? Bool == true
+            if lastRecap { line += " (recap)" }
             if lastInput { line += " input" }
             lastAsk = line
             lastHistory = (a["history"] as? [String: Int]).flatMap { h in h["index"].flatMap { i in h["count"].map { (i, $0) } } }

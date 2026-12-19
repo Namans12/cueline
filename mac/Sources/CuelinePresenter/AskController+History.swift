@@ -13,6 +13,7 @@ extension AskController {
         var a: [String: Any]
         if let e = history.shown, let at = history.viewing {
             a = ["state": "answer", "question": e.question, "answer": e.answer, "history": ["index": at, "count": history.count]]
+            if e.recap { a["recap"] = true }   // the page leaves the chips off the recap
         } else {
             a = ["state": "answer", "question": question, "answer": answer.text]
             if recorded, history.count > 0 { a["history"] = ["index": history.count - 1, "count": history.count] }
@@ -38,7 +39,7 @@ extension AskController {
     /// answer, over a plugin card, an error card or a card that holds only the follow-up field, and does nothing when there is no history, or while Ask listens
     /// or thinks or an answer is still arriving.
     func historyKey() {
-        guard available else { return }
+        guard available, !recapping else { return }
         switch flow.state {
         case .listening, .thinking: return
         case .answer where shown == nil && !questionCard:

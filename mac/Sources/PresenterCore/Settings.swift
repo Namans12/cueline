@@ -39,6 +39,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     /// `AskPrompt.customLimit` characters. Both go to the user's own assistant with each Ask.
     public var askMode: AskMode = .general
     public var askInstructions = ""
+    /// Where End Call and Write Recap saves a Markdown file. Nil (the default) writes no file: the recap shows on the strip only.
+    public var askRecapFolder: String? = nil
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
     public var recents: [LastScript] = []
@@ -54,7 +56,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, askRecapFolder, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -79,6 +81,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         askChats = Self.decodeChats(c)
         askMode = (try? c.decodeIfPresent(AskMode.self, forKey: .askMode)) ?? askMode
         askInstructions = String(((try? c.decodeIfPresent(String.self, forKey: .askInstructions)) ?? askInstructions).prefix(AskPrompt.customLimit))
+        let folder = (try? c.decodeIfPresent(String.self, forKey: .askRecapFolder)) ?? nil
+        askRecapFolder = folder?.isEmpty == false ? folder : nil
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
         recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
@@ -105,6 +109,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encode(askChats, forKey: .askChats)
         try c.encode(askMode, forKey: .askMode)
         try c.encode(askInstructions, forKey: .askInstructions)
+        try c.encodeIfPresent(askRecapFolder, forKey: .askRecapFolder)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)
         try c.encode(recents, forKey: .recents)

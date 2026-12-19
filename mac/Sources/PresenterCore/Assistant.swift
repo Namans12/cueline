@@ -110,8 +110,9 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
         + #""read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}"#
 
     /// The whole argument list (every flag its own argument, no shell). `prompt` is the user text; only Antigravity
-    /// takes it as an argument.
-    public func arguments(plan: ChatPlan, askModel: String, rules: String, prompt: String) -> [String] {
+    /// takes it as an argument. `timeout` is how many seconds the run may take when it is not this assistant's usual
+    /// `timeoutSeconds` (the recap); only Antigravity has a flag for it.
+    public func arguments(plan: ChatPlan, askModel: String, rules: String, prompt: String, timeout: Int? = nil) -> [String] {
         let model = modelArguments(askModel: askModel)
         switch self {
         case .claude:
@@ -132,7 +133,7 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
             return args + ["-"]
         case .antigravity:
             var args = ["-p", Self.withRules(rules, prompt), "--output-format", "stream-json"] + model
-                + ["--print-timeout", "\(timeoutSeconds)s", "--disable-slash-commands", "--settings", Self.antigravitySettings]
+                + ["--print-timeout", "\(timeout ?? timeoutSeconds)s", "--disable-slash-commands", "--settings", Self.antigravitySettings]
             if let id = plan.continueId { args += ["--conversation", id] }   // it adds to that chat: there is no fork
             return args
         }

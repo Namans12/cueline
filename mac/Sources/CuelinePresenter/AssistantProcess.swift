@@ -6,11 +6,11 @@ struct AnswerReader {
     private enum Kind { case claude(ClaudeStream), codex(CodexStream), antigravity(AntigravityStream) }
     private var kind: Kind
 
-    init(_ assistant: Assistant) {
+    init(_ assistant: Assistant, timeout: Int) {
         switch assistant {
         case .claude: kind = .claude(ClaudeStream())
         case .codex: kind = .codex(CodexStream())
-        case .antigravity: kind = .antigravity(AntigravityStream())
+        case .antigravity: kind = .antigravity(AntigravityStream(timeout: timeout))
         }
     }
 
@@ -27,13 +27,16 @@ struct AnswerReader {
 final class AskRun: @unchecked Sendable {
     let child = AskChild()
     let assistant: Assistant
+    /// Seconds before the run is stopped for taking too long (the assistant's usual limit unless the caller gave one).
+    let timeoutSeconds: Int
     private let continuation: AsyncStream<ClaudeEvent>.Continuation
     private let lock = NSLock()
     private var finished = false
     private var errorText = ""
 
-    init(_ assistant: Assistant, _ continuation: AsyncStream<ClaudeEvent>.Continuation) {
+    init(_ assistant: Assistant, _ continuation: AsyncStream<ClaudeEvent>.Continuation, timeout: Int? = nil) {
         self.assistant = assistant
+        self.timeoutSeconds = timeout ?? assistant.timeoutSeconds
         self.continuation = continuation
     }
 
@@ -61,7 +64,7 @@ final class AskRun: @unchecked Sendable {
     func timeOut() {
         lock.withLock {
             guard !finished else { return }
-            end(with: .failed(AskFailure.timedOut(seconds: assistant.timeoutSeconds).message(for: assistant)))
+            end(with: .failed(AskFailure.timedOut(seconds: timeoutSeconds).message(for: assistant)))
             kill()
         }
     }
@@ -112,7 +115,7 @@ final class AskRun: @unchecked Sendable {
             errorsRead.signal()
         }
         Thread.detachNewThread {
-            var reader = AnswerReader(run.assistant)
+            var reader = AnswerReader(run.assistant, timeout: run.timeoutSeconds)
             var buffer = Data()
             while true {
                 let chunk = stdout.availableData

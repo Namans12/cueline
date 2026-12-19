@@ -1,15 +1,18 @@
 import Foundation
 
-/// One answered Ask of this call, as its card showed it. `question` is the caller's line or a chip's label.
+/// One answered Ask of this call, as its card showed it. `question` is the caller's line or a chip's label. The recap
+/// at the call's end is an entry too (`recap`), so the page can leave the chips off its card.
 public struct AskHistoryEntry: Equatable, Sendable {
     public var question: String
     public var answer: String
     public var at: Date
+    public var recap: Bool
 
-    public init(question: String, answer: String, at: Date) {
+    public init(question: String, answer: String, at: Date, recap: Bool = false) {
         self.question = question
         self.answer = answer
         self.at = at
+        self.recap = recap
     }
 }
 
@@ -30,9 +33,9 @@ public struct AskHistory: Sendable {
     /// The entry a paged card shows.
     public var shown: AskHistoryEntry? { viewing.flatMap { entries.indices.contains($0) ? entries[$0] : nil } }
 
-    /// Adds an answered Ask (also the recap, later). The oldest go when there are more than `limit`. Adding stops any viewing.
-    public mutating func add(question: String, answer: String, at: Date = Date()) {
-        entries = Array((entries + [AskHistoryEntry(question: question, answer: answer, at: at)]).suffix(Self.limit))
+    /// Adds an answered Ask, or the recap. The oldest go when there are more than `limit`. Adding stops any viewing.
+    public mutating func add(question: String, answer: String, at: Date = Date(), recap: Bool = false) {
+        entries = Array((entries + [AskHistoryEntry(question: question, answer: answer, at: at, recap: recap)]).suffix(Self.limit))
         viewing = nil
     }
 

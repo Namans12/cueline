@@ -134,6 +134,16 @@ The shared page (`mac/web/ask.js`, `strip-ask.js`, `strip.js`, `strip.html`, `st
 - **Port the pure parts:** `AskRequest.typed` and `typedQuestion` in `P/AskPresets.swift` (one line, trimmed, at most 500 characters, nothing when empty; the card's question line cut to 80 characters with an ellipsis; memory keeps all of it; the prompt's "Asked for:" line is the typed text), `AskFlow`'s `typeCard` and `typed` events, and a `type` hotkey action (default Ctrl+Alt+T, "Type a follow-up", Ask-only). The Mac checks in `AskTypeChecks.swift` pin them.
 - **Behaviour:** Return sends a new Ask with the last heard words and memory, without listening, and its answer replaces the card; Escape, the ×, a new Ask, 30 s with no key, a click into another app, hiding the strip or a new script close the field and give the keyboard back; the key from idle opens the "Ask a question" card and pauses the strip like any card.
 
+## Part 8: Recap at call end (20 Dec 2026)
+
+The shared page (`mac/web/ask.js`) leaves the chips and the Type chip off an answer card that carries `recap: true`, and does nothing else new. The page sends no new message (End Call is a menu item), so `P.ASK_ACTS` and the host's page-message handler are unchanged. Nothing changes on Windows until the host adds all of this:
+
+- **A tray menu item "End Call and Write Recap"**, shown with Ask, disabled while the call has no answered Ask and while a recap is being written (then it reads "Writing Recap…").
+- **Port the pure parts:** `CallLog`, `RecapPrompt` (`rules`, `rules(mode:custom:)`, `user(log:title:transcript:)`, `plan(for:)`), `RecapFile` (`name`, `split`, `markdown`, `write`) and the `recap` flag on a history entry. The Mac checks in `RecapChecks.swift` pin them. The file name is `Cueline recap 2026-12-18 14.05 <title>.md`; the file is created with exclusive create (never overwrites) and readable only by the user (a private ACL on Windows).
+- **A second assistant runner** for the recap, with the user's model and a 120 s limit (Antigravity's `--print-timeout` too, and its own timeout failure names that limit). A recap must never cancel an Ask, nor an Ask the recap.
+- **Behaviour:** End Call cancels a listening or thinking Ask and closes an open follow-up field, shows a plain card "Writing recap…", then the recap card (question line "Recap", state `{state: 'answer', question: 'Recap', answer, history: {index, count}, recap: true}`), adds it to history and starts a new call (memory, call log, last heard words and chats reset; history is cleared at the next call's first Ask). On failure a plain card says why and the call is kept. While it runs the Ask key, the type key, the history key and the plugin's show_on_strip do nothing.
+- **Settings:** "Save recaps to" (a folder, Clear, None by default) and the note "Recaps are shown on the strip; a file is written only if you pick a folder." Change the Ask privacy text to say End Call sends the call's questions, answers and heard words once.
+
 ## Rules (on top of `windows_handoff.md` section 4)
 
 - **No API key.** Use only the user's own login for the assistant they chose: Claude Code, Codex (ChatGPT) or Antigravity (Google).

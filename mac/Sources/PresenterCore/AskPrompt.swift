@@ -77,13 +77,20 @@ public enum AskPrompt {
     /// The rules for one Ask: `rules` itself for General with no instructions (byte for byte, so Ask behaves as before),
     /// else `rules` with the mode's sentences and the presenter's own text (trimmed, at most `customLimit` characters).
     public static func rules(mode: AskMode, custom: String) -> String {
+        let extra = additions(mode: mode, custom: custom)
+        guard !extra.isEmpty else { return rules }
+        return ([rules] + extra + [rulesStillApply]).joined(separator: "\n\n")
+    }
+
+    /// The paragraphs a mode and the presenter's own text add to any rules (Ask's, and the recap's): none for General with
+    /// no text. Kept apart so the recap can lean the same way without Ask's answer-length rules.
+    static func additions(mode: AskMode, custom: String) -> [String] {
         let text = String(Self.printable(custom).trimmingCharacters(in: .whitespacesAndNewlines).prefix(customLimit))
             .trimmingCharacters(in: .whitespacesAndNewlines)
         var extra: [String] = []
         if mode != .general { extra.append("Mode: \(mode.displayName). \(mode.instructions)") }
         if !text.isEmpty { extra.append("The presenter's own instructions: \(text)") }
-        guard !extra.isEmpty else { return rules }
-        return ([rules] + extra + [rulesStillApply]).joined(separator: "\n\n")
+        return extra
     }
 
     /// `earlier`: this call's earlier exchanges, oldest first, put in as plain text like the heard words.

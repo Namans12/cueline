@@ -105,6 +105,7 @@
   function renderChips(a, presets = PRESETS) {
     if (!(a.state === 'listening' || (a.state === 'answer' && a.question))) return '';
     if (a.history && a.history.index < a.history.count - 1) return '';   // an older answer: a chip would work from the latest words, not its own
+    if (a.recap) return '';   // the call is over: a chip, or a typed follow-up, would start a new call from a card that looks like part of this one
     const type = a.types && a.state === 'answer' ? '<span class="chip type" data-act="askType">Type</span>' : '';
     const chips = a.presets ? presets.map(p =>
       `<span class="chip" data-act="askPreset" data-preset="${esc(p.id)}">${esc(p.label)}</span>`).join('') : '';
@@ -271,11 +272,12 @@
    *  `pages`: the app pages through the call's answers, so the pace keys do that under a finished answer card with 2 or more answers.
    *  `history`: `{ index, count }` of the answer shown, only when the app sent it (see historyOf).
    *  `types`: the app takes typed follow-ups (configure `typing: true`; Windows never sends it, so nothing shows there).
-   *  `input`: the follow-up field is open on this answer card. `typeCard`: the card holds only the field. */
+   *  `input`: the follow-up field is open on this answer card. `typeCard`: the card holds only the field.
+   *  `recap`: the card is the recap at the call's end (the app sends it only then; no chips on it). */
   function createAskState() {
     // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
     let v = { available: false, hearing: 'caller', presets: false, pages: false, types: false, state: 'idle', note: '', question: '', answer: '',
-      history: null, input: false, typeCard: false, part: -1 };
+      history: null, input: false, typeCard: false, recap: false, part: -1 };
     const self = {
       configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true, pages: o.history === true, types: o.typing === true }); },
       set(o) {
@@ -288,7 +290,8 @@
         const sameEntry = !history || !v.history || history.index === v.history.index;
         const same = s === 'answer' && v.state === 'answer' && text('question') === v.question && sameEntry;
         v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer'),
-          history, input: s === 'answer' && o.input === true, typeCard: s === 'answer' && o.typeCard === true, part: same ? v.part : -1 });
+          history, input: s === 'answer' && o.input === true, typeCard: s === 'answer' && o.typeCard === true,
+          recap: s === 'answer' && o.recap === true, part: same ? v.part : -1 });
       },
       /** The arrow keys on an answer: `dir` +1 lights the next part (the first, at the start), -1 the one before.
        *  It never goes past either end and never closes the card. False when there is no answer to move in. */

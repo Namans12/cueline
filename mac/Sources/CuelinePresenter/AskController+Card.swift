@@ -9,14 +9,21 @@ extension AskController {
         guard available else { return "Showing text on the strip needs macOS 26 or later." }
         if case .listening = flow.state { return PluginTool.busy }
         if case .thinking = flow.state { return PluginTool.busy }
+        if recapping { return Self.recapBusy }   // the recap's card is up and its answer is on the way
+        put(text: text)
+        return nil
+    }
+
+    /// Puts a plain card (no question, no chips) on the strip, in place of any card. The caller has checked that Ask is
+    /// not listening or thinking (`event(.show)` does nothing then).
+    func put(text: String) {
         endAnswer()   // an answer still streaming in must not write over it
-        closeTyping(closeBlank: false)   // the plugin's card replaces the card the field was on
+        closeTyping(closeBlank: false)   // this card replaces the card the field was on
         questionCard = false
         history.stopViewing()
         recorded = false
         shown = text
         event(.show)
-        return nil
     }
 
     /// Closes a card that is showing (an answer, an error or a plugin card) exactly as its close x does: what the

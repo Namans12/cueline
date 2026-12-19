@@ -17,9 +17,12 @@ import PresenterCore
         let page = StandInPage()
         let voice = StandInVoice(page: page)
         let ears = StandInEars()
+        let recapStandIn = RecapStandIn()
+        defer { recapStandIn.remove() }
         let ask = AskController(controller: page, voice: voice, settings: { settings },
                                 setSettings: { settings = $0; print("  settings saved: Ask hears \(name(of: $0.askHearing))") },
-                                ears: ears, runner: AssistantRunner(override: claude))
+                                ears: ears, runner: AssistantRunner(override: claude),
+                                recapRunner: AssistantRunner(override: recapStandIn.script))
         var clock = 100.0
         ask.now = { clock }
         ask.locale = { _ in Locale(identifier: "en_US") }
@@ -392,6 +395,9 @@ import PresenterCore
 
         prompts = []
         await typingSteps(ask, page, ears, prompts: { prompts }, advance: { clock += $0 })
+
+        prompts = []
+        await recapSteps(ask, page, ears, standIn: recapStandIn, prompts: { prompts }, configure: { $0(&settings) })
 
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0

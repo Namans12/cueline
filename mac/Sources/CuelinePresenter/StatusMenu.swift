@@ -12,6 +12,10 @@ import PresenterCore
         /// Ask Claude works on this Mac (macOS 26 or later), and who it hears.
         var askAvailable: () -> Bool
         var setHearing: (Hearing) -> Void
+        /// End Call and Write Recap: whether the call has something to recap, whether a recap is being written, and the item.
+        var canEndCall: () -> Bool
+        var recapWriting: () -> Bool
+        var endCall: () -> Void
         var open: () -> Void
         var paste: () -> Void
         var copyPrompt: () -> Void
@@ -107,6 +111,11 @@ import PresenterCore
             who.addItem(both)
             hears.submenu = who
             menu.addItem(hears)
+            // Disabled (no action) with nothing to recap, and while a recap is being written.
+            let writing = hooks.recapWriting()
+            let end = action(writing ? "Writing Recap\u{2026}" : "End Call and Write Recap", #selector(endCall))
+            if writing || !hooks.canEndCall() { end.action = nil }
+            menu.addItem(end)
         }
 
         // Voice mode moves with the voice, so pace does not apply: the pace items are disabled there.
@@ -152,6 +161,7 @@ import PresenterCore
     @objc private func chooseVoice() { hooks.setVoice(true) }
     @objc private func hearCaller() { hooks.setHearing(.caller) }
     @objc private func hearBoth() { hooks.setHearing(.callerAndMe) }
+    @objc private func endCall() { hooks.endCall() }
     @objc private func openRecent(_ sender: NSMenuItem) {
         if recentsByTag.indices.contains(sender.tag) { hooks.loadRecent(recentsByTag[sender.tag]) }
     }

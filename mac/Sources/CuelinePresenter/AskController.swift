@@ -43,6 +43,7 @@ extension AskListener: AskEars {}
     let setSettings: (PresenterSettings) -> Void
     let ears: AskEars
     let runner: AssistantRunner
+    let recapRunner: AssistantRunner   // the recap's own: a recap must never cancel an Ask, nor an Ask the recap
 
     var flow = AskFlow()
     var playback = AskPlayback()
@@ -50,6 +51,11 @@ extension AskListener: AskEars {}
     var memory = AskMemory()          // this call's earlier exchanges, in memory only
     var history = AskHistory()        // this call's answers the presenter can page back to, in memory only (AskController+History.swift)
     var recorded = false              // the answer on the card is whole and in `history`
+    var callLog = CallLog()           // this call's answered Asks with all the words heard, for the recap (AskController+Recap.swift)
+    var callTitle = ""                // the script's title as the page last said it
+    var callEnded = false             // the recap ended the call: history stays to read until the next call's first Ask
+    var recapJob: RecapJob?           // the recap being written
+    var recapAnswer = AskAnswer()
     lazy var chats = AskChats(settings: settings)   // which chat this call is in, once its first Ask has answered
     var keys = AskKeyGate()
     var ticker: Task<Void, Never>?
@@ -78,16 +84,17 @@ extension AskListener: AskEars {}
     var locale: (PresenterSettings) async -> Locale = { await VoiceMode.languages(stored: $0.speechLocale).current }
     var onSend: (String) -> Void = { _ in }
 
-    /// `ears` and `runner` are replaced only by --ask-flow-check; normal running holds one of each for its lifetime.
+    /// `ears`, `runner` and `recapRunner` are replaced only by --ask-flow-check; normal running holds one of each for its lifetime.
     init(controller: AskPage, voice: AskVoice, settings: @escaping () -> PresenterSettings,
          setSettings: @escaping (PresenterSettings) -> Void, ears: AskEars = AskListener(),
-         runner: AssistantRunner = AssistantRunner()) {
+         runner: AssistantRunner = AssistantRunner(), recapRunner: AssistantRunner = AssistantRunner()) {
         page = controller
         self.voice = voice
         self.settings = settings
         self.setSettings = setSettings
         self.ears = ears
         self.runner = runner
+        self.recapRunner = recapRunner
         ears.onUpdate = { [weak self] in self?.heardUpdate($0) }
         ears.onNote = { [weak self] in self?.show(note: $0) }
     }
@@ -124,6 +131,9 @@ extension AskListener: AskEars {}
         // the old call), instead of turning into the live card once the history is gone.
         if case .answer = flow.state, shown == nil, let e = history.shown { shown = e.answer }
         memory.clear()
+        callLog.clear()
+        callTitle = ""
+        callEnded = false
         history.clear()
         recorded = false
         heard = AskTranscript()   // nothing of the old call is left to work from
@@ -146,6 +156,7 @@ extension AskListener: AskEars {}
         listenSession += 1
         ears.stop()
         endAnswer()
+        recapRunner.cancel()
         AskChild.killAll()   // also a Settings connection check, which has its own runner
         ticker?.cancel(); ticker = nil
     }

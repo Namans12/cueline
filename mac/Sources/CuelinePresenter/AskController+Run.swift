@@ -6,6 +6,7 @@ extension AskController {
     /// Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without them.
     func send() {
         let id = answer.begin()
+        if callEnded { history.clear(); callEnded = false }   // the recap's call is over: this Ask is the new call's first
         history.stopViewing()
         recorded = false
         question = request?.label ?? AskQuestion.pick(from: heard.text)
@@ -26,6 +27,7 @@ extension AskController {
 
     func contextArrived(_ m: [String: Any]) {
         guard let id = waitingForContext else { return }
+        if let t = m["title"] as? String, !t.isEmpty { callTitle = t }   // for the recap's heading and file name
         let lines = (m["lines"] as? [Any] ?? []).map { "\($0)" }
         let current = (m["current"] as? Int).map { min(max(0, $0), max(0, lines.count - 1)) } ?? 0
         ask(id, ScriptContext(title: m["title"] as? String ?? "", section: m["section"] as? String ?? "",
@@ -66,6 +68,7 @@ extension AskController {
         if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
         memory.record(question: askedQuestion, heard: askedHeard, outcome)
+        callLog.record(question: askedQuestion, heard: askedHeard, outcome)
         history.record(question: question, outcome)
         // The assistant wrote a tool call out as text: the card has the clean part (or the failure), and the process
         // stops now, so it does not loop on tokens.

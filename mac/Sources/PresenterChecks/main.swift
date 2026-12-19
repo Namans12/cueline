@@ -329,6 +329,7 @@ askSessionChecks()
 askPresetChecks()
 askModeChecks()
 askTypeChecks()
+recapChecks()
 chatExcerptChecks()
 
 pluginChecks()

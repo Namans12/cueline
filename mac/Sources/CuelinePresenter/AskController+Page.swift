@@ -10,7 +10,7 @@ extension AskController {
             if let mode = m["mode"] as? String, let playing = m["playing"] as? Bool {
                 playback.observe(voice: mode == "voice", playing: playing)
             }
-        case "askPress": if available { event(.pillClick(now())) }
+        case "askPress": if available, !recapRefuses() { event(.pillClick(now())) }
         case "askCancel": event(.cancel)
         case "askClose": event(.close)
         case "hearSwitch": setHearing(settings().askHearing == .caller ? .callerAndMe : .caller)
