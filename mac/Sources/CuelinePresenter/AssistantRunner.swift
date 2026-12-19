@@ -8,6 +8,8 @@ final class AssistantRunner {
     private static var missing: [Assistant: Date] = [:]   // when a lookup found nothing: not run again for a minute
     private let override: URL?
     private var current: AskRun?
+    /// The rules of the latest `ask`, so --ask-flow-check can see that a mode's rules reached the runner.
+    private(set) var lastRules: String?
     private var timer: Task<Void, Never>?
 
     /// `override` swaps Claude's binary and is only for `--ask-check` and `--ask-flow-check`; normal running always
@@ -74,6 +76,7 @@ final class AssistantRunner {
     func ask(user: String, assistant: Assistant = .claude, askModel: String, plan: ChatPlan = .plain,
              rules: String = AskPrompt.rules) -> AsyncStream<ClaudeEvent> {
         cancel()
+        lastRules = rules
         let (stream, continuation) = AsyncStream<ClaudeEvent>.makeStream()
         let run = AskRun(assistant, continuation)
         continuation.onTermination = { if case .cancelled = $0 { run.cancel() } }

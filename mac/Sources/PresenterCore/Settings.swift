@@ -176,6 +176,19 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         if let data = try? JSONEncoder().encode(self) { d.set(data, forKey: Self.storageKey) }
     }
 
+    /// Actions whose combo is the same as an earlier action's in `actions` (later action -> the earlier one that has it).
+    /// Two actions on one combo cannot both work, so the app registers only the earlier one and Settings names it.
+    /// The new default keys come last in `Action`, so a key the user already gave another action keeps working.
+    public func keyConflicts(in actions: [Action]) -> [Action: Action] {
+        var seen: [(UInt32, UInt32, Action)] = []
+        var out: [Action: Action] = [:]
+        for a in actions {
+            let c = combo(for: a)
+            if let first = seen.first(where: { $0.0 == c.keyCode && $0.1 == c.carbonModifiers }) { out[a] = first.2 } else { seen.append((c.keyCode, c.carbonModifiers, a)) }
+        }
+        return out
+    }
+
     /// The combo for an action; an unparseable stored string falls back to the default.
     public func combo(for action: Action) -> KeyCombo {
         if let s = keys[action], let c = KeyCombo(s) { return c }

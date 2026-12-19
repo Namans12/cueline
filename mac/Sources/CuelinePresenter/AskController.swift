@@ -120,6 +120,9 @@ extension AskListener: AskEars {}
     /// restart keeps them).
     func scriptLoaded() {
         closeTyping()   // a new call: a field opened for the old one is closed (and a card that held only it)
+        // A card the presenter paged to keeps the answer it shows, as a plain card with no pager or chips (it belongs to
+        // the old call), instead of turning into the live card once the history is gone.
+        if case .answer = flow.state, shown == nil, let e = history.shown { shown = e.answer }
         memory.clear()
         history.clear()
         recorded = false
@@ -127,6 +130,7 @@ extension AskListener: AskEars {}
         lastHeard = ""
         request = nil
         chats.reset()
+        render()
     }
 
     /// Posted when `currentCallChat` changes through Ask itself (see `AskChats.changed`). Settings listens to show

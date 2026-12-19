@@ -29,7 +29,14 @@ extension SettingsWindow {
 
     /// Called after the owner re-registers keys so refusals show next to the right key.
     func showRefused(_ refused: [Action]) {
-        for a in Action.allCases { takenLabels[a]?.stringValue = refused.contains(a) ? "This key is taken by another app" : "" }
+        let shared = hooks.get().keyConflicts(in: Action.offered(askAvailable: AskController.supported))
+        for a in Action.allCases {
+            if let other = shared[a] {
+                takenLabels[a]?.stringValue = "Same key as \(Self.keyTitles[other] ?? other.rawValue). Pick another."
+            } else {
+                takenLabels[a]?.stringValue = refused.contains(a) ? "This key is taken by another app" : ""
+            }
+        }
     }
 
     @objc func startRecording(_ sender: NSButton) {

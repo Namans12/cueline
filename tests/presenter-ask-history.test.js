@@ -67,10 +67,21 @@ t('Left and Right page older and newer while an answer card is up, and pace does
   m.c.tick(); assert.strictEqual(m.factor(), f0, 'pace is as it was');
   assert.match(m.html(), /askcard answer/, 'the card stays');
 });
-t('Left and Right keep paging on a card with one answer or none from the app: the app decides, the page never changes pace under a card', () => {
-  const m = mk(); const f0 = m.factor(); m.c.ask({ state: 'answer', question: 'Q', answer: 'A.' });   // streaming: no history yet
-  m.c.slower(); m.c.faster(); assert.strictEqual(m.posted('askOlder').length, 1); assert.strictEqual(m.posted('askNewer').length, 1);
-  m.c.tick(); assert.strictEqual(m.factor(), f0);
+t('Left and Right change pace as usual under a plugin card, an answer still arriving, a card with one answer or a bad history', () => {
+  const cases = [
+    { state: 'answer', answer: 'From Claude Code' },                                              // a plugin card
+    { state: 'answer', question: 'Q', answer: 'Still arriving' },                                 // no history yet
+    entry(0, 1),                                                                                  // the first answer of a call
+    entry(0, 2, { history: { index: 5, count: 2 } }),                                             // not a valid place
+  ];
+  for (const o of cases) {
+    const m = mk(); m.c.ask(o);
+    m.c.faster(); assert.strictEqual(m.factor(), 1.05, JSON.stringify(o)); m.c.slower(); m.c.slower(); assert.strictEqual(m.factor(), 0.95);
+    assert.strictEqual(m.posted('askOlder').length + m.posted('askNewer').length, 0, JSON.stringify(o));
+  }
+  const m = mk(); m.c.ask({ state: 'answer', question: 'Q', answer: 'A.' }); m.c.faster();
+  m.c.ask(entry(1, 2)); m.c.faster(); assert.strictEqual(m.posted('askNewer').length, 1, 'a finished answer with 2 or more in the call pages');
+  assert.strictEqual(m.factor(), 1.05, 'and the pace is what the first press made it');
 });
 t('with no card, Left and Right change pace as before and post nothing', () => {
   const m = mk(); m.c.faster(); assert.strictEqual(m.factor(), 1.05); m.c.slower(); m.c.slower(); assert.strictEqual(m.factor(), 0.95);
@@ -118,6 +129,25 @@ t('chips are hidden on an older entry (they would work from the latest words) an
   m.c.ask(entry(1, 3)); assert.doesNotMatch(m.html(), /class="chip"/);
   m.c.ask(entry(2, 3)); assert.match(m.html(), /class="chip"/);
   m.c.ask({ state: 'answer', question: 'Q', answer: 'A' }); assert.match(m.html(), /class="chip"/);
+});
+t('a paged-to answer opens at its top: the card says which entry it shows, and fitCard resets the scroll when that changes', () => {
+  assert.match(A.renderAskCard({ ask: { available: true, state: 'answer', question: 'Q', answer: 'A', history: { index: 2, count: 5 } } }), /class="askcard answer paged" data-h="2"/);
+  assert.doesNotMatch(A.renderAskCard({ ask: { available: true, state: 'answer', question: 'Q', answer: 'A' } }), /data-h/, 'no history, no marker');
+  global.getComputedStyle = () => ({ lineHeight: '20px' });
+  const el = () => { const cls = new Set(), st = {}; return { cls, st, classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) }, style: { setProperty: (k, v) => (st[k] = v) } }; };
+  const aa = el(), cardEl = el(); aa.scrollTop = 0; aa.scrollHeight = 300; aa.clientHeight = 100;
+  let h = '4';
+  const card = { clientHeight: 100, classList: cardEl.classList, style: cardEl.style, getAttribute: k => (k === 'data-h' ? h : null), querySelector: sel => (sel === '.aa' ? aa : null) };
+  const root = { querySelector: sel => (sel === '.askcard' ? card : null) };
+  A.fitCard(root, P.FIT_SCALES); aa.scrollTop = 200;                       // the presenter stepped answer 5 to its end
+  A.fitCard(root, P.FIT_SCALES); assert.strictEqual(aa.scrollTop, 200, 'the same entry keeps its place (a redraw)');
+  h = '3'; A.fitCard(root, P.FIT_SCALES); assert.strictEqual(aa.scrollTop, 0, 'paged to another entry: back at the top');
+  aa.scrollTop = 90; h = null; A.fitCard(root, P.FIT_SCALES); assert.strictEqual(aa.scrollTop, 90, 'a card with no history is left alone');
+  h = '1'; A.fitCard(root, P.FIT_SCALES); assert.strictEqual(aa.scrollTop, 90, 'the first entry marker after none is not a change of entry');
+  h = '2'; A.fitCard(root, P.FIT_SCALES); assert.strictEqual(aa.scrollTop, 0);
+  delete global.getComputedStyle;
+  const m = mk(); m.c.ask(entry(2, 5, { answer: 'One. Two. Three.' })); m.c.forward(); m.c.forward();
+  m.c.ask(entry(1, 5, { answer: 'One. Two. Three.' })); assert.doesNotMatch(m.html(), /class="ap cur"|class="aa reading"/, 'and no step is lit on the new entry');
 });
 t('the CSS puts the pager left of the x, and gives the question room for it', () => {
   const css = require('fs').readFileSync(require('path').join(__dirname, '../mac/web/strip.css'), 'utf8');

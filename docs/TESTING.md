@@ -168,7 +168,7 @@ Do:
 6. With the strip showing a script, press Control-Option-R before any Ask in this call.
 7. Ask three different questions in a row, closing nothing in between: press Ask, speak, press Ask again, and when the answer shows, press Ask again for the next one (or close the card each time). After the third answer look at the top right of the card.
 8. With the third answer showing, press Control-Option-Left. Press it again. Press it once more. Then press Control-Option-Right twice.
-9. Click the left arrow of the pager, then the right one. Press the line keys (Control-Option-Down and Up) on an older answer.
+9. First step a long answer (one that scrolls) with Control-Option-Down to its last part, then page to another long answer with Control-Option-Left. Then click the left arrow of the pager, then the right one. Press the line keys (Control-Option-Down and Up) on an older answer.
 10. Close the card with its ×. Press Control-Option-R. Press it again while the card is up. Close the card.
 11. With no card up, press Control-Option-Right and Left and look at the pill (it shows the pace).
 12. Load another script (open any other file) and press Control-Option-R.
@@ -182,9 +182,9 @@ You should see:
 - (6) nothing happens: no card, and the strip keeps going;
 - (7) on the third answer a small "‹ 3/3 ›" beside the × (and none after only one answer);
 - (8) the first Left shows the second answer's question and answer with "‹ 2/3 ›", the second shows the first with "1/3" and a dimmed left arrow, the third does nothing (it stops, and the card stays). Right twice brings the third back. The pace shown in the pill does not change. Nothing new was sent: no Thinking, no purple dot, no new chat in your assistant;
-- (9) the arrows do the same as the keys, and the line keys step through the older answer's parts as usual. No chips show on an older answer, and they show again on the newest;
+- (9) the answer you page to starts at its top with nothing lit, not scrolled to where the last one ended; the arrows do the same as the keys, and the line keys step through the older answer's parts as usual. No chips show on an older answer, and they show again on the newest;
 - (10) Control-Option-R with no card opens the newest answer (and the strip stays paused while it is up); with the card up it steps one older. The × closes it and gives the strip back;
-- (11) the pace changes as it always did;
+- (11) the pace changes as it always did, and it also changes under a card with only one answer;
 - (12) nothing happens: a new script starts a new call with no history.
 
 Do 3 again with Codex and with Antigravity as the Assistant (Settings, Ask). With "Save calls as chats" on, paging back through answers does not add anything to the saved chat.

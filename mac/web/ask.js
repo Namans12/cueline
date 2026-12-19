@@ -147,7 +147,9 @@
       const pager = renderPager(a.history);
       // While the field is open it takes the chip row's place at the bottom of the card.
       const bottom = a.input && a.types && a.question ? renderTypeBox() : renderChips(a);
-      return `<div data-k="ask" class="askcard answer${pager ? ' paged' : ''}">` + CLOSE + pager
+      // data-h: which history entry the card shows, so fitCard can start a paged-to answer at its top
+      const h = a.history ? ` data-h="${a.history.index}"` : '';
+      return `<div data-k="ask" class="askcard answer${pager ? ' paged' : ''}"${h}>` + CLOSE + pager
         + (a.question ? `<div class="aq">${esc(a.question)}</div>` : '') + `<div class="aa${a.part >= 0 ? ' reading' : ''}">${formatAnswer(a.answer, a.part)}</div>`
         + bottom + '<span class="more-mark" data-act="askMore">\u25BE</span></div>';
     }
@@ -251,6 +253,11 @@
         else if (r.top < box.top) aa.scrollTop -= box.top - r.top;
         else if (r.bottom > box.bottom) aa.scrollTop += Math.min(r.bottom - box.bottom, r.top - box.top);
       }
+      // The card is reused from one answer to the next (the page updates it in place), so a paged-to answer would keep
+      // the last one's scroll position, often its end. A different history entry starts at the top.
+      const entry = card.getAttribute ? card.getAttribute('data-h') : null;
+      if (!cur && entry !== null && card._entry != null && card._entry !== entry) aa.scrollTop = 0;
+      card._entry = entry;
       showMore(card, aa);
     }
     if (an) {
@@ -261,7 +268,7 @@
 
   /** What Ask is doing, as the app last said: { available, hearing, presets, pages, types, state, note, question, answer,
    *  history, input, typeCard }.
-   *  `pages`: the app pages through the call's answers, so the pace keys do that while an answer card is up.
+   *  `pages`: the app pages through the call's answers, so the pace keys do that under a finished answer card with 2 or more answers.
    *  `history`: `{ index, count }` of the answer shown, only when the app sent it (see historyOf).
    *  `types`: the app takes typed follow-ups (configure `typing: true`; Windows never sends it, so nothing shows there).
    *  `input`: the follow-up field is open on this answer card. `typeCard`: the card holds only the field. */
@@ -297,8 +304,10 @@
       /** An answer or an error stays until the user closes it (listening and thinking end when the app says so). */
       closable: () => v.available && (v.state === 'answer' || v.state === 'error'),
       available: () => v.available,
-      /** The pace keys page through the history: an answer card is up and the app says it pages. */
-      pages: () => v.available && v.pages && v.state === 'answer',
+      /** The pace keys page through the history: the app says it pages and the card is a finished, real answer with
+       *  2 or more answers in the call to page between. Under any other card (a plugin card, an answer still arriving,
+       *  the first answer of a call) they change pace as ever. */
+      pages: () => v.available && v.pages && v.state === 'answer' && !!v.history && v.history.count >= 2,
       close() { self.set({ state: 'idle' }); },
     };
     return self;

@@ -197,6 +197,7 @@ import PresenterCore
     func windowDidResignKey(_ n: Notification) { stopRecording() }   // never leave the global keys off
 
     func windowWillClose(_ n: Notification) {
+        if modeRows.pending != nil { saveInstructions() }   // a save still waiting for the typing to pause
         stopRecording()
         stopChatUpdates()
         hooks.onClose()

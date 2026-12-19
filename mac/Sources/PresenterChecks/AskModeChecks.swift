@@ -148,4 +148,30 @@ func askModeChecks() {
         let old = try JSONDecoder().decode(PresenterSettings.self, from: Data(#"{"keys":{"toggle":"ctrl+opt+p"}}"#.utf8))
         precondition(old.keys[.history] == "ctrl+opt+r" && old.combo(for: .toggle) == KeyCombo("ctrl+opt+p")!, "an old settings file gets the new key")
     }
+    check("keys: two actions on one combo are found, the later one loses, and nothing is found by default") {
+        let all = Action.offered(askAvailable: true)
+        precondition(PresenterSettings().keyConflicts(in: all).isEmpty, "the defaults share no key")
+        var s = PresenterSettings()
+        s.keys[.faster] = "ctrl+opt+r"   // a user who had already given the new default key to another action
+        let found = s.keyConflicts(in: all)
+        precondition(found == [.history: .faster], "Show last answer is the later action, so it is the one that gives way: \(found)")
+        s.keys[.toggle] = "ctrl+opt+r"
+        precondition(s.keyConflicts(in: all) == [.faster: .toggle, .history: .toggle], "all name the first holder")
+        precondition(s.keyConflicts(in: all.filter { $0 != .history }) == [.faster: .toggle], "only the offered actions count")
+        var cased = PresenterSettings()
+        cased.keys[.back] = "CTRL+OPT+UP"
+        precondition(cased.keyConflicts(in: all).isEmpty, "back on its own default is no conflict with itself")
+        cased.keys[.forward] = "ctrl+opt+up"
+        precondition(cased.keyConflicts(in: all) == [.forward: .back], "case does not matter")
+    }
+
+    check("rules: control characters other than a new line and a tab are dropped from the presenter's text") {
+        let r = AskPrompt.rules(mode: .general, custom: "Be\u{0}kind\u{7}.\nSecond\tline\u{1B}[0m\r\u{85}")
+        precondition(r.contains("The presenter's own instructions: Bekind.\nSecond\tline[0m"), r)
+        precondition(!r.unicodeScalars.contains { $0.properties.generalCategory == .control && $0 != "\n" && $0 != "\t" } || r.contains("\n"), "no stray control scalar")
+        for u in r.unicodeScalars where u.properties.generalCategory == .control { precondition(u == "\n" || u == "\t", "control \(u.value)") }
+        precondition(r.hasSuffix("\n\n" + AskPrompt.rulesStillApply), "the closing sentence survives a NUL")
+        precondition(AskPrompt.rules(mode: .general, custom: "\u{0}\u{1}") == AskPrompt.rules, "only control characters is no instruction")
+        precondition(AskPrompt.rules(mode: .general, custom: "Café 日本語 \u{1F600}").contains("Café 日本語 \u{1F600}"), "ordinary text is kept")
+    }
 }

@@ -349,10 +349,29 @@ import PresenterCore
         await answered()
         expect(prompts.last?.contains("Mode:") == false && prompts.last?.contains("free trial") == false && page.lastAsk.hasPrefix("answer"),
                "the rules travel apart from the prompt (a check of the arguments is in PresenterChecks)")
-        page.click("askClose")
+        let sent = ask.runner.lastRules ?? ""
+        expect(sent == AskPrompt.rules(mode: .sales, custom: "Mention the free trial.") && sent.contains("Mode: Sales. ")
+               && sent.contains("The presenter's own instructions: Mention the free trial."),
+               "the runner received the Sales rules and the presenter's own text")
+        ask.handle(["type": "askOlder"])
+        await settle()
+        expect(page.lastHistory?.index == 0, "paged back to an older answer")
+        ask.scriptLoaded()
+        await settle()
+        expect(ask.state == .answer && page.lastAsk.hasPrefix("answer") && page.lastHistory == nil && !page.lastAsk.contains("question="),
+               "a new script leaves the paged card as plain text at once (no pager, no switch to the live answer)")
+        ask.closeCard()
         await settle()
         settings.askMode = .general
         settings.askInstructions = ""
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "Is there a trial?")
+        ask.handle(["type": "askPress"])
+        await answered()
+        expect(ask.runner.lastRules == AskPrompt.rules, "with General and no text the runner gets the plain rules")
+        page.click("askClose")
+        await settle()
 
         print("== 12d. Words heard in a listen that was cancelled still count: a later chip with no new words works on them")
         ask.scriptLoaded()

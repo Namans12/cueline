@@ -89,9 +89,12 @@ extension AppDelegate {
             callChat: { [weak self] in self?.ask?.currentCallChat }))
     }
 
-    /// The keys to register: every action's own combo, but no Ask key where Ask is not available.
+    /// The keys to register: every action's own combo, but no Ask key where Ask is not available, and no action whose
+    /// combo an earlier action already has (Settings says which one it shares with).
     func keyCombos() -> [Action: KeyCombo] {
-        Dictionary(uniqueKeysWithValues: Action.offered(askAvailable: AskController.supported).map { ($0, settings.combo(for: $0)) })
+        let actions = Action.offered(askAvailable: AskController.supported)
+        let shared = settings.keyConflicts(in: actions)
+        return Dictionary(uniqueKeysWithValues: actions.filter { shared[$0] == nil }.map { ($0, settings.combo(for: $0)) })
     }
 
     func panelState() -> PanelState {
