@@ -22,6 +22,12 @@
     let activityAt = null;   // when the field last reported a key
     let lastBox = '';        // the field's frame last reported, so an unchanged one is not sent again
 
+    /** Tells the app the field is in use, at most once every ACTIVITY_EVERY seconds. */
+    function activity() {
+      const t = now ? now() : 0;
+      if (activityAt === null || t - activityAt >= ACTIVITY_EVERY) { activityAt = t; post({ type: 'askTypeActivity' }); }
+    }
+
     /** The user closed an answer or error card (a click on it, or a key). */
     function close() { post({ type: 'askClose' }); ask.close(); draw(); }
 
@@ -56,18 +62,23 @@
        * the app to close the field, and any other key tells the app the field is in use, at most once a second.
        * Returns true when the page should stop the key's default action (Return, Escape, and Tab, which would move the
        * focus out of the field). Arrow keys stay in the field: they move the caret, never the answer or the script.
+       * `composing`: an input method owns the key (Japanese, Chinese, Korean). Its Return picks a conversion and its
+       * Escape cancels one, so they only count as activity and are left to the input method.
        */
-      typeKey(key, value) {
+      typeKey(key, value, composing) {
+        if (composing) { activity(); return false; }
         if (key === 'Enter') {
           const text = String(value == null ? '' : value).trim();
           if (text) post({ type: 'askTyped', text });
           return true;
         }
         if (key === 'Escape') { post({ type: 'askTypeClose' }); return true; }
-        const t = now ? now() : 0;
-        if (activityAt === null || t - activityAt >= ACTIVITY_EVERY) { activityAt = t; post({ type: 'askTypeActivity' }); }
+        activity();
         return key === 'Tab';
       },
+      /** Typing that is not a key the page sees (an input method's conversion, a paste or a cut with the mouse): the field
+       *  is in use, so the app's 30 s limit starts again. Throttled with the keys. */
+      typeActivity: activity,
       /** After each render: where the field is (`{ left, top, width, height }` in page pixels), or null when it is not
        *  drawn. The app passes a press inside it to the field. Sent only when it changes. */
       box(r) {

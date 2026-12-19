@@ -15,7 +15,9 @@ extension AskController {
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears
         // `heard` and `request`. A chip with no words in this listen works on the last words heard in this call.
         sentRequest = request
-        sentHeard = request != nil && heard.text.isEmpty ? lastHeard : heard.text
+        // A question typed from idle goes with no heard words at all: it is not about what was said last.
+        sentHeard = typedFromIdle ? "" : request != nil && heard.text.isEmpty ? lastHeard : heard.text
+        typedFromIdle = false
         waitingForContext = id
         contextTimeout = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))

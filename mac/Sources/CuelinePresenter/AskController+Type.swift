@@ -36,11 +36,13 @@ extension AskController {
 
     /// Return in the field. An empty field does nothing and stays open. Otherwise the field closes and the text goes
     /// as a new Ask, like a chip on the card: the last words heard and the call's memory go with it, the question line
-    /// shows the text (cut for the card), memory keeps all of it, and its answer goes into history.
+    /// shows the text (cut for the card), memory keeps all of it, and its answer goes into history. A question typed
+    /// on the field-only card (opened from idle) goes with memory but no heard words: it is not about what was said last.
     func sendTyped(_ raw: String) {
         guard available, typing, let req = AskRequest.typedQuestion(raw) else { return }
         typing = false
         page.endTyping()
+        typedFromIdle = questionCard   // a question asked from idle is not about the last words heard (ruling M1)
         questionCard = false
         request = req
         reusesHeard = true   // nothing new is heard, so memory does not keep the last words a second time
@@ -49,12 +51,14 @@ extension AskController {
 
     /// Closes the field and gives the keyboard back: Escape, the idle limit, a click into another app, hiding the strip
     /// or a new script. A card that held only the field closes with it (`closeBlank`); an answer card stays up.
-    func closeTyping(closeBlank: Bool = true) {
+    /// `hiding`: the strip is hidden next (see `AskPage.endTyping`). `resume`: false when a new script is loading, so
+    /// closing that card does not start the new script playing by itself.
+    func closeTyping(closeBlank: Bool = true, hiding: Bool = false, resume: Bool = true) {
         guard typing else { return }
         typing = false
-        page.endTyping()
+        page.endTyping(hiding: hiding)
         if closeBlank, questionCard, flow.state == .answer {
-            event(.close)
+            event(.close, resume: resume)
             return
         }
         render()

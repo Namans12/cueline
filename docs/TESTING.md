@@ -193,7 +193,7 @@ Windows: not yet. The Windows page shows no pager and the pace keys keep changin
 
 ## 11. Type a follow-up
 
-Needs a working assistant (check 1 for Claude Code). The focus checks (steps 9 to 15) can only be done by a person: no check run by an agent can see which window has the keyboard, the caret, or a screen share. Use a script with a few lines.
+Needs a working assistant (check 1 for Claude Code). The focus checks (steps 9 to 18) can only be done by a person: no check run by an agent can see which window has the keyboard, the caret, or a screen share. Use a script with a few lines.
 
 Do:
 1. Open Settings, Keys. Find "Type a follow-up", Control-Option-T. Close Settings.
@@ -211,6 +211,9 @@ Do:
 13. Press Control-Option-T, click inside the field between two words you typed, and drag across a word.
 14. Keynote: start a slideshow (full screen). Press Ask on a question, then Control-Option-T, type a question and press Return. When the answer shows, press the Right arrow key (not with Control-Option).
 15. Zoom (or Teams): join a test meeting full screen and share your screen. With the shared screen visible on another device (or record it), press Control-Option-T, type a question, press Return. Also try Escape halfway through a word.
+16. Blink: start a Keynote slideshow with a dark slide. Press Control-Option-T, then Escape, and watch the strip closely as the field closes. Do it again with Return (type a short question first), and once more with Control-Option-H (hide) while the field is open.
+17. Input method: add Japanese (Romaji) in System Settings, Keyboard, Input Sources, and switch to it. Press Control-Option-T, type "nihongo", press Space to see kanji choices, then Return to pick one. Type "kana", then Escape to cancel the conversion. Then press Return. Switch back to your usual input source.
+18. Settings left open: open Cueline's Settings, then click into TextEdit (or start a Keynote slideshow) so Settings stays open behind it. Press Control-Option-T, type a few letters, press Escape, then type a few more letters.
 
 You should see:
 - (1) "Type a follow-up" shows Control-Option-T;
@@ -226,7 +229,10 @@ You should see:
 - (12) hiding the strip closes the field and the letters go into TextEdit; when the strip shows again the field is closed;
 - (13) the click puts the caret where you clicked, and the drag selects the word; the strip does not move;
 - (14) the slideshow stays full screen the whole time and never switches to the Keynote editor or another Space. While the field is open the arrow keys move the caret; after Return the Right arrow advances the slide again;
-- (15) Zoom stays full screen and in front; nobody watching the share sees the strip, the field, the caret or the typed text, before or after Return.
+- (15) Zoom stays full screen and in front; nobody watching the share sees the strip, the field, the caret or the typed text, before or after Return;
+- (16) the strip does not flash or flicker when the field closes by Escape or Return (note it if you see even one frame), and when you hide it with the field open it simply goes, without coming back for a moment first;
+- (17) Return that picks a kanji only picks it: nothing is sent and the field stays open. Escape that cancels the conversion only cancels it: the field stays open. The last Return sends the question in Japanese;
+- (18) Settings does not come to the front, and after Escape the letters go into TextEdit (or the slideshow), not into Settings. Note it if Settings takes the keys.
 
 If the field shows but takes no keys, or shows no caret, note which step and which app was in front: that is the one thing about this feature that no automated check can confirm.
 

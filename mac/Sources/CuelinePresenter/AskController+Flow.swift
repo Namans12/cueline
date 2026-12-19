@@ -18,8 +18,9 @@ extension AskController {
 
     // MARK: the flow
 
-    func event(_ e: AskFlow.Event) {
-        perform(flow.handle(e, playbackWasRunning: playback.wasRunning))
+    /// `resume`: false to close a card without giving back what it paused (a new script loading under the field-only card).
+    func event(_ e: AskFlow.Event, resume: Bool = true) {
+        perform(flow.handle(e, playbackWasRunning: resume && playback.wasRunning))
         switch flow.state {
         case .idle:
             playback.end()

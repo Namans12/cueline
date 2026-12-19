@@ -262,7 +262,8 @@
       /** The "more" mark on a long answer: scrolls it down one step, as the forward key does, and never closes the card. */
       askMore() { ask.more(); },
       /** A key in the follow-up field, and where the field is after a render (strip-ask.js typeKey and box). */
-      askKey(key, value) { return ask.typeKey(key, value); },
+      askKey(key, value, composing) { return ask.typeKey(key, value, composing); },
+      askActivity() { ask.typeActivity(); },
       askBox(rect) { ask.box(rect); },
       // With a card up the line keys belong to it (see strip-ask.js); with none they move the script.
       back() { if (!ask.key(-1)) goto(cur - 1); },

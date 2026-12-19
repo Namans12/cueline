@@ -49,19 +49,27 @@ t('without typing from the app (Windows never sends it) there is no field and no
   const m = mk({ available: true, hearing: 'caller' }); m.c.ask(OPEN);
   assert.match(m.html(), /<div class="aa"><p>In June\.<\/p><\/div><span class="more-mark"/, 'the card is exactly as before');
 });
-t('never on the listening, thinking or error cards or on a plugin card; no Type chip on an older answer', () => {
+t('never on the listening, thinking or error cards; no Type chip on a plugin card or an older answer', () => {
   const m = mk();
   for (const o of [{ state: 'listening', input: true }, { state: 'thinking', input: true }, { state: 'error', note: 'No answer in 30 s', input: true },
-    { state: 'answer', answer: 'Hello from Claude', input: true }, { state: 'idle', input: true }]) {
+    { state: 'idle', input: true }]) {
     m.c.ask(o);
     assert.ok(!hasField(m.html()), 'no field: ' + JSON.stringify(o));
     assert.ok(!hasType(m.html()), 'no Type chip: ' + JSON.stringify(o));
   }
+  m.c.ask({ state: 'answer', answer: 'Hello from Claude' }); assert.ok(!hasType(m.html()) && !hasField(m.html()), 'a plugin card has no Type chip');
   m.c.ask({ state: 'listening' }); assert.match(m.html(), /class="chip"/, 'the listening card keeps its preset chips');
   assert.strictEqual(A.renderChips({ types: true, state: 'listening' }), '', 'no Type chip on the listening card');
   m.c.ask(Object.assign({}, ANSWER, { history: { index: 0, count: 2 } })); assert.ok(!hasType(m.html()), 'no Type chip on an older answer, like the presets');
   m.c.ask(Object.assign({}, OPEN, { history: { index: 0, count: 2 } })); assert.ok(hasField(m.html()), 'but the key may open the field there');
   m.c.ask(Object.assign({}, ANSWER, { history: { index: 1, count: 2 } })); assert.ok(hasType(m.html()), 'the newest answer has the chip');
+});
+t('the field shows whenever the app says it is open, even on a card with no question line (the two sides agree)', () => {
+  const m = mk(); m.c.ask({ state: 'answer', question: '', answer: 'In June.', input: true });
+  assert.ok(hasField(m.html()), 'no question line, field drawn: the app made the strip key, so the keys have somewhere to go');
+  assert.doesNotMatch(m.html(), /class="aq"/);
+  m.c.ask({ state: 'answer', question: '', answer: 'In June.' });
+  assert.ok(!hasField(m.html()) && !hasType(m.html()), 'closed: neither the field nor a Type chip');
 });
 t('the Type chip comes first in the chip row, and with typing but no presets it is alone', () => {
   const m = mk(); m.c.ask(ANSWER);
@@ -86,6 +94,17 @@ t('Return posts the text once, trimmed; an empty field posts nothing; Escape ask
   assert.strictEqual(m.c.askKey('Escape', 'half typed'), true);
   assert.deepStrictEqual(m.msgs.at(-1), { type: 'askTypeClose' });
   assert.strictEqual(m.posted('askClose').length, 0, 'Escape closes the field, not the card');
+});
+t('an input method owns its keys: a composing Return or Escape neither sends nor closes, and counts as activity', () => {
+  const m = mk(); m.c.ask(OPEN); m.at(5);
+  assert.strictEqual(m.c.askKey('Enter', 'にほんご', true), false, 'the Return that picks a conversion is left to the input method');
+  assert.strictEqual(m.c.askKey('Escape', 'にほんご', true), false, 'and so is the Escape that cancels one');
+  assert.strictEqual(m.posted('askTyped').length, 0); assert.strictEqual(m.posted('askTypeClose').length, 0);
+  assert.strictEqual(m.posted('askTypeActivity').length, 1, 'once, throttled like any key');
+  m.at(6); m.c.askActivity(); assert.strictEqual(m.posted('askTypeActivity').length, 2, 'a conversion or a paste counts as activity');
+  m.at(6.5); m.c.askActivity(); m.c.askKey('a', 'a'); assert.strictEqual(m.posted('askTypeActivity').length, 2, 'one throttle for keys and other edits');
+  assert.strictEqual(m.c.askKey('Enter', '日本語'), true, 'once the conversion is done, Return sends');
+  assert.deepStrictEqual(m.msgs.at(-1), { type: 'askTyped', text: '日本語' });
 });
 t('other keys report activity at most once a second; arrows stay in the field and never move the answer or the script', () => {
   const m = mk(); m.c.ask(OPEN); m.at(10);
@@ -158,7 +177,9 @@ t('the page CSS lets the field take text, at the bottom of the card', () => {
 });
 t('the strip page focuses the field when it is drawn and sends its keys to the controller', () => {
   const html = require('fs').readFileSync(require('path').join(__dirname, '../mac/web/strip.html'), 'utf8');
-  assert.match(html, /getElementById\('askin'\)/); assert.match(html, /c\.askKey\(e\.key, e\.target\.value\)/); assert.match(html, /e\.isComposing/);
+  assert.match(html, /getElementById\('askin'\)/);
+  assert.match(html, /c\.askKey\(e\.key, e\.target\.value, e\.isComposing \|\| e\.keyCode === 229\)/, 'WebKit sends the converting Return after compositionend with keyCode 229');
+  assert.match(html, /\['input', 'compositionupdate'\]/); assert.match(html, /c\.askActivity\(\)/);
   assert.match(html, /preventDefault/);
   for (const s of ['Type a follow-up', 'Type a question', 'Ask a question', 'Type']) assert.doesNotMatch(s, /[\u2013\u2014]/);
 });

@@ -39,7 +39,8 @@ public enum AskRequest: Equatable, Sendable {
     /// A typed follow-up, already cleaned by `typedQuestion` (one line, trimmed, at most `typedLimit` characters).
     case typed(String)
 
-    /// The most characters of a typed follow-up that are sent. The page's field stops at the same number.
+    /// The most characters of a typed follow-up that are sent. The page's field also stops at 500, but counts UTF-16
+    /// code units, so it never allows more than this keeps (with emoji it stops a little earlier).
     public static let typedLimit = 500
     /// About how many characters of a typed follow-up the card's question line shows; the rest is cut with an ellipsis.
     public static let typedShown = 80

@@ -118,7 +118,7 @@ import PresenterCore
         case .toggle, .back, .forward, .slower, .faster: controller.send(a.rawValue)
         case .showHide:
             if panel.isVisible {
-                ask.closeTyping()   // a hidden strip cannot be typed into; the keyboard goes back first
+                ask.closeTyping(hiding: true)   // a hidden strip cannot be typed into; the keyboard goes back first
                 panel.orderOut(nil)
             } else if controller.usable { panel.orderFrontRegardless() }
             settingsWindow?.refresh()

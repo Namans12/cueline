@@ -67,10 +67,12 @@ import PresenterCore
         return true
     }
 
-    func endTyping() {
+    var hiddenOnEnd = false   // the last endTyping was told the strip hides next
+
+    func endTyping(hiding: Bool) {
         guard keyboard else { return }
-        keyboard = false; typingEnded += 1
-        print("  strip: gives the keyboard back")
+        keyboard = false; typingEnded += 1; hiddenOnEnd = hiding
+        print("  strip: gives the keyboard back" + (hiding ? " (and hides, so it is not put back first)" : ""))
     }
 
     /// Keys in the open field, as strip-ask.js typeKey posts them: Return sends the text, Escape closes, anything else is

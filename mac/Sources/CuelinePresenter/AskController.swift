@@ -7,8 +7,13 @@ import PresenterCore
     func setStatus(_ text: String, clearAfter: TimeInterval?)
     /// Lets the strip take the keyboard for a typed follow-up; false when it cannot (the strip is hidden).
     func beginTyping() -> Bool
-    /// Gives the keyboard back to the app that had it. Does nothing when typing is not open.
-    func endTyping()
+    /// Gives the keyboard back to the app that had it. Does nothing when typing is not open. `hiding`: the strip is
+    /// hidden right after, so it is not shown again on the way.
+    func endTyping(hiding: Bool)
+}
+
+extension AskPage {
+    func endTyping() { endTyping(hiding: false) }
 }
 
 /// Pausing and resuming the strip for Ask (VoiceMode in the app).
@@ -77,6 +82,7 @@ extension AskListener: AskEars {}
     var askedQuestion = ""           // the question memory keeps for the Ask being answered (a typed one whole)
     var typing = false               // the follow-up field is open and the strip has the keyboard (AskController+Type.swift)
     var questionCard = false         // the card up holds only the field: it was opened with no answer card up
+    var typedFromIdle = false        // the typed question came from the field-only card: it goes with no heard words
     var typedAt = 0.0                // the last key in the field (the page reports at most one a second), for the idle limit
 
     /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
@@ -126,7 +132,9 @@ extension AskListener: AskEars {}
     /// Another script was loaded: a new call, so the earlier exchanges and the call's chat are forgotten (a page
     /// restart keeps them).
     func scriptLoaded() {
-        closeTyping()   // a new call: a field opened for the old one is closed (and a card that held only it)
+        // A new call: a field opened for the old one is closed, and a card that held only it, without starting the new
+        // script playing (the presenter loaded it; it should not scroll away by itself).
+        closeTyping(resume: false)
         // A card the presenter paged to keeps the answer it shows, as a plain card with no pager or chips (it belongs to
         // the old call), instead of turning into the live card once the history is gone.
         if case .answer = flow.state, shown == nil, let e = history.shown { shown = e.answer }

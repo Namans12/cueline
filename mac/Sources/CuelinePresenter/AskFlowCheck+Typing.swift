@@ -92,8 +92,15 @@ extension AskFlowCheck {
         await settle()
         page.type("What is the warranty?")
         await waitForAnswer(ask, page)
-        expect(prompts().last?.hasSuffix("Asked for: What is the warranty?\n") == true && page.lastAsk.contains("question=\"What is the warranty?\"")
-               && ask.history.count == fromIdle + 1, "a question typed from idle is answered and lands in history")
+        expect(prompts().last?.hasSuffix("\nHeard on the call:\n\(AskPrompt.nothingNew)\n\nAsked for: What is the warranty?\n") == true,
+               "a question typed from idle sends no heard words: the heard section says nothing new was heard")
+        expect(page.lastAsk.contains("question=\"What is the warranty?\"") && ask.history.count == fromIdle + 1, "it is answered and lands in history")
+        ask.openTyping()
+        await settle()
+        page.type("And the delivery time?")
+        await waitForAnswer(ask, page)
+        expect(prompts().last?.hasSuffix("\nHeard on the call:\nThem: What does the kettle cost?\n\nAsked for: And the delivery time?\n") == true,
+               "a follow-up typed on an answer card still sends the last words heard")
         page.click("askClose")
         await settle()
 
@@ -105,9 +112,18 @@ extension AskFlowCheck {
         page.visible = true
         ask.openTyping()
         await settle()
+        ask.closeTyping(hiding: true)   // what Show or hide does before it hides the strip
+        await settle()
+        expect(!page.keyboard && page.hiddenOnEnd && ask.state == .idle, "hiding closes the field without putting the strip back first")
+        page.set(mode: "steady", playing: true)
+        ask.openTyping()
+        await settle()
+        expect(!page.playing, "the field-only card paused the strip")
+        page.calls = []
         ask.scriptLoaded()
         await settle()
-        expect(ask.state == .idle && !page.keyboard && page.lastAsk == "idle", "loading a script closes the field and the card that held it")
+        expect(ask.state == .idle && !page.keyboard && page.lastAsk == "idle" && !page.hiddenOnEnd, "loading a script closes the field and the card that held it")
+        expect(!page.playing && !page.calls.contains("play"), "and the new script does not start playing by itself")
         expect(page.typingBegun == page.typingEnded, "every time the strip took the keyboard it gave it back")
     }
 }

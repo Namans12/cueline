@@ -112,8 +112,9 @@
     return type || chips ? '<div class="chips">' + type + chips + '</div>' : '';
   }
 
-  /** The follow-up field (one line, at most 500 characters, the app's AskRequest.typedLimit). Its key keeps the same
-   *  node across renders, so what is typed and the caret survive an answer growing or a card redraw. Nothing typed
+  /** The follow-up field (one line). `maxlength` counts UTF-16 code units, while the app's AskRequest.typedLimit (also
+   *  500) counts characters, so with emoji the field stops a little earlier and the app never has to cut what it
+   *  allowed. Its key keeps the same node across renders, so what is typed and the caret survive an answer growing or a card redraw. Nothing typed
    *  is ever put into HTML: the text stays in the field until Return posts it. */
   const TYPE_LIMIT = 500;
   function renderTypeBox(placeholder = 'Type a follow-up') {
@@ -146,8 +147,9 @@
     }
     if (a.state === 'answer') {
       const pager = renderPager(a.history);
-      // While the field is open it takes the chip row's place at the bottom of the card.
-      const bottom = a.input && a.types && a.question ? renderTypeBox() : renderChips(a);
+      // While the field is open it takes the chip row's place at the bottom of the card. The app decides when it is open
+      // (any answer card of its own), so the page draws it whenever it says so, with or without a question line.
+      const bottom = a.input && a.types ? renderTypeBox() : renderChips(a);
       // data-h: which history entry the card shows, so fitCard can start a paged-to answer at its top
       const h = a.history ? ` data-h="${a.history.index}"` : '';
       return `<div data-k="ask" class="askcard answer${pager ? ' paged' : ''}"${h}>` + CLOSE + pager

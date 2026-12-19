@@ -82,15 +82,20 @@
 
   // The follow-up field (only drawn while the app has made the strip key for typing): it takes the focus as soon as it
   // is drawn, and the app is told where it is, so a click in it places the caret. Its keys go to the controller:
-  // Return sends, Escape closes, the rest only count as activity. Keys while an input method is composing are its own.
+  // Return sends, Escape closes, the rest only count as activity. Keys while an input method is composing are its own:
+  // WebKit sends the Return that picks a conversion after compositionend, with isComposing false but keyCode 229.
   function typingField() {
     var f = document.getElementById('askin');
     if (f && document.activeElement !== f) f.focus({ preventScroll: true });
     if (c) c.askBox(f ? f.getBoundingClientRect() : null);
   }
   document.addEventListener('keydown', function (e) {
-    if (!c || !e.target || e.target.id !== 'askin' || e.isComposing) return;
-    if (c.askKey(e.key, e.target.value)) e.preventDefault();
+    if (!c || !e.target || e.target.id !== 'askin') return;
+    if (c.askKey(e.key, e.target.value, e.isComposing || e.keyCode === 229)) e.preventDefault();
+  });
+  // An input method's conversion and a paste or cut with the mouse change the field without a key the page handles.
+  ['input', 'compositionupdate'].forEach(function (type) {
+    document.addEventListener(type, function (e) { if (c && e.target && e.target.id === 'askin') c.askActivity(); });
   });
 
   // Load parse.js next to this page (app bundle) or from the repo, then the strip scripts, in order.

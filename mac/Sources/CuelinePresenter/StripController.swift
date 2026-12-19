@@ -18,8 +18,17 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     var onClick: (CGPoint) -> Void = { _ in }
     /// While a follow-up is typed: the field's frame in page pixels (origin top-left), as the page reports it. A press
     /// inside it goes to WebKit, so a click places the caret and a drag selects; every other press is handled as
-    /// before. Nil at every other time (see StripController+Typing.swift).
-    var typingBox: CGRect?
+    /// before. Nil at every other time (see StripController+Typing.swift). Set through `setTypingBox`.
+    private(set) var typingBox: CGRect?
+
+    /// Keeps the field's frame inside the strip, clear of the resize edges, so a wrong frame from the page can never
+    /// take resizing away. Nil, or a frame with nothing left inside, clears it.
+    func setTypingBox(_ r: CGRect?) {
+        let inside = CGRect(origin: .zero, size: bounds.size).insetBy(dx: edge, dy: edge)
+        guard let r, !inside.isEmpty else { typingBox = nil; return }
+        let clamped = r.intersection(inside)
+        typingBox = clamped.isNull || clamped.isEmpty ? nil : clamped
+    }
     private(set) var isResizing = false
 
     private enum Zone { case left, right, grip, body }
@@ -52,8 +61,9 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
     private func inTypingBox(_ e: NSEvent) -> Bool { typingBox?.contains(pagePoint(e)) ?? false }
 
     private func updateCursor(_ event: NSEvent) {
-        if inTypingBox(event) { NSCursor.iBeam.set(); return }
-        switch zone(event) {
+        let z = zone(event)
+        if z == .body, inTypingBox(event) { NSCursor.iBeam.set(); return }
+        switch z {
         case .left, .right: NSCursor.resizeLeftRight.set()
         case .grip:
             if #available(macOS 15.0, *) { NSCursor.frameResize(position: .bottomRight, directions: .all).set() }
@@ -79,11 +89,11 @@ let dropLog = Logger(subsystem: "app.cueline.presenter", category: "drop")
 
     override func mouseDown(with event: NSEvent) {
         guard let w = window else { return }
+        let z = zone(event)
+        guard z == .body else { resize(w, z); return }   // the edges and the grip resize, whatever the page says
         // The open follow-up field: WebKit follows this press (and its drag and release, which go to the view that took
         // the press), as in any web page.
         if inTypingBox(event) { super.mouseDown(with: event); return }
-        let z = zone(event)
-        guard z == .body else { resize(w, z); return }
         switch clickOrDrag(w, event) {
         case .click(let p): onClick(p)
         case .drag(let e): w.performDrag(with: e)
