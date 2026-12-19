@@ -22,9 +22,10 @@ extension AskController {
         return a
     }
 
-    /// An answer is still arriving: it is not in history yet, and paging away would hide it.
-    private var streaming: Bool {
-        if case .answer = flow.state { return shown == nil && history.viewing == nil && !recorded }
+    /// An answer is still arriving: it is not in history yet, and paging away would hide it (nor is the card that holds only
+    /// the follow-up field one: no Ask is running for it).
+    var streaming: Bool {
+        if case .answer = flow.state { return shown == nil && !questionCard && history.viewing == nil && !recorded }
         return false
     }
 

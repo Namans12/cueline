@@ -12,6 +12,8 @@ import PresenterCore
 /// unless the presenter picks one. The recap itself always shows on the strip.
 extension SettingsWindow {
     static let recapNote = "Recaps are shown on the strip; a file is written only if you pick a folder."
+    static let recapFileNote = "The file has the script title, the date, the Summary, the Action items and the call's questions and answers. "
+        + "A spoken question's line is what the caller said, as heard. The rest of the words heard are not in it."
     static let noRecapFolder = "None"
 
     func buildRecap() {
@@ -32,6 +34,7 @@ extension SettingsWindow {
         stack.spacing = 4
         row("Save recaps to", stack)
         row("", wrapping(Self.recapNote, secondary: true))
+        row("", wrapping(Self.recapFileNote, secondary: true))
     }
 
     @objc func chooseRecapFolder() {

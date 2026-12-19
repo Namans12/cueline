@@ -27,6 +27,8 @@ public struct CallEntry: Equatable, Sendable {
 public struct CallLog: Sendable {
     public static let limit = 60_000
     public private(set) var entries: [CallEntry] = []
+    /// How many of the call's first Asks the cap pushed out, so the recap and its file can say they start later.
+    public private(set) var dropped = 0
 
     public init() {}
 
@@ -47,10 +49,10 @@ public struct CallLog: Sendable {
     }
 
     /// A new call (or the recap is done).
-    public mutating func clear() { entries = [] }
+    public mutating func clear() { entries = []; dropped = 0 }
 
     private mutating func trim() {
-        while entries.count > 1, characters > Self.limit { entries.removeFirst() }
+        while entries.count > 1, characters > Self.limit { entries.removeFirst(); dropped += 1 }
         guard characters > Self.limit, var only = entries.first else { return }
         // One Ask on its own is over the cap: keep its newest words and the question and answer whole.
         let room = max(0, Self.limit - only.question.count - only.answer.count)

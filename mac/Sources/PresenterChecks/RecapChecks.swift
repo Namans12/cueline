@@ -45,6 +45,13 @@ func recapChecks() {
         precondition(l.entries.last?.question == "q10" && l.entries.first?.question != "q1", "the newest stays, the oldest went")
         precondition(l.entries.map(\.question) == (1...10).map { "q\($0)" }.suffix(l.entries.count), "what is left is in order")
         precondition(l.entries.count == 6, "6 of 9,006 characters fit: \(l.entries.count)")
+        precondition(l.dropped == 4, "it counts what it dropped: \(l.dropped)")
+        let said = RecapPrompt.user(log: l, title: "T")
+        precondition(said.contains("The first 4 Asks of the call are left out") && said.contains("Ask 5, at ") && !said.contains("Ask 1, at "), "the prompt says so and keeps the numbers")
+        let md = RecapFile.markdown(title: "T", date: Date(), recap: "Summary\nS.\nAction items\nNo action items.", log: l)
+        precondition(md.contains("The first 4 Asks of the call are left out") && md.contains("### 5. q5") && !md.contains("### 1. "))
+        var none = l; none.clear()
+        precondition(none.dropped == 0 && !RecapPrompt.user(log: log([("q", "", "a")]), title: "T").contains("left out"))
         var one = CallLog()
         one.record(question: "q", heard: String(repeating: "a", count: 70_000) + "NEWEST", .done("answer"))
         precondition(one.entries.count == 1 && one.characters == CallLog.limit, "one Ask over the cap loses the start of its heard words")
@@ -107,7 +114,8 @@ func recapChecks() {
         precondition(name("...hidden") == "Cueline recap 2026-12-18 14.05 hidden.md" && name("///") == "Cueline recap 2026-12-18 14.05.md")
         let long = name(String(repeating: "word ", count: 40))
         precondition(long.count <= "Cueline recap 2026-12-18 14.05 ".count + RecapFile.titleLimit + 3 && long.hasSuffix(".md") && !long.contains(" .md"), "cut short: \(long)")
-        precondition(name(String(repeating: "\u{1F600}", count: 80)).count == "Cueline recap 2026-12-18 14.05 ".count + 50 + 3, "counted in characters")
+        precondition(name(String(repeating: "\u{1F600}", count: 80)).count == "Cueline recap 2026-12-18 14.05 ".count + 30 + 3, "50 characters, or 120 bytes if that is fewer")
+        precondition(name(String(repeating: "\u{e9}", count: 80)).count == "Cueline recap 2026-12-18 14.05 ".count + 50 + 3, "two-byte letters: 50 characters")
         let base = "Cueline recap 2026-12-18 14.05 Plan"
         precondition(name("Plan", ["\(base).md"]) == "\(base) 2.md")
         precondition(name("Plan", ["\(base).md", "\(base) 2.md", "\(base) 3.md"]) == "\(base) 4.md", "the suffix counts up until a name is free")
@@ -144,6 +152,8 @@ func recapChecks() {
         catch { precondition((error as? RecapFile.WriteError) == .noFolder, "a missing folder is not created") }
         precondition(!FileManager.default.fileExists(atPath: folder))
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
+        let longName = RecapFile.name(date: date, title: String(repeating: "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}", count: 20), exists: { _ in false })
+        precondition(longName.utf8.count <= 255 && longName.hasSuffix(".md"), "a title of long emoji sequences still fits a file name: \(longName.utf8.count) bytes")
         let one = try RecapFile.write("first", title: "Plan", date: date, folder: folder)
         let two = try RecapFile.write("second", title: "Plan", date: date, folder: folder)
         let three = try RecapFile.write("third", title: "Plan", date: date, folder: folder)
@@ -151,6 +161,8 @@ func recapChecks() {
         let firstText = try String(contentsOfFile: one, encoding: .utf8), secondText = try String(contentsOfFile: two, encoding: .utf8)
         precondition(firstText == "first" && secondText == "second", "the first was not written over")
         precondition(two.hasSuffix(" Plan 2.md") && three.hasSuffix(" Plan 3.md"))
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder)
+        precondition(left.count == 3, "no temporary file is left behind: \(left)")
         for path in [one, two, three] {
             let mode = (try FileManager.default.attributesOfItem(atPath: path)[.posixPermissions] as? NSNumber)?.intValue
             precondition(mode == 0o600, "mode 0600, got \(String(describing: mode))")

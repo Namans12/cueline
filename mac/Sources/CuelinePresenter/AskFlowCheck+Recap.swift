@@ -14,6 +14,12 @@ import PresenterCore
         script = dir.appendingPathComponent("claude")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let json: (Any) -> String = { String(decoding: (try? JSONSerialization.data(withJSONObject: $0)) ?? Data(), as: UTF8.self) }
+        let prose = [
+            ["type": "system", "subtype": "init", "session_id": "recap-session"],
+            ["type": "stream_event", "event": ["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": "Summary\nOnly the start."]]],
+            ["type": "stream_event", "event": ["type": "message_stop"]],
+        ].map(json).joined(separator: "\n") + "\n"
+        try? prose.write(to: dir.appendingPathComponent("prose.jsonl"), atomically: true, encoding: .utf8)
         let stream = [
             ["type": "system", "subtype": "init", "session_id": "recap-session"],
             ["type": "stream_event", "event": ["type": "content_block_delta", "index": 0, "delta": ["type": "text_delta", "text": Self.text]]],
@@ -33,12 +39,19 @@ import PresenterCore
           echo "boom: something broke" >&2
           exit 1
         fi
+        if grep -q RECAPPROSE "$D/stdin.txt" && [ ! -f "$D/prosed" ]; then
+          touch "$D/prosed"
+          cat "$D/prose.jsonl"
+          exit 0
+        fi
         cat "$D/stream.jsonl"
         """
         try? sh.write(to: script, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
     }
 
+    /// Lets the one-time failure and the one-time unreadable recap happen again.
+    func rearm() { for f in ["failed", "prosed"] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(f)) } }
     var args: String { (try? String(contentsOf: dir.appendingPathComponent("args.txt"), encoding: .utf8)) ?? "" }
     var runs: Int { ((try? String(contentsOf: dir.appendingPathComponent("runs.txt"), encoding: .utf8)) ?? "").split(separator: "\n").count }
     func remove() { try? FileManager.default.removeItem(at: dir) }
@@ -199,6 +212,78 @@ extension AskFlowCheck {
         expect(page.lastAsk.hasPrefix("answer question=\"Recap\"") && page.status == RecapFile.WriteError.noFolder.message, "a missing folder is told in the pill, and the recap still shows")
         page.click("askClose")
         await settle()
+        print("== 15f. End Call is off while an answer is still arriving, and cancels an Ask that is still thinking")
+        configure { $0.askRecapFolder = nil }
+        ask.scriptLoaded()
+        page.set(mode: "steady", playing: true)
+        await ask1("What is the first thing?")
+        page.click("askClose")
+        await settle()
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "STREAMING QUESTION")
+        ask.handle(["type": "askPress"])
+        await waitForAnswer(ask, page)
+        // The stand-in answers in a blink, so the state of an answer that has started but not finished is set by hand: the
+        // card is up, and the answer is not in history, memory or the log yet.
+        ask.recorded = false
+        expect(ask.state == .answer && ask.streaming && ask.callLog.entries.count == 2 && !ask.canEndCall,
+               "an answer is arriving: the menu item is off (End Call would lose it)")
+        let runs = standIn.runs
+        ask.endCall()
+        await settle(0.2)
+        expect(!ask.recapping && standIn.runs == runs && ask.state == .answer, "and End Call does nothing, and the answer stays")
+        ask.recorded = true
+        expect(ask.canEndCall, "the answer finished: the item is on again")
+        page.click("askClose")
+        await settle()
+        ask.openTyping()
+        await settle()
+        expect(page.keyboard && !ask.streaming && ask.canEndCall, "the card that holds only the follow-up field is not an answer arriving")
+        ask.closeTyping()
+        await settle()
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "CANCELLED QUESTION")
+        ask.handle(["type": "askPress"])
+        expect(ask.state != .idle && page.lastAsk == "thinking", "thinking")
+        ask.endCall()
+        await settle(0.2)
+        expect(ask.recapping && !ears.listening, "End Call while thinking cancelled that Ask and started the recap")
+        await finishRecap()
+        let thinkingRecap = prompts().last ?? ""
+        expect(!thinkingRecap.contains("CANCELLED QUESTION") && thinkingRecap.contains("STREAMING QUESTION") && ask.callLog.isEmpty && !ask.recapping,
+               "the cancelled Ask is not in the recap, and the recap worked")
+        page.click("askClose")
+        await settle()
+
+        print("== 15g. An unreadable recap is a failure that keeps the call; a script loaded during a failed recap says the call is gone")
+        ask.scriptLoaded()
+        standIn.rearm()
+        await ask1("RECAPPROSE what is the plan?")
+        page.click("askClose")
+        await settle()
+        ask.endCall()
+        await finishRecap()
+        expect(ask.state == .answer && page.lastAsk.contains("The recap did not work. The recap did not come back with a Summary and Action items.")
+               && page.lastAsk.contains("The call is kept") && !ask.callLog.isEmpty && !ask.callEnded && !page.lastRecap,
+               "text with no Summary and Action items counts as a failure and keeps the call")
+        ask.closeCard()
+        await settle()
+        standIn.rearm()
+        ask.scriptLoaded()
+        await ask1("RECAPFAIL and then a new script")
+        page.click("askClose")
+        await settle()
+        ask.endCall()
+        await settle(0.2)
+        ask.scriptLoaded()   // a new call starts while the recap is written
+        await finishRecap()
+        expect(page.lastAsk.contains("The recap did not work. boom: something broke.") && !page.lastAsk.contains("The call is kept"),
+               "the failure card does not say the call is kept, since it is gone")
+        ask.closeCard()
+        await settle()
+
         configure { $0.askRecapFolder = nil; $0.askModel = "haiku" }
     }
 }

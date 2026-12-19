@@ -255,25 +255,25 @@ Do:
 10. In Settings, Ask, click Clear. Run two Asks and End Call. Look at the folder.
 11. Press Ask and, while it is listening, choose End Call and Write Recap from the menu. Do the same while the answer is Thinking, and with the Type field open (click Type on an answer card first).
 12. Run two Asks with Wi-Fi on. Then turn Wi-Fi off and choose End Call and Write Recap. Turn Wi-Fi on and choose it again.
-13. With "Save calls as chats" ticked, run two Asks, choose End Call and Write Recap, then in Terminal run the command Settings showed under "This call is saved." (copy it before you choose End Call).
+13. With "Save calls as chats" ticked, run two Asks, choose End Call and Write Recap, then in Terminal run the command Settings showed under "This call is saved." (it stays on screen until the next Ask, which starts a new chat).
 14. Pick Sales as the Mode in Settings, Ask, run two Asks, and choose End Call and Write Recap.
-15. Load another script with the menu (Open Script) after two Asks, and look at the menu item again. Then quit Cueline in the middle of a recap.
+15. Start an answer, and while it is still being written look at the menu item. Then load another script with the menu (Open Script) after two Asks, and look at the menu item again. Then quit Cueline in the middle of a recap.
 
 You should see:
 - (1) the item greyed out, since no Ask has been answered yet;
-- (2) "None", and the note "Recaps are shown on the strip; a file is written only if you pick a folder.";
+- (2) "None", and the note "Recaps are shown on the strip; a file is written only if you pick a folder.", and under it a second grey note that says the file has the script title, the date, the Summary, the Action items and the questions and answers, that a spoken question's line is what the caller said, and that the rest of the words heard are not in it;
 - (4) a card that says "Writing recap…" and the strip paused; the Ask key does nothing and the pill says "Writing the recap. Ask is back in a moment."; after a few seconds, up to 2 minutes, the card changes to the recap;
 - (5) the question line "Recap", a line "Summary" with up to 5 short lines, a line "Action items" with lines that start with "- " (or "No action items."), and no dashes other than those. No chips. Control-Option-T does nothing;
 - (6) the call's two earlier answers, each with its own question line; the pager says 2 of 3 and 3 of 3;
 - (7) one answer, no pager, and no mention of the earlier questions: it is a new call;
-- (8) a file named `Cueline recap <date> <time> <script title>.md`; it starts with "# Call recap: <title>", then the date and time, "## Summary", "## Action items" and "## Questions and answers" with the questions and answers; the words that were heard are not in it. `ls -l` shows `-rw-------`;
+- (8) a file named `Cueline recap <date> <time> <script title>.md`; it starts with "# Call recap: <title>", then the date and time, "## Summary", "## Action items" and "## Questions and answers" with the questions and answers; each question line is the caller's own last line as heard (that is expected), and no other heard text is in it. `ls -l` shows `-rw-------`;
 - (9) a second file with " 2" before ".md"; the first is unchanged;
 - (10) no new file, and the recap still shows on the strip;
 - (11) the listening or thinking Ask stops, the field closes, and the recap runs from the earlier answered Asks (the item is grey when there is none, so there is nothing to choose);
 - (12) with Wi-Fi off: a card "The recap did not work." with the reason and "The call is kept: choose End Call and Write Recap to try again."; with Wi-Fi on, the same menu item works and nothing was lost;
 - (13) the chat has the two Asks and then the recap as its last turn;
 - (14) a recap that leans on the sales points (value, objections);
-- (15) the item is grey with no answered Ask in the new call; a quit during a recap writes no recap and no file.
+- (15) the item is grey while the answer is arriving and on again once it is done; it is grey with no answered Ask in the new call; a quit during a recap writes no recap and no file.
 
 Windows: not yet. The Windows page never shows "Recap" cards; the menu item and the settings row are Mac only for now.
 

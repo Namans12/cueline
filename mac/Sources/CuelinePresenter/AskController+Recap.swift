@@ -20,8 +20,10 @@ extension AskController {
 
     var recapping: Bool { recapJob != nil }
 
-    /// The status menu's item is enabled: Ask works here, the call has an answered Ask, and no recap is running.
-    var canEndCall: Bool { available && !recapping && !callLog.isEmpty }
+    /// The status menu's item is enabled: Ask works here, the call has an answered Ask, no recap is running, and no answer
+    /// is still arriving (End Call would stop it and lose it: it is in no log yet. A listening or thinking Ask has nothing
+    /// to lose, so it is cancelled).
+    var canEndCall: Bool { available && !recapping && !callLog.isEmpty && !streaming }
 
     /// Ask's keys are refused while the recap is written (a new Ask would start the next call under it). Says why in the
     /// pill. True when it refused.
@@ -63,7 +65,12 @@ extension AskController {
         if outcome != .ignore, recapAnswer.stoppedToolCall { recapRunner.cancel() }
         switch outcome {
         case .ignore, .text: return
-        case .done(let text): recapFinished(text, job)
+        case .done(let text):
+            // A tool call written out as text cut the recap short, and a text without both sections is not the recap that was
+            // asked for: neither may end the call, since the call is all there is to try again from.
+            if recapAnswer.stoppedToolCall { recapFailed("The assistant tried to use a tool, so the recap is not complete.", job) }
+            else if RecapFile.split(text) == nil { recapFailed("The recap did not come back with a Summary and Action items.", job) }
+            else { recapFinished(text, job) }
         case .cutOff: recapFailed("The recap was cut off before it finished.", job)
         case .failed(let message): recapFailed(message, job)
         }
@@ -84,8 +91,7 @@ extension AskController {
         heard = AskTranscript()
         lastHeard = ""
         request = nil
-        chats.reset()
-        callEnded = true
+        callEnded = true   // the call's chat is let go at the next Ask (see `send()`), so Settings still offers to open it
         history.add(question: RecapPrompt.label, answer: text, recap: true)
         switch flow.state {
         case .idle, .answer, .error:
@@ -117,9 +123,11 @@ extension AskController {
         recapRunner.cancel()
         var why = message.trimmingCharacters(in: .whitespacesAndNewlines)
         if let last = why.last, !".!?".contains(last) { why += "." }
+        // A script loaded meanwhile started a new call: the one that was to be recapped is gone, so there is nothing to retry.
+        let kept = callLog.isEmpty ? "" : " The call is kept: choose End Call and Write Recap to try again."
         switch flow.state {
         case .idle, .answer, .error:
-            put(text: "The recap did not work. \(why) The call is kept: choose End Call and Write Recap to try again.")
+            put(text: "The recap did not work. \(why)" + kept)
         case .listening, .thinking:
             page.setStatus("The recap did not work. \(why)", clearAfter: 10)
         }

@@ -6,7 +6,7 @@ extension AskController {
     /// Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without them.
     func send() {
         let id = answer.begin()
-        if callEnded { history.clear(); callEnded = false }   // the recap's call is over: this Ask is the new call's first
+        if callEnded { history.clear(); chats.reset(); callEnded = false }   // the recap's call is over: this Ask is the new call's first
         history.stopViewing()
         recorded = false
         // A screen Ask's card and history line start with "Screen: "; memory and the recap keep the plain question.

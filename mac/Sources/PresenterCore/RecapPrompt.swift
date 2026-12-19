@@ -50,9 +50,10 @@ public enum RecapPrompt {
             out += "Only the parts of the call where the presenter pressed Ask are included.\n"
         }
         if log.isEmpty { return out }
+        if log.dropped > 0 { out += "\nThe first \(log.dropped) Asks of the call are left out, because they were too long to send.\n" }
         out += "\nWhat the presenter asked Ask, oldest first:\n"
         for (i, e) in log.entries.enumerated() {
-            out += "\nAsk \(i + 1), at \(time(e.at))\nQuestion: \(e.question)\n"
+            out += "\nAsk \(log.dropped + i + 1), at \(time(e.at))\nQuestion: \(e.question)\n"
             if !e.heard.isEmpty { out += "Heard on the call:\n\(e.heard)\n" }
             out += "Answer Ask gave the presenter (a suggestion, not said on the call):\n\(e.answer)\n"
         }

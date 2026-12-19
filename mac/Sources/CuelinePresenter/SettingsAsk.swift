@@ -63,7 +63,7 @@ extension SettingsWindow {
         case .antigravity: through = "sent to Antigravity, through your own Google login"
         }
         return "When you press Ask, the words heard and the nearby lines of your script are \(through). Audio never leaves this Mac. "
-            + "If you choose End Call and Write Recap, the call's questions, answers and heard words are sent the same way, once."
+            + "If you choose End Call and Write Recap, the call's questions, answers and heard words are sent the same way, each time you choose it."
     }
 
     /// A line of text that wraps instead of widening the window.
