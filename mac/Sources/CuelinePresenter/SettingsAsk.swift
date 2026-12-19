@@ -48,6 +48,7 @@ extension SettingsWindow {
         chatRows.sentNote.preferredMaxLayoutWidth = 340
         chatRows.sentNote.widthAnchor.constraint(lessThanOrEqualToConstant: 340).isActive = true
         row("", chatRows.sentNote)
+        buildScreen()
         buildRecap()
         buildChats()
         lookForAssistant()
@@ -138,6 +139,7 @@ extension SettingsWindow {
         hearing.selectedSegment = s.askHearing == .caller ? 0 : 1
         answers.selectedSegment = s.askModel == "sonnet" ? 1 : 0
         refreshMode()
+        refreshScreen()
         refreshRecap()
         refreshChats()
     }

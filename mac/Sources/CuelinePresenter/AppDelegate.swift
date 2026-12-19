@@ -82,9 +82,14 @@ import PresenterCore
         AppWindows.hideMenusAndTips()
         hotKeys = HotKeys { [weak self] action, down in
             guard let self else { return }
-            if action == .ask { down ? self.ask.keyDown() : self.ask.keyUp() } else if down { self.perform(action) }
+            switch action {
+            case .ask: down ? self.ask.keyDown() : self.ask.keyUp()
+            case .askScreen: down ? self.ask.keyDown() : self.ask.screenKeyUp()   // the same press as Ask, and it takes a picture
+            default: if down { self.perform(action) }
+            }
         }
         refused = hotKeys.register(keyCombos())
+        ScreenTempFile.sweep()   // a screen picture's temp file left by a run that was killed (Codex only)
         statusMenu = StatusMenu(hooks: .init(
             settings: { [weak self] in self?.settings ?? PresenterSettings() },
             state: { [weak self] in self?.panelState() ?? PanelState(scriptName: nil, voice: false, playing: false, factor: 1, stripVisible: false) },
@@ -128,6 +133,8 @@ import PresenterCore
             ask.historyKey()
         case .type:
             ask.openTyping()
+        case .askScreen:
+            break   // only its global key does anything: it needs the key up as well (see the hot key handler)
         }
     }
 
@@ -140,6 +147,11 @@ import PresenterCore
         let lookChanged = new.lookDiffers(from: old)
         if lookChanged { applyLook() }
         if old.speechLocale != new.speechLocale { voice.languageChanged() }
+        // The screen key is held only while the switch is on and the assistant can take a picture.
+        if old.screenKeyOn != new.screenKeyOn, let hotKeys {
+            refused = hotKeys.register(keyCombos())
+            settingsWindow?.showRefused(refused)
+        }
         configurePage(redrawShadow: lookChanged)
     }
 

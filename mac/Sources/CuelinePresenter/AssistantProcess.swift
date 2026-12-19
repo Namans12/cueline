@@ -33,6 +33,7 @@ final class AskRun: @unchecked Sendable {
     private let lock = NSLock()
     private var finished = false
     private var errorText = ""
+    private var tempFile: String?
 
     init(_ assistant: Assistant, _ continuation: AsyncStream<ClaudeEvent>.Continuation, timeout: Int? = nil) {
         self.assistant = assistant
@@ -87,10 +88,19 @@ final class AskRun: @unchecked Sendable {
         }
     }
 
+    /// A file only this run needs (Codex's screen picture). It is deleted when the process has exited, or at once if
+    /// the process never started (`removeTempFile`).
+    func keep(tempFile path: String) { lock.withLock { tempFile = path } }
+
+    func removeTempFile() {
+        if let path = lock.withLock({ () -> String? in defer { tempFile = nil }; return tempFile }) { ScreenTempFile.delete(path) }
+    }
+
     func addError(_ text: String) { lock.withLock { if errorText.count < 8000 { errorText += text } } }
 
     /// The process is gone. If it never gave an answer or an error, that is a failure now, not after the time limit.
     func exited() {
+        removeTempFile()
         let text = lock.withLock { errorText }
         fail(AskFailure.afterExit(stderr: text, assistant: assistant))
     }

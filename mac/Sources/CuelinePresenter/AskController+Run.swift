@@ -9,8 +9,12 @@ extension AskController {
         if callEnded { history.clear(); callEnded = false }   // the recap's call is over: this Ask is the new call's first
         history.stopViewing()
         recorded = false
-        question = request?.label ?? AskQuestion.pick(from: heard.text)
-        askedQuestion = request?.remembered ?? question
+        // A screen Ask's card and history line start with "Screen: "; memory and the recap keep the plain question.
+        sentScreen = takeScreen()
+        askedWithScreen = sentScreen != nil
+        let plain = request?.label ?? AskQuestion.pick(from: heard.text)
+        question = askedWithScreen ? ScreenAsk.label(plain) : plain
+        askedQuestion = request?.remembered ?? plain
         askedHeard = reusesHeard ? "" : heard.text
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears
         // `heard` and `request`. A chip with no words in this listen works on the last words heard in this call.
@@ -43,23 +47,40 @@ extension AskController {
     private func ask(_ id: Int, _ script: ScriptContext) {
         waitingForContext = nil
         contextTimeout?.cancel(); contextTimeout = nil
-        guard answer.isCurrent(id) else { return }
-        let plan = chats.begin()
-        guard let picked = plan.excerptOf else { start(id, script, plan, excerpt: nil); return }
+        let screen = sentScreen
+        sentScreen = nil
+        guard answer.isCurrent(id) else { screen?.cancel(); return }
+        // A picture is never written into a kept chat, and this Ask is never the call's chat (see ChatPlan.forScreen).
+        let plan = screen == nil ? chats.begin() : chats.begin().forScreen()
+        guard let picked = plan.excerptOf else { start(id, script, plan, excerpt: nil, screen: screen); return }
         Task { [weak self] in
             let excerpt = await Task.detached { ClaudeChatFolder.excerpt(id: picked).text }.value
             guard let self, self.answer.isCurrent(id) else { return }
-            self.start(id, script, plan, excerpt: excerpt)
+            self.start(id, script, plan, excerpt: excerpt, screen: screen)
         }
     }
 
-    private func start(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?) {
+    /// With a picture, waits for it (it was started at the first press, so it is nearly always there already). If none
+    /// could be taken the Ask is not sent: the error card says so.
+    private func start(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?, screen: ScreenJob?) {
+        guard let screen else { launch(id, script, plan, excerpt: excerpt, shot: nil); return }
+        Task { [weak self] in
+            let result = await screen.value
+            guard let self, self.answer.isCurrent(id) else { return }
+            switch result {
+            case .success(let shot): self.launch(id, script, plan, excerpt: excerpt, shot: shot)
+            case .failure: self.event(.failed(ScreenAsk.failureText))
+            }
+        }
+    }
+
+    private func launch(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?, shot: ScreenShot?) {
         let prompt = AskPrompt.user(heard: sentHeard, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
-                                    pickedChat: excerpt, request: sentRequest)
+                                    pickedChat: excerpt, request: sentRequest, screenAttached: shot != nil)
         onSend(prompt)
         let s = settings()
         let stream = runner.ask(user: prompt, assistant: chats.assistant, askModel: s.askModel, plan: plan,
-                                rules: AskPrompt.rules(mode: s.askMode, custom: s.askInstructions))
+                                rules: AskPrompt.rules(mode: s.askMode, custom: s.askInstructions, screen: shot != nil), screen: shot)
         Task { [weak self] in
             // A cancelled ask's stream just finishes, with no ending event: no card change.
             for await e in stream { self?.claudeEvent(e, id) }
@@ -67,7 +88,7 @@ extension AskController {
     }
 
     private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
-        if case .session(let chat) = e, answer.isCurrent(id) { chats.reported(chat) }
+        if case .session(let chat) = e, answer.isCurrent(id), !askedWithScreen { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
         memory.record(question: askedQuestion, heard: askedHeard, outcome)
         callLog.record(question: askedQuestion, heard: askedHeard, outcome)
@@ -79,7 +100,7 @@ extension AskController {
         case .ignore: return
         case .text: event(.answerStarted)
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
-            chats.finished(outcome)
+            if !askedWithScreen { chats.finished(outcome) }   // a screen Ask is never the call's chat
             recorded = true
             event(.answerDone)
         case .failed(let message): event(.failed(message + (answer.stoppedToolCall && resumedPickedChat ? AskAnswer.toolCallAdvice : "")))
@@ -90,7 +111,7 @@ extension AskController {
     /// the only case where "set Continue in to A copy of the chat" is advice that can help.
     private var resumedPickedChat: Bool {
         let plan = chats.plan, assistant = chats.assistant
-        return assistant != .antigravity && !plan.fork && plan.continueId != nil
+        return !askedWithScreen && assistant != .antigravity && !plan.fork && plan.continueId != nil
             && plan.continueId == settings().askChat(for: assistant)?.id
     }
 }

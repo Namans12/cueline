@@ -23,6 +23,10 @@ import PresenterCore
                                 setSettings: { settings = $0; print("  settings saved: Ask hears \(name(of: $0.askHearing))") },
                                 ears: ears, runner: AssistantRunner(override: claude),
                                 recapRunner: AssistantRunner(override: recapStandIn.script))
+        // Nothing in this check may ever take a picture of the real screen: the grabber and the permission are stand-ins
+        // from the start (step 16 swaps in its own).
+        ask.screenGrabber = { .failure(.denied) }
+        ask.screenGranted = { false }
         var clock = 100.0
         ask.now = { clock }
         ask.locale = { _ in Locale(identifier: "en_US") }
@@ -398,6 +402,9 @@ import PresenterCore
 
         prompts = []
         await recapSteps(ask, page, ears, standIn: recapStandIn, prompts: { prompts }, configure: { $0(&settings) })
+
+        prompts = []
+        await screenSteps(ask, page, ears, prompts: { prompts }, advance: { clock += $0 }, configure: { $0(&settings) })
 
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0

@@ -83,12 +83,22 @@ extension AskListener: AskEars {}
     var typing = false               // the follow-up field is open and the strip has the keyboard (AskController+Type.swift)
     var questionCard = false         // the card up holds only the field: it was opened with no answer card up
     var typedFromIdle = false        // the typed question came from the field-only card: it goes with no heard words
+    var screenTask: ScreenJob?       // the picture being taken for the listen now going (AskController+Screen.swift)
+    var screenSeq = 0                // which picture is current, so a late failure of an old one is ignored
+    var screenArmed = false          // the screen key began this press: the listen it starts takes a picture
+    var sentScreen: ScreenJob?       // the picture the Ask being sent carries, fixed at send() like sentHeard
+    var askedWithScreen = false      // the Ask being answered carried a picture: it is never the call's chat
+    var pressedAt = 0.0              // when the Ask or screen key last went down, for the hold that cancels
     var typedAt = 0.0                // the last key in the field (the page reports at most one a second), for the idle limit
 
     /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
     var locale: (PresenterSettings) async -> Locale = { await VoiceMode.languages(stored: $0.speechLocale).current }
     var onSend: (String) -> Void = { _ in }
+    /// Taking the picture and asking whether Screen Recording is allowed: replaced only by --ask-flow-check, which must
+    /// never capture the real screen.
+    var screenGrabber: @MainActor () async -> Result<ScreenShot, ScreenFailure> = { await ScreenCapture.capture() }
+    var screenGranted: () -> Bool = { ScreenPermission.granted }
 
     /// `ears`, `runner` and `recapRunner` are replaced only by --ask-flow-check; normal running holds one of each for its lifetime.
     init(controller: AskPage, voice: AskVoice, settings: @escaping () -> PresenterSettings,
@@ -165,8 +175,10 @@ extension AskListener: AskEars {}
         ears.stop()
         endAnswer()
         recapRunner.cancel()
+        dropScreen()
         AskChild.killAll()   // also a Settings connection check, which has its own runner
         ticker?.cancel(); ticker = nil
+        ScreenTempFile.sweep()   // a picture's temp file a killed Codex left behind
     }
 
     /// The page's web process died, or the page started again: Ask goes back to idle with the call tap and microphone

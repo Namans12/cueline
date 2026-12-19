@@ -89,13 +89,13 @@ func askTypeChecks() {
     }
 
     check("keys: Type a follow-up is appended at the end, Control-Option-T, and only offered with Ask") {
-        precondition(Action.allCases.map(\.rawValue) == ["toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history", "type"],
+        precondition(Action.allCases.map(\.rawValue) == ["toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history", "type", "askScreen"],
                      "global key ids are indices of allCases")
         let s = PresenterSettings()
         precondition(s.keys[.type] == "ctrl+opt+t" && s.combo(for: .type) == KeyCombo("ctrl+opt+t")! && KeyCombo("ctrl+opt+t")?.keyCode == 17)
         var seen = Set<String>()
         for a in Action.allCases { precondition(seen.insert(s.keys[a] ?? "").inserted, "\(a): two actions share a default key") }
-        precondition(Action.type.needsAsk && !Action.offered(askAvailable: false).contains(.type) && Action.offered(askAvailable: true).last == .type)
+        precondition(Action.type.needsAsk && !Action.offered(askAvailable: false).contains(.type) && Action.offered(askAvailable: true).dropLast().last == .type)
         let old = try JSONDecoder().decode(PresenterSettings.self, from: Data(#"{"keys":{"toggle":"ctrl+opt+p","history":"ctrl+opt+y"}}"#.utf8))
         precondition(old.keys[.type] == "ctrl+opt+t" && old.keys[.history] == "ctrl+opt+y", "an old settings file gets the new key")
     }

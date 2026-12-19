@@ -7,6 +7,7 @@ extension SettingsWindow {
         .toggle: "Pause or resume", .back: "Back a line", .forward: "Forward a line",
         .slower: "Slower", .faster: "Faster", .showHide: "Show or hide the strip",
         .ask: "Ask", .history: "Show last answer", .type: "Type a follow-up",
+        .askScreen: "Ask about my screen",
     ]
 
     func buildKeys() {

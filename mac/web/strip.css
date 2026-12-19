@@ -92,6 +92,8 @@ i.hear svg { display: block; width: 100%; height: 100%; }
 .at { font: 700 calc(var(--font) * .78)/1.3 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; }
 .ac { margin-left: auto; flex: none; padding: 4px 11px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
   color: var(--pill-ink); font: 600 11.5px/1 Inter, -apple-system, system-ui, sans-serif; }
+.atag { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bright); color: var(--ink);
+  font: 600 10.5px/1.2 Inter, -apple-system, system-ui, sans-serif; letter-spacing: .02em; }
 .an, .aq { font: italic 500 calc(var(--font) * .42)/1.4 Inter, -apple-system, system-ui, sans-serif; color: var(--note); }
 .aq { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
 .aa { font: 700 calc(var(--font) * .8 * var(--aa-scale, 1))/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; color: var(--ink); min-height: 0; overflow: hidden; }

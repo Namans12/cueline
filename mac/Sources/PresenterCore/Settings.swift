@@ -41,6 +41,8 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public var askInstructions = ""
     /// Where End Call and Write Recap saves a Markdown file. Nil (the default) writes no file: the recap shows on the strip only.
     public var askRecapFolder: String? = nil
+    /// Ask can send one picture of the screen under the mouse with the screen key. Off until the presenter turns it on.
+    public var askIncludeScreen = false
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
     public var recents: [LastScript] = []
@@ -50,13 +52,14 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         .toggle: "ctrl+opt+space", .back: "ctrl+opt+up", .forward: "ctrl+opt+down",
         .slower: "ctrl+opt+left", .faster: "ctrl+opt+right", .showHide: "ctrl+opt+h",
         .ask: "ctrl+opt+a", .history: "ctrl+opt+r", .type: "ctrl+opt+t",
+        .askScreen: "ctrl+opt+s",
     ]
     static let storageKey = "cueline.presenter.settings"
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, askRecapFolder, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, askRecapFolder, askIncludeScreen, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -83,6 +86,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         askInstructions = String(((try? c.decodeIfPresent(String.self, forKey: .askInstructions)) ?? askInstructions).prefix(AskPrompt.customLimit))
         let folder = (try? c.decodeIfPresent(String.self, forKey: .askRecapFolder)) ?? nil
         askRecapFolder = folder?.isEmpty == false ? folder : nil
+        askIncludeScreen = (try? c.decodeIfPresent(Bool.self, forKey: .askIncludeScreen)) ?? askIncludeScreen
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
         recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
@@ -110,10 +114,15 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encode(askMode, forKey: .askMode)
         try c.encode(askInstructions, forKey: .askInstructions)
         try c.encodeIfPresent(askRecapFolder, forKey: .askRecapFolder)
+        try c.encode(askIncludeScreen, forKey: .askIncludeScreen)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)
         try c.encode(recents, forKey: .recents)
     }
+
+    /// The screen key is registered: the switch is on and the chosen assistant can take a picture. With the switch off, or
+    /// with Antigravity, the key stays free for other apps.
+    public var screenKeyOn: Bool { askIncludeScreen && askAssistant.acceptsImage }
 
     /// The picked chat of each assistant. A broken entry or an unknown assistant is dropped; the rest stays.
     private static func decodeChats(_ c: KeyedDecodingContainer<CodingKeys>) -> [String: ChatRef] {

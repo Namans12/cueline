@@ -2,7 +2,7 @@ import AppKit
 
 MainActor.assumeIsolated {
     // Asks an assistant one question and prints the answer and timings:
-    // --ask-check "question" [--model sonnet] [--twice] [--second "question"] [--assistant claude|codex|antigravity] [--chat <id>] [--save] [--in-place]
+    // --ask-check "question" [--model sonnet] [--twice] [--second "question"] [--assistant claude|codex|antigravity] [--chat <id>] [--save] [--in-place] [--image <png or jpeg file>]
     // It comes first on purpose: no app object or window is made, so it runs as a plain command line tool.
     // Counts the chats each assistant lists for the picker (counts only, no titles): --chat-list-check
     if CommandLine.arguments.contains("--chat-list-check") {
@@ -15,7 +15,7 @@ MainActor.assumeIsolated {
     }
     if let i = CommandLine.arguments.firstIndex(of: "--ask-check") {
         guard let options = AskCheckOptions(CommandLine.arguments, at: i) else {
-            print("usage: --ask-check \"question\" [--model sonnet] [--twice] [--second \"question\"] [--assistant claude|codex|antigravity] [--chat <id>] [--save] [--in-place]")
+            print("usage: --ask-check \"question\" [--model sonnet] [--twice] [--second \"question\"] [--assistant claude|codex|antigravity] [--chat <id>] [--save] [--in-place] [--image <png or jpeg file>]")
             exit(1)
         }
         Task {

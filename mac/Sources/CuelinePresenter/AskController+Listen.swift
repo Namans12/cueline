@@ -6,6 +6,9 @@ extension AskController {
     func startListening() {
         listenSession += 1
         let session = listenSession
+        let screen = screenArmed   // the screen key began this press
+        dropScreen()               // a picture from an earlier listen is not this one's
+        if screen { startScreen() }
         note = ""
         heardCallSent = false
         heard = AskTranscript()

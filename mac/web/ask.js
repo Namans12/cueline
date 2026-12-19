@@ -139,6 +139,7 @@
     if (a.state === 'listening' || a.state === 'thinking') {
       const word = a.state === 'listening' ? 'Listening' : 'Thinking';
       return `<div data-k="ask" class="askcard ${a.state}"><div class="ah">${icon(a)}<span class="at">${word}</span>`
+        + (a.screen && a.state === 'listening' ? '<span class="atag">Screen</span>' : '')
         + `<span class="ac" data-act="askCancel">Cancel</span></div>${note}${renderChips(a)}</div>`;
     }
     if (a.state === 'answer' && a.typeCard && a.types) {   // opened by the Type a follow-up key with no answer up
@@ -270,16 +271,18 @@
   }
 
   /** What Ask is doing, as the app last said: { available, hearing, presets, pages, types, state, note, question, answer,
-   *  history, input, typeCard }.
+   *  history, input, typeCard, screen }.
    *  `pages`: the app pages through the call's answers, so the pace keys do that under a finished answer card with 2 or more answers.
    *  `history`: `{ index, count }` of the answer shown, only when the app sent it (see historyOf).
    *  `types`: the app takes typed follow-ups (configure `typing: true`; Windows never sends it, so nothing shows there).
    *  `input`: the follow-up field is open on this answer card. `typeCard`: the card holds only the field.
-   *  `recap`: the card is the recap at the call's end (the app sends it only then; no chips on it). */
+   *  `recap`: the card is the recap at the call's end (the app sends it only then; no chips on it).
+   *  `screen`: the listening card has a picture of the screen waiting to go with the Ask (a small "Screen" tag; the app sends
+   *  it only then, so a host that never sends it, Windows, shows nothing). */
   function createAskState() {
     // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
     let v = { available: false, hearing: 'caller', presets: false, pages: false, types: false, state: 'idle', note: '', question: '', answer: '',
-      history: null, input: false, typeCard: false, recap: false, part: -1 };
+      history: null, input: false, typeCard: false, recap: false, screen: false, part: -1 };
     const self = {
       configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true, pages: o.history === true, types: o.typing === true }); },
       set(o) {
@@ -293,7 +296,7 @@
         const same = s === 'answer' && v.state === 'answer' && text('question') === v.question && sameEntry;
         v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer'),
           history, input: s === 'answer' && o.input === true, typeCard: s === 'answer' && o.typeCard === true,
-          recap: s === 'answer' && o.recap === true, part: same ? v.part : -1 });
+          recap: s === 'answer' && o.recap === true, screen: s === 'listening' && o.screen === true, part: same ? v.part : -1 });
       },
       /** The arrow keys on an answer: `dir` +1 lights the next part (the first, at the start), -1 the one before.
        *  It never goes past either end and never closes the card. False when there is no answer to move in. */

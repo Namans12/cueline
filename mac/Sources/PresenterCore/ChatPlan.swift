@@ -74,6 +74,18 @@ public struct ChatPlan: Equatable, Sendable {
                         folder: nil, includeEarlier: true, excerptOf: nil)
     }
 
+    /// The plan for an Ask that carries a screen picture. A picture must never be written into a chat that is kept, so:
+    /// it is never saved or named; a continuation of a chat itself (the call's own saved chat, or a picked chat
+    /// continued in place) becomes a plain Ask with the call's earlier exchanges sent as text; and a copy stays a copy
+    /// (Claude's text excerpt of the picked chat, Codex's fork, which is ephemeral because `save` is false). It is never
+    /// the call's chat: the app does not report it to `CallChats`.
+    public func forScreen() -> ChatPlan {
+        if continueId != nil, !fork {
+            return ChatPlan(continueId: nil, fork: false, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: nil)
+        }
+        return ChatPlan(continueId: continueId, fork: fork, save: false, name: nil, folder: folder, includeEarlier: true, excerptOf: excerptOf)
+    }
+
     /// "Cueline call, 12 Dec 14:05" for a chat Claude keeps; the others name their own chats.
     static func name(_ assistant: Assistant, _ now: Date) -> String? {
         guard assistant == .claude else { return nil }

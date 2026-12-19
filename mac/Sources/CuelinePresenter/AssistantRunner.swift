@@ -10,6 +10,10 @@ final class AssistantRunner {
     private var current: AskRun?
     /// The rules of the latest `ask`, so --ask-flow-check can see that a mode's rules reached the runner.
     private(set) var lastRules: String?
+    /// The arguments and the size of the stdin data of the latest run, so --ask-flow-check can see that a screen picture
+    /// went along (the size only: the picture itself is never kept).
+    private(set) var lastArguments: [String] = []
+    private(set) var lastInputSize = 0
     private var timer: Task<Void, Never>?
 
     /// `override` swaps Claude's binary and is only for `--ask-check` and `--ask-flow-check`; normal running always
@@ -73,9 +77,11 @@ final class AssistantRunner {
     /// `.session(id)` arrives once, as the assistant reports its chat. `askModel` is "haiku" (Faster) or "sonnet".
     /// `rules` is the system text for this Ask (the mode and the presenter's own instructions are in it); the default is
     /// the plain rules, for a connection test and the checks. `timeout` is the limit in seconds when it is not the
-    /// assistant's usual one (the recap runs on its own runner with a longer one).
+    /// assistant's usual one (the recap runs on its own runner with a longer one). `screen` is a picture of the screen:
+    /// Claude gets it inside stdin, Codex through a temp file that is deleted when the run ends, Antigravity cannot take
+    /// one and it is left out. The caller has already made `plan` and `rules` for a screen Ask (`ChatPlan.forScreen`).
     func ask(user: String, assistant: Assistant = .claude, askModel: String, plan: ChatPlan = .plain,
-             rules: String = AskPrompt.rules, timeout: Int? = nil) -> AsyncStream<ClaudeEvent> {
+             rules: String = AskPrompt.rules, timeout: Int? = nil, screen: ScreenShot? = nil) -> AsyncStream<ClaudeEvent> {
         cancel()
         lastRules = rules
         let (stream, continuation) = AsyncStream<ClaudeEvent>.makeStream()
@@ -86,7 +92,7 @@ final class AssistantRunner {
             try? await Task.sleep(for: .seconds(run.timeoutSeconds))
             if !Task.isCancelled { run.timeOut() }
         }
-        Task { await start(run, user: user, askModel: askModel, plan: plan, rules: rules) }
+        Task { await start(run, user: user, askModel: askModel, plan: plan, rules: rules, screen: screen) }
         return stream
     }
 
@@ -102,7 +108,7 @@ final class AssistantRunner {
         return await Self.find(assistant)
     }
 
-    private func start(_ run: AskRun, user: String, askModel: String, plan: ChatPlan, rules: String) async {
+    private func start(_ run: AskRun, user: String, askModel: String, plan: ChatPlan, rules: String, screen: ScreenShot?) async {
         let assistant = run.assistant
         guard let url = await resolve(assistant) else { run.fail(.notInstalled); return }
         let home = NSHomeDirectory()
@@ -111,15 +117,29 @@ final class AssistantRunner {
         try? fm.createDirectory(atPath: askFolder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: askFolder)
 
-        let prompt = assistant.stdinText(rules: rules, user: user)
+        // The picture: inside stdin for Claude, a temp file for Codex that the run deletes when it ends.
+        var attachment = ScreenAttachment.none
+        if let screen, assistant.acceptsImage {
+            if assistant == .claude { attachment = .stdin } else if let path = ScreenTempFile.write(screen, folder: askFolder) {
+                attachment = .file(path)
+                run.keep(tempFile: path)
+            } else {
+                run.fail(.other("Could not prepare the screen picture")); return
+            }
+        }
+        let input = assistant.stdinData(rules: rules, user: user, screen: attachment == .stdin ? screen : nil)
+        let arguments = assistant.arguments(plan: plan, askModel: askModel, rules: rules, prompt: user, timeout: run.timeoutSeconds,
+                                            screen: attachment)
+        lastArguments = arguments
+        lastInputSize = input?.count ?? 0
         let spec = AskChild.Spec(
             path: url.path,
-            arguments: assistant.arguments(plan: plan, askModel: askModel, rules: rules, prompt: user, timeout: run.timeoutSeconds),
+            arguments: arguments,
             environment: assistant.environment(from: ProcessInfo.processInfo.environment, home: home,
                                                binaryFolder: url.deletingLastPathComponent().path),
             directory: plan.folder ?? askFolder,   // Claude resumes a picked chat in its own folder
-            input: prompt.map { Data($0.utf8) })
-        guard let pipes = run.launch(spec) else { return }
+            input: input)
+        guard let pipes = run.launch(spec) else { run.removeTempFile(); return }
 
         if let data = spec.input, let writer = pipes.input {
             Thread.detachNewThread {

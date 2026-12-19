@@ -277,6 +277,49 @@ You should see:
 
 Windows: not yet. The Windows page never shows "Recap" cards; the menu item and the settings row are Mac only for now.
 
+## 13. Ask about my screen
+
+Needs macOS 26, Claude Code or Codex signed in (check 1), and a script. A second display helps for step 6. The screen picture shows other windows and notifications on that screen, so close anything private first. You grant the permission yourself; nothing here can be done without a real screen.
+
+1. Open Settings, Ask. Find "Screen" with "Ask can include my screen" unticked, and read its note. Choose Antigravity as the assistant, then Claude Code again.
+2. With the switch off, press Control-Option-S in TextEdit.
+3. Tick "Ask can include my screen". macOS asks for Screen Recording. Allow it (System Settings, Privacy & Security, Screen Recording, switch Cueline on), then quit Cueline from the menu and open it again. Every rebuild loses this permission (the build is signed ad hoc, so each one looks like a new app): after `./mac/build.sh`, select the old Cueline row in that list, press the minus button, add the new `mac/build/Cueline.app` with the plus button, switch it on, and open Cueline again.
+4. Open a browser page with a big, obvious word on it and put the mouse over it. Press Control-Option-S. Let the caller say (or play) "What is the big word on my screen?" and press Control-Option-S again.
+5. Leave Settings open on the same screen and repeat step 4.
+6. With two displays, repeat step 4 with the mouse on the second display, then on the first.
+7. Press the Ask key (Control-Option-A, not the screen key) and ask something plain.
+8. Press Control-Option-S, let the caller say a claim, and tap the Fact check chip on the listening card.
+9. On that answer card tap Sum up, then press Control-Option-T and type a follow-up about the screen.
+10. Press Control-Option-S, then hold it for about a second. Then press the Ask key and ask something plain.
+11. Remove Cueline from Screen Recording (or rebuild so the grant is lost), then press Control-Option-S. Look at Settings, Ask.
+12. Tick "Save calls as chats". Ask one plain question, one with Control-Option-S, then one more plain question. Copy the command Settings shows under "This call is saved." and run it in Terminal. With Claude Code, also run `grep -l '"type":"image"' ~/.claude/projects/*/*.jsonl` (add the folder of the call's chat if it is not there).
+13. With Codex as the assistant, ask with the screen key. While the answer is arriving run `ls -l ~/Library/Application\ Support/Cueline/ask`, and again when it is done.
+14. Press Control-Option-S, then tick the switch off in Settings, then press the Ask key to send.
+15. Press Control-Option-S, wait until you see the listening card, then in Settings choose Antigravity as the assistant. Press Control-Option-S. Choose Claude Code again.
+16. After a screen Ask, choose End Call and Write Recap.
+17. Developer check, no screen involved: make any picture with the words TEST 42 on it (a generated one, not a screenshot) and run `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --ask-check "What text is in the image?" --image <file>` once with `--assistant codex` and once without. Delete the picture afterwards.
+
+You should see:
+- (1) the switch off by default and a note that says one picture of the screen under your mouse is sent, only when you use the screen key, to your own Claude Code, with the words heard and your script lines, that Cueline's own windows are not in it and nothing is saved. With Antigravity the switch is greyed out and the note says "Antigravity can't take pictures.";
+- (2) nothing from Cueline: the key is not registered while the switch is off;
+- (3) the permission prompt. With the switch on and no permission, Settings shows an orange line and an "Open Screen Recording Settings" button;
+- (4) the listening card with a small "Screen" tag next to "Listening", then an answer card whose question line starts with "Screen: " and whose answer is about that word;
+- (5) the answer never mentions Settings or the strip: Cueline's own windows are not in the picture;
+- (6) the answer is about the display the mouse was on each time;
+- (7) no "Screen" tag, and an answer that does not talk about a screen;
+- (8) the answer card says "Screen: Fact check" and the check can use what is on the screen;
+- (9) no picture for the Sum up answer and the typed follow-up (neither says "Screen: " and neither describes the screen);
+- (10) the hold cancels and the card closes; the next Ask has no tag;
+- (11) the card "Cueline can't see your screen. Allow Screen Recording in System Settings, then try again.", no listening, nothing sent. Settings shows the orange permission line;
+- (12) the saved chat holds the two plain questions and not the screen one, and `grep` prints no file for the image;
+- (13) one file `screen-<id>.jpg` with `-rw-------` while Codex runs, and none afterwards;
+- (14) the Ask goes out as an ordinary one (no picture) and the pill says "No screen picture sent: Ask can include my screen is off.". Control-Option-S now does nothing in Cueline;
+- (15) the second press does nothing and the pill says "Antigravity can't take pictures."; with the key let go, other apps get Control-Option-S;
+- (16) the question appears in the recap as asked, without "Screen: ", and nothing says a picture was sent;
+- (17) the answer "TEST 42" for both; with Codex the line "temp files in the ask folder once the run ended: 0".
+
+Windows: not yet. The Windows page ignores the `screen` flag; the key, the capture and the Settings row are Mac only for now.
+
 ## Things worth telling the next agent
 
 - If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.

@@ -8,6 +8,7 @@ extension AskController {
 
     func keyDown() {
         guard available, !recapRefuses(), keys.down(at: now()) else { return }
+        pressedAt = now()
         event(.keyDown(now()))
     }
 
@@ -23,6 +24,7 @@ extension AskController {
         perform(flow.handle(e, playbackWasRunning: resume && playback.wasRunning))
         switch flow.state {
         case .idle:
+            dropScreen()
             playback.end()
             endAnswer()
             shown = nil
@@ -37,7 +39,10 @@ extension AskController {
             history.stopViewing()
             recorded = false
             startTicker()
-        case .thinking, .answer, .error:
+        case .thinking:
+            startTicker()
+        case .answer, .error:
+            dropScreen()   // a picture is for the listen that took it: a card or an error never keeps it
             startTicker()
         }
         // The field lives only on an answer card: any other state (a send, a new Ask, a close) ends typing.

@@ -89,10 +89,11 @@ extension AppDelegate {
             callChat: { [weak self] in self?.ask?.currentCallChat }))
     }
 
-    /// The keys to register: every action's own combo, but no Ask key where Ask is not available, and no action whose
-    /// combo an earlier action already has (Settings says which one it shares with).
+    /// The keys to register: every action's own combo, but no Ask key where Ask is not available, no screen key unless the
+    /// switch is on and the assistant can take a picture, and no action whose combo an earlier action already has
+    /// (Settings says which one it shares with).
     func keyCombos() -> [Action: KeyCombo] {
-        let actions = Action.offered(askAvailable: AskController.supported)
+        let actions = Action.offered(askAvailable: AskController.supported).filter { $0 != .askScreen || settings.screenKeyOn }
         let shared = settings.keyConflicts(in: actions)
         return Dictionary(uniqueKeysWithValues: actions.filter { shared[$0] == nil }.map { ($0, settings.combo(for: $0)) })
     }

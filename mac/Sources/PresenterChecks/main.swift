@@ -330,6 +330,7 @@ askPresetChecks()
 askModeChecks()
 askTypeChecks()
 recapChecks()
+screenChecks()
 chatExcerptChecks()
 
 pluginChecks()

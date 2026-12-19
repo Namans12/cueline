@@ -118,6 +118,7 @@ extension SettingsWindow {
         chatRows.checking = nil
         connectButton.isEnabled = true
         chatRows.sentNote.stringValue = Self.sentNote(for: a)
+        refreshScreen()
         lookForAssistant()
         loadChats()
         refreshCallLine()

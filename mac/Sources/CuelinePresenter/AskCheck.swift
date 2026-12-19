@@ -11,9 +11,12 @@ struct AskCheckOptions {
     var save = false
     var inPlace = false
     var twice = false
+    /// A picture file (PNG or JPEG) to send with the question, as a screen Ask does. Developer flag: it sends whatever
+    /// file it is given, and never takes a picture itself.
+    var image: String?
 
     /// `--ask-check "<question>" [--model sonnet] [--twice] [--second "<question>"] [--assistant claude|codex|antigravity]
-    /// [--chat <id>] [--save] [--in-place]`; nil if the question is missing or a value is not understood.
+    /// [--chat <id>] [--save] [--in-place] [--image <file>]`; nil if the question is missing or a value is not understood.
     init?(_ args: [String], at i: Int) {
         guard i + 1 < args.count else { return nil }
         func value(_ flag: String) -> String? { args.firstIndex(of: flag).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } }
@@ -28,7 +31,21 @@ struct AskCheckOptions {
         save = args.contains("--save")
         inPlace = args.contains("--in-place")
         twice = args.contains("--twice")
+        image = value("--image")
     }
+}
+
+/// "image/png" or "image/jpeg" by the file's first bytes; nil for anything else.
+private func imageType(_ data: Data) -> String? {
+    if data.starts(with: [0x89, 0x50, 0x4E, 0x47]) { return "image/png" }
+    if data.starts(with: [0xFF, 0xD8, 0xFF]) { return "image/jpeg" }
+    return nil
+}
+
+/// How many `screen-*` temp files are in the ask folder (a run deletes its own when it ends).
+private func screenFilesLeft() -> Int {
+    let names = (try? FileManager.default.contentsOfDirectory(atPath: ScreenTempFile.folder)) ?? []
+    return names.filter { $0.hasPrefix("screen-") && ($0.hasSuffix(".jpg") || $0.hasSuffix(".png")) }.count
 }
 
 extension AssistantRunner {
@@ -49,11 +66,24 @@ extension AssistantRunner {
         }
         var calls = CallChats()
         var allAnswered = true
+        // The picture of a screen Ask, from a file given on the command line (never a capture).
+        var shot: ScreenShot?
+        if let path = options.image {
+            guard let data = FileManager.default.contents(atPath: path), let type = imageType(data) else {
+                print("cannot read a PNG or JPEG at \(path)")
+                return false
+            }
+            guard assistant.acceptsImage else { print(ScreenAsk.antigravityNote); return false }
+            shot = ScreenShot(data: data, mediaType: type, width: 0, height: 0)
+            print("image: \((path as NSString).lastPathComponent) (\(data.count) bytes, \(type))")
+        }
         let runs = options.twice || env != nil ? 2 : 1
         for n in 1...runs {
             let question = n == 2 ? (options.second ?? options.question) : options.question
-            let plan = calls.plan(assistant: assistant, picked: picked, save: options.save, inPlace: options.inPlace,
+            var plan = calls.plan(assistant: assistant, picked: picked, save: options.save, inPlace: options.inPlace,
                                   folderExists: { FileManager.default.fileExists(atPath: $0) }, now: Date())
+            let callPlan = plan
+            if shot != nil { plan = plan.forScreen() }   // a picture is never written into a kept chat
             print("--- ask \(n) (\(assistant.shortName), model \(options.model))")
             // A Claude copy gets the picked chat's recent conversation as text, as the app does.
             var excerpt: String?
@@ -77,11 +107,12 @@ extension AssistantRunner {
             var answer = AskAnswer()
             let id = answer.begin()
             var outcome = AskAnswer.Outcome.ignore
-            let prompt = excerpt.map {
-                AskPrompt.user(heard: "Them: \(question)", script: ScriptContext(title: "", section: "", lines: [], current: 0),
-                               pickedChat: $0)
-            } ?? question
-            for await event in runner.ask(user: prompt, assistant: assistant, askModel: options.model, plan: plan) {
+            let prompt = excerpt != nil || shot != nil
+                ? AskPrompt.user(heard: "Them: \(question)", script: ScriptContext(title: "", section: "", lines: [], current: 0),
+                                 pickedChat: excerpt, screenAttached: shot != nil)
+                : question
+            let rules = AskPrompt.rules(mode: .general, custom: "", screen: shot != nil)
+            for await event in runner.ask(user: prompt, assistant: assistant, askModel: options.model, plan: plan, rules: rules, screen: shot) {
                 if case .text = event, first == nil { first = Date().timeIntervalSince(start) }
                 if case .session(let s) = event { session = s }
                 let o = answer.take(event, for: id, assistant: assistant)
@@ -91,7 +122,15 @@ extension AssistantRunner {
             if answer.stoppedToolCall { print("tool call stopped") }
             let secs = { (t: Double?) in t.map { String(format: "%.2f s", $0) } ?? "none" }
             print("session: \(session ?? "none")")
-            calls.finished(outcome, session: session, plan: plan)
+            if shot == nil { calls.finished(outcome, session: session, plan: callPlan) }   // a screen Ask is never the call's chat
+            if shot != nil {
+                let attached = runner.lastArguments.contains("--input-format") ? "inside stdin (stream-json)"
+                    : runner.lastArguments.contains { $0.hasPrefix("--image=") } ? "as a temp file (--image)" : "NOT ATTACHED"
+                // The run deletes its own file when the process has exited, a moment after the answer: wait for that.
+                var left = screenFilesLeft()
+                for _ in 0..<50 where left > 0 { try? await Task.sleep(for: .milliseconds(100)); left = screenFilesLeft() }
+                print("picture: \(attached); temp files in the ask folder once the run ended: \(left)")
+            }
             switch outcome {
             case .done(let text): print("answer: \(text)")
             case .cutOff(let text): print("answer: \(text)")

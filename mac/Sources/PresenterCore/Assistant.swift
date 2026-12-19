@@ -21,6 +21,10 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Whether this assistant can be given a picture in a non-interactive run with every tool off: Claude Code through
+    /// stream-json on stdin, Codex through `--image`. Antigravity has no way (its stream input takes text only).
+    public var acceptsImage: Bool { self != .antigravity }
+
     /// The command's file name.
     public var binaryName: String {
         switch self {
@@ -91,6 +95,26 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// What goes on stdin, as bytes. Claude with a screen picture gets one stream-json line (`--input-format stream-json`):
+    /// the picture as a base64 image block, then the text block (`user`), one line ending in a new line. Every other case
+    /// is `stdinText` as UTF-8, so a picture given to Codex (a file) or Antigravity (none) changes nothing here.
+    public func stdinData(rules: String, user: String, screen: ScreenShot?) -> Data? {
+        if self == .claude, let screen { return Self.claudeImageLine(user: user, screen: screen) }
+        return stdinText(rules: rules, user: user).map { Data($0.utf8) }
+    }
+
+    /// `{"type":"user","message":{"role":"user","content":[image, text]}}` and a new line. Built with JSONSerialization,
+    /// so a new line or quote inside the text is escaped and the line stays one line.
+    static func claudeImageLine(user: String, screen: ScreenShot) -> Data {
+        let image: [String: Any] = ["type": "image",
+                                    "source": ["type": "base64", "media_type": screen.mediaType, "data": screen.data.base64EncodedString()]]
+        let text: [String: Any] = ["type": "text", "text": user]
+        let line: [String: Any] = ["type": "user", "message": ["role": "user", "content": [image, text]]]
+        var out = (try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
+        out.append(10)
+        return out
+    }
+
     static func withRules(_ rules: String, _ user: String) -> String { "Instructions:\n" + rules + "\n\n" + user }
 
     /// Codex answers only, as Claude does with `--tools ""`: the user's own config.toml (MCP servers, notify hooks) and
@@ -111,8 +135,11 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
 
     /// The whole argument list (every flag its own argument, no shell). `prompt` is the user text; only Antigravity
     /// takes it as an argument. `timeout` is how many seconds the run may take when it is not this assistant's usual
-    /// `timeoutSeconds` (the recap); only Antigravity has a flag for it.
-    public func arguments(plan: ChatPlan, askModel: String, rules: String, prompt: String, timeout: Int? = nil) -> [String] {
+    /// `timeoutSeconds` (the recap); only Antigravity has a flag for it. `screen`: how a picture goes along (see
+    /// `ScreenAttachment`): Claude adds `--input-format stream-json` for `.stdin`, Codex adds `--image=<file>` for `.file`
+    /// (the `=` form, so the final `-` is never read as another file), Antigravity ignores it. `.none` changes nothing.
+    public func arguments(plan: ChatPlan, askModel: String, rules: String, prompt: String, timeout: Int? = nil,
+                          screen: ScreenAttachment = .none) -> [String] {
         let model = modelArguments(askModel: askModel)
         switch self {
         case .claude:
@@ -123,13 +150,15 @@ public enum Assistant: String, Codable, CaseIterable, Sendable {
                 if plan.fork { chat.append("--fork-session") }
             }
             if let name = plan.name { chat += ["-n", name] }
-            return ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose"] + chat
+            let input = screen == .stdin ? ["--input-format", "stream-json"] : []
+            return ["-p"] + input + ["--output-format", "stream-json", "--include-partial-messages", "--verbose"] + chat
                 + ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--settings",
                    #"{"alwaysThinkingEnabled":false}"#] + model + ["--append-system-prompt", rules]
         case .codex:
             var args = ["exec", "--json", "--skip-git-repo-check", "-s", "read-only"] + Self.codexLockdown + model
             if !plan.save { args.append("--ephemeral") }
             if let id = plan.continueId { args += [plan.fork ? "fork" : "resume", id] }
+            if case .file(let path) = screen { args.append("--image=\(path)") }
             return args + ["-"]
         case .antigravity:
             var args = ["-p", Self.withRules(rules, prompt), "--output-format", "stream-json"] + model

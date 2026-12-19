@@ -32,7 +32,9 @@ extension AskController {
         var a: [String: Any]
         switch flow.state {
         case .idle: a = ["state": "idle"]
-        case .listening: a = ["state": "listening", "note": note]
+        case .listening:
+            a = ["state": "listening", "note": note]
+            if screenTask != nil { a["screen"] = true }   // the page shows a small "Screen" tag
         case .thinking: a = ["state": "thinking"]
         case .answer: a = answerCard()
         case .error(let message): a = ["state": "error", "note": message]

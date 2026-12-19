@@ -25,6 +25,9 @@ public struct AskFlow {
         /// A typed follow-up sent from an answer card: a new Ask without listening, like a chip. The typed text is always
         /// something to work from, so it never ends in the nothing heard error.
         case typed(Double)
+        /// A screen Ask that cannot go (no Screen Recording permission, or no picture could be taken): the error card, in
+        /// place of whatever was happening. Nothing is sent. Listening stops, and an answer still arriving is stopped.
+        case screenFailed(String)
     }
     public enum Effect: Equatable {
         case startListening, stopListening, send, cancelAnswer, pausePlayback, resumePlayback, note(String)
@@ -99,6 +102,15 @@ public struct AskFlow {
             switch state {
             case .answer, .error: state = .thinking(since: t); return [.cancelAnswer, .send]
             case .idle, .listening, .thinking: return []
+            }
+        case .screenFailed(let message):
+            let was = state
+            state = .error(message)
+            switch was {
+            case .idle: return [.pausePlayback]   // an error card pauses what runs, as any card does; its close gives it back
+            case .listening: return [.stopListening]
+            case .thinking: return [.cancelAnswer]
+            case .answer, .error: return []
             }
         case .pageRestarted:
             let was = state

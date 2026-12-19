@@ -17,6 +17,7 @@ import PresenterCore
     var typingBegun = 0, typingEnded = 0
     var lastInput = false        // the last card carried an open follow-up field
     var lastRecap = false        // the last card was the recap (the page leaves the chips off it)
+    var lastScreen = false       // the last card was a listening card with a picture waiting (the page shows a Screen tag)
     private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
     func set(mode: String, playing: Bool) {
@@ -49,6 +50,8 @@ import PresenterCore
             if a["typeCard"] as? Bool == true { line += " (type card)" }
             lastRecap = a["recap"] as? Bool == true
             if lastRecap { line += " (recap)" }
+            lastScreen = a["screen"] as? Bool == true
+            if lastScreen { line += " (screen)" }
             if lastInput { line += " input" }
             lastAsk = line
             lastHistory = (a["history"] as? [String: Int]).flatMap { h in h["index"].flatMap { i in h["count"].map { (i, $0) } } }

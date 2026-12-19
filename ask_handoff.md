@@ -21,7 +21,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - Run: `open mac/build/Cueline.app`.
   - Self-check: `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --self-check` (`level=499`, `sharingType=none`, `canBecomeKey=false` at rest, and a `typing:` line showing it is true only while a follow-up is typed).
 - **Checks:**
-  - `cd mac && swift run PresenterChecks`, which gives 256 ok (205 on 12 Dec; Tasks 0 to 4 and the Task 2 fix round of the 18 Dec round brought it to 256).
+  - `cd mac && swift run PresenterChecks`, which gives 270 ok (205 on 12 Dec; Tasks 0 to 5 and the Task 2 fix round of the 18 Dec round brought it to 270).
   - `for f in tests/*.test.js; do node "$f" || break; done`.
   - Real runs through `CuelinePresenter --ask-check "<question>" [--assistant codex|antigravity] [--save] [--twice] [--chat <id>] [--in-place]`.
 - **Windows:** `windows_prompt.md` is the prompt for the Windows agent. It now has a Part 4 that brings the 12 Dec work to Windows.
@@ -80,6 +80,13 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
   - No new page message: End Call is a menu item, so `AppDelegate.handle` and `P.ASK_ACTS` are unchanged.
   - Checks: PresenterChecks 256 ok (13 new, in `RecapChecks.swift`); `node --test tests/*.test.js` 20 files pass (`presenter-ask-recap.test.js` is new); the flow check has steps 15 to 15e (it makes its own recap stand-in in the temporary folder, `RecapStandIn`, and says "all ok"). Hand test: `docs/TESTING.md` section 12. Windows: `windows_prompt.md` Part 8.
   - Not done by hand yet: a real recap with each assistant, the menu item in the real menu bar, the folder chooser in the real Settings window, a recap into a saved chat that is then opened with `claude --resume`, and the time a long call's recap takes.
+
+- **Task 5: ask about my screen** (ruling R5, with the user's rulings on its open points).
+  - Core: `ScreenAsk.swift` (`ScreenShot`, `ScreenFailure`, `ScreenAttachment`, `ScreenFit.size` to 1600 px, `ScreenPick`, `ScreenAsk` with the failure text, the Antigravity note, `use(enabled:assistant:)` and `capturesOnPress`), `Assistant.acceptsImage` (Claude and Codex), `Assistant.stdinData` (Claude's one-line stream-json image and text), `arguments(... screen:)` (Claude `--input-format stream-json`, Codex `--image=<file>` before the final `-`), `ChatPlan.forScreen()`, `AskPrompt.rules(mode:custom:screen:)` and `user(... screenAttached:)`, `AskFlow`'s `screenFailed` event, `Action.askScreen` (appended last, `ctrl+opt+s`, Ask-only), `PresenterSettings.askIncludeScreen` and `screenKeyOn`.
+  - App: `ScreenCapture.swift` (ScreenCaptureKit `SCScreenshotManager`, Cueline excluded, the display under the mouse, JPEG 0.8, an 8 s limit; `ScreenPermission`; `ScreenTempFile` 0600 in the ask folder), `AskController+Screen.swift` (`screenKeyUp`, `startScreen`, `dropScreen`, `takeScreen`), `AssistantRunner.ask(... screen:)` (the Codex temp file is deleted when the run exits: `AskRun.keep(tempFile:)`), `SettingsScreen.swift`, the hot key registered only while `screenKeyOn`. The listening card gets `screen: true`; the page draws a "Screen" tag. The dev flag `--ask-check ... --image <png or jpeg>` sends a given file (never captures).
+  - Rulings applied: a chip on the screen listening card sends the picture; a typed follow-up and a chip on an answer card never do; the history and card question starts with "Screen: "; the recap's log keeps screen Asks as text only; the switch on and then Antigravity chosen unregisters the key and shows the note; the ad hoc signing loses the grant on each rebuild (documented, not fixed).
+  - Checks: PresenterChecks 270 ok (14 new, in `ScreenChecks.swift`); `node --test tests/*.test.js` 21 files pass (`presenter-ask-screen.test.js` is new); the flow check has step 16 to 16j (a stand-in grabber returns a made-up picture; no check ever captures the screen) and says "all ok". Real runs with a generated "TEST 42" picture (deleted afterwards): Claude haiku and Codex gpt-6-luna both answered "TEST 42". Hand test: `docs/TESTING.md` section 13. Windows: `windows_prompt.md` Part 9.
+  - Not done by hand yet: everything that needs the real screen and permission (the capture, the display under the mouse, Cueline's own windows being left out, the permission prompt and what a stale grant looks like, JPEG size and readability of small text at 1600 px), and a real screen Ask with each assistant.
 
 ## 2. The user's 6 Dec question and the answer, exactly as written (history)
 
