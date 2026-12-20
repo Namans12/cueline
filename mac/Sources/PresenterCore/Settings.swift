@@ -43,6 +43,9 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public var askRecapFolder: String? = nil
     /// Ask can send one picture of the screen under the mouse with the screen key. Off until the presenter turns it on.
     public var askIncludeScreen = false
+    /// Keep listening during a call: from the call's first Ask until End Call, a new script or quit, the call (and the
+    /// microphone, with the mic icon) is heard and turned into text on this Mac, kept in memory only. Off until turned on.
+    public var askKeepListening = false
     public var frame: [Double]? = nil
     public var lastScript: LastScript? = nil
     public var recents: [LastScript] = []
@@ -59,7 +62,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, askRecapFolder, askIncludeScreen, frame, lastScript, recents
+        case visible, theme, textSize, opacity, paperOpacity, defaultWpm, factor, keys, speechLocale, askHearing, askModel, askAssistant, askSaveChats, askChatInPlace, askChats, askMode, askInstructions, askRecapFolder, askIncludeScreen, askKeepListening, frame, lastScript, recents
     }
 
     public init(from decoder: Decoder) throws {
@@ -87,6 +90,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         let folder = (try? c.decodeIfPresent(String.self, forKey: .askRecapFolder)) ?? nil
         askRecapFolder = folder?.isEmpty == false ? folder : nil
         askIncludeScreen = (try? c.decodeIfPresent(Bool.self, forKey: .askIncludeScreen)) ?? askIncludeScreen
+        askKeepListening = (try? c.decodeIfPresent(Bool.self, forKey: .askKeepListening)) ?? askKeepListening
         frame = try c.decodeIfPresent([Double].self, forKey: .frame)
         lastScript = try c.decodeIfPresent(LastScript.self, forKey: .lastScript)
         recents = (try? c.decodeIfPresent([LastScript].self, forKey: .recents)) ?? []
@@ -115,6 +119,7 @@ public struct PresenterSettings: Codable, Equatable, Sendable {
         try c.encode(askInstructions, forKey: .askInstructions)
         try c.encodeIfPresent(askRecapFolder, forKey: .askRecapFolder)
         try c.encode(askIncludeScreen, forKey: .askIncludeScreen)
+        try c.encode(askKeepListening, forKey: .askKeepListening)
         try c.encodeIfPresent(frame, forKey: .frame)
         try c.encodeIfPresent(lastScript, forKey: .lastScript)
         try c.encode(recents, forKey: .recents)

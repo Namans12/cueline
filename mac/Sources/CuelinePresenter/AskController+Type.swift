@@ -45,8 +45,13 @@ extension AskController {
         typedFromIdle = questionCard   // a question asked from idle is not about the last words heard (ruling M1)
         questionCard = false
         request = req
-        reusesHeard = true   // nothing new is heard, so memory does not keep the last words a second time
+        // Keep listening: a follow-up on an answer card goes with the window of what was heard since. Otherwise nothing
+        // new is heard, so memory does not keep the last words a second time.
+        let window = typedFromIdle ? nil : syncLive()
+        reusesHeard = window?.isEmpty ?? true
+        liveHeard = window
         event(.typed(now()))
+        liveHeard = nil
     }
 
     /// Closes the field and gives the keyboard back: Escape, the idle limit, a click into another app, hiding the strip

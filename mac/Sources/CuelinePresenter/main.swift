@@ -47,6 +47,16 @@ MainActor.assumeIsolated {
         }
         dispatchMain()
     }
+    // Keep listening for N seconds, printing counts only (no words, no audio kept), to measure CPU: --live-soak 120
+    if let i = CommandLine.arguments.firstIndex(of: "--live-soak") {
+        let seconds = i + 1 < CommandLine.arguments.count ? Int(CommandLine.arguments[i + 1]) ?? 120 : 120
+        Task {
+            if #available(macOS 26, *) { await AskListener.liveSoak(seconds: seconds) } else { print("Ask needs macOS 26 or later") }
+            fflush(stdout)
+            _exit(0)
+        }
+        dispatchMain()
+    }
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate

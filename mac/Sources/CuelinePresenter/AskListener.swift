@@ -4,27 +4,39 @@ import PresenterCore
 /// What Ask hears while it listens: the call (the system audio tap, "Them") and, with the mic icon only, the
 /// microphone ("Me"), each through its own on-device speech session (macOS 26 and later). Every word stays on this
 /// Mac and in memory. Each session's whole running text goes to `AskTranscript`, with times in seconds since `start`.
+/// With Keep listening it runs on for the whole call (AskListener+Live.swift).
 @MainActor final class AskListener {
     var onUpdate: (AskTranscript) -> Void = { _ in }
     var onNote: (String) -> Void = { _ in }
+    /// Keep listening: a session or the audio stopped while it ran (LiveListener retries).
+    var onLiveFailed: () -> Void = {}
 
-    private(set) var transcript = AskTranscript()
+    // Internal, not private, so AskListener+Live.swift can use them; nothing outside the listener touches them.
+    var transcript = AskTranscript()
     /// The microphone was opened at some point since `start` (for --hear-check).
     private(set) var micOpened = false
 
-    private var hearing = Hearing.callerAndMe
+    var hearing = Hearing.callerAndMe
     private var locale = Locale.current
-    private var running = false
-    private var micDropped = false      // switched to the caller icon while listening: no mic until the next start
-    private var generation = 0          // bumped by stop: an older start still waiting gives up
+    var running = false
+    var micDropped = false              // switched to the caller icon while listening: no mic until the next start
+    var generation = 0                  // bumped by stop: an older start still waiting gives up
     private var micGeneration = 0       // bumped whenever the mic closes: a mic start still waiting gives up
-    private var startedAt = 0.0
-    private var them = AskRunning()
-    private var me = AskRunning()
+    var startedAt = 0.0
+    var them = AskRunning()
+    var me = AskRunning()
 
-    private var call: SpeechSession?
-    private var tap: CallAudioTap?
-    private var mic: SpeechSession?
+    // Keep listening (AskListener+Live.swift): the listen goes on until stopLive, cut into chunks in silence.
+    var live = false
+    var callTranscript = CallTranscript()   // the call's earlier chunks, in memory only
+    var lastAskedAt: Double?                // when the previous Ask was sent from the window (uptime)
+    var lastChangeAt = 0.0                  // when either running text last changed (uptime), to cut only in a pause
+    var rotation: Task<Void, Never>?
+    var rotations = 0                       // chunks cut so far (for --live-soak)
+
+    var call: SpeechSession?
+    var tap: CallAudioTap?
+    var mic: SpeechSession?
     private var engine: AVAudioEngine?
     private var configObserver: NSObjectProtocol?
     private var reopens: [Double] = []      // when the mic engine was last reopened, to stop a loop
@@ -66,8 +78,14 @@ import PresenterCore
             closeMic()
             me = AskRunning()
             transcript.dropMe()
+            if live { callTranscript.dropMe() }   // the caller icon forgets everything the microphone heard this call
             onUpdate(transcript)
         case .callerAndMe:
+            if live, micDropped {
+                // Keep listening runs all call: a fresh chunk (its microphone words are no longer ignored) and the mic opens.
+                rotate()
+                micDropped = false
+            }
             if !micDropped, #available(macOS 26, *) {
                 let gen = generation
                 Task { await startMic(gen) }
@@ -75,19 +93,22 @@ import PresenterCore
         }
     }
 
-    /// Stops the call tap, the microphone and both sessions, and gives what was heard. Safe to call again.
+    /// Stops the call tap, the microphone and both sessions, and gives what was heard. Safe to call again. While Keep
+    /// listening runs, the chunk being heard goes into the call's transcript first and the listen ends.
     @discardableResult func stop() -> AskTranscript {
         generation += 1
         running = false
         closeMic()
         closeCall()
-        return transcript
+        let heard = transcript
+        if live { endLive() }
+        return heard
     }
 
     // MARK: sessions
 
     @available(macOS 26, *)
-    private func startCall(_ gen: Int) async -> Bool {
+    func startCall(_ gen: Int) async -> Bool {
         let s = session(.them, gen: gen, micGen: micGeneration)
         let sink = AudioSink()
         call = s
@@ -150,12 +171,24 @@ import PresenterCore
     }
 
     private func heard(_ who: Speaker, _ text: String) {
-        let at = ProcessInfo.processInfo.systemUptime - startedAt
+        let now = ProcessInfo.processInfo.systemUptime
+        let at = now - startedAt
         switch who {
-        case .them: them.update(text); transcript.update(.them, running: them.text, at: at)
-        case .me: me.update(text); transcript.update(.me, running: me.text, at: at)
+        case .them:
+            let before = them.text
+            them.update(text)
+            let after = them.text
+            if after != before { lastChangeAt = now }
+            transcript.update(.them, running: after, at: at)
+        case .me:
+            let before = me.text
+            me.update(text)
+            let after = me.text
+            if after != before { lastChangeAt = now }
+            transcript.update(.me, running: after, at: at)
         }
-        onUpdate(transcript)
+        // While Keep listening runs nobody reads the running transcript until a press, so it is not handed on.
+        if !live { onUpdate(transcript) }
     }
 
     /// A session began a new transcript: keep what it said before in front.
@@ -164,6 +197,12 @@ import PresenterCore
     }
 
     private func failed(_ who: Speaker, _ st: VoiceStatus) {
+        if live {
+            // Keep listening: the whole listener stops and LiveListener tries again; its note says so if it gives up.
+            speechLog.error("Ask keep listening: \(who == .them ? "call" : "mic", privacy: .public) session stopped")
+            onLiveFailed()
+            return
+        }
         if who == .them {
             closeCall()
             onNote(mic == nil ? "Can't hear the call" : "Can't hear the call, using your microphone")
@@ -173,7 +212,7 @@ import PresenterCore
         }
     }
 
-    private func closeCall() {
+    func closeCall() {
         tap?.stop()
         tap = nil
         callSink?.set(nil)
@@ -223,7 +262,7 @@ import PresenterCore
         engine = nil
     }
 
-    private func closeMic() {
+    func closeMic() {
         micGeneration += 1
         closeEngine()
         micSink?.set(nil)

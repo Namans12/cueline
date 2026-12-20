@@ -14,7 +14,7 @@ extension AskController {
 
     func keyUp() {
         guard available, keys.up() else { return }
-        event(.keyUp(now()))
+        pressed(.keyUp(now()))
     }
 
     // MARK: the flow
@@ -63,6 +63,7 @@ extension AskController {
                 listenSession += 1
                 heard = ears.stop()
                 if heard.hasWords { lastHeard = heard.text }
+            case .keepListening: keepListeningOn()
             case .send: send()
             case .cancelAnswer: endAnswer()
             case .note(let text): show(note: text)

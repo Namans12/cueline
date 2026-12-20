@@ -30,6 +30,22 @@ extension AskPage {
     func start(hearing: Hearing, locale: Locale) async
     func setHearing(_ h: Hearing)
     @discardableResult func stop() -> AskTranscript
+
+    // Keep listening (AskListener+Live.swift, AskController+Live.swift)
+    var onLiveFailed: () -> Void { get set }
+    /// The listen running now carries on for the call; true when the call is heard.
+    func goLive() -> Bool
+    /// Starts listening afresh for the call; true when the call is heard.
+    func startLive(hearing: Hearing, locale: Locale) async -> Bool
+    func stopLive()
+    /// An Ask was sent from the window now.
+    func markAsked()
+    /// What one press sends (`AskWindow`).
+    func recent() -> String
+    /// The call's words for the recap, newest kept.
+    func callText(budget: Int) -> String
+    var callHasWords: Bool { get }
+    func clearCall()
 }
 
 extension StripController: AskPage {}
@@ -49,6 +65,7 @@ extension AskListener: AskEars {}
     let ears: AskEars
     let runner: AssistantRunner
     let recapRunner: AssistantRunner   // the recap's own: a recap must never cancel an Ask, nor an Ask the recap
+    let live = LiveListener()          // Keep listening's background state (AskController+Live.swift)
 
     var flow = AskFlow()
     var playback = AskPlayback()
@@ -90,6 +107,9 @@ extension AskListener: AskEars {}
     var askedWithScreen = false      // the Ask being answered carried a picture: it is never the call's chat
     var pressedAt = 0.0              // when the Ask or screen key last went down, for the hold that cancels
     var typedAt = 0.0                // the last key in the field (the page reports at most one a second), for the idle limit
+    var liveHeard: String?           // Keep listening: the window this press or chip sends, read once by send()
+    /// Keep listening went on or off: the menu bar's dot (AppDelegate).
+    var onLiveChange: (Bool) -> Void = { _ in }
 
     /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
@@ -113,6 +133,7 @@ extension AskListener: AskEars {}
         self.recapRunner = recapRunner
         ears.onUpdate = { [weak self] in self?.heardUpdate($0) }
         ears.onNote = { [weak self] in self?.show(note: $0) }
+        wireLive()
     }
 
     /// Ask needs macOS 26 or later (on-device speech for the call and the system audio tap).
@@ -136,12 +157,13 @@ extension AskListener: AskEars {}
         guard s.askHearing != h else { return }
         s.askHearing = h
         setSettings(s)
-        if case .listening = flow.state { ears.setHearing(h) }
+        if case .listening = flow.state { ears.setHearing(h) } else if live.engaged { ears.setHearing(h) }
     }
 
     /// Another script was loaded: a new call, so the earlier exchanges and the call's chat are forgotten (a page
     /// restart keeps them).
     func scriptLoaded() {
+        endKeepListening()   // Keep listening is for one call: it stops, and the call's words are forgotten
         // A new call: a field opened for the old one is closed, and a card that held only it, without starting the new
         // script playing (the presenter loaded it; it should not scroll away by itself).
         closeTyping(resume: false)
@@ -172,7 +194,9 @@ extension AskListener: AskEars {}
     /// The app is quitting: the call tap and microphone stop and any running assistant is killed.
     func quit() {
         listenSession += 1
+        live.send(.stop)
         ears.stop()
+        ears.clearCall()
         endAnswer()
         recapRunner.cancel()
         dropScreen()

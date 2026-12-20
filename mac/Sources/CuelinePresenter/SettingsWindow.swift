@@ -50,6 +50,7 @@ import PresenterCore
     let modeRows = ModeRows()
     let recapRows = RecapRows()
     let screenRows = ScreenRows()
+    let listenRows = ListenRows()
     let hearing = NSSegmentedControl()
     let answers = NSSegmentedControl()
     let pluginButton = NSButton(title: "", target: nil, action: nil)

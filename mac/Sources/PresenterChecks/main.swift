@@ -331,6 +331,7 @@ askModeChecks()
 askTypeChecks()
 recapChecks()
 screenChecks()
+liveChecks()
 chatExcerptChecks()
 
 pluginChecks()

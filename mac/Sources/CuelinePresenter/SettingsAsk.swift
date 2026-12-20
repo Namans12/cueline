@@ -41,6 +41,7 @@ extension SettingsWindow {
         answers.action = #selector(answersChosen(_:))
         row("Hears", hearing)
         row("", wrapping("With the mic icon, Bluetooth earbuds switch to call quality while Ask listens.", secondary: true))
+        buildListen()
         row("Answers", answers)
         buildMode()
         chatRows.sentNote.stringValue = Self.sentNote(for: current)
@@ -138,6 +139,7 @@ extension SettingsWindow {
         let s = hooks.get()
         hearing.selectedSegment = s.askHearing == .caller ? 0 : 1
         answers.selectedSegment = s.askModel == "sonnet" ? 1 : 0
+        refreshListen()
         refreshMode()
         refreshScreen()
         refreshRecap()

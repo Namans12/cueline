@@ -18,6 +18,8 @@ import PresenterCore
     var lastInput = false        // the last card carried an open follow-up field
     var lastRecap = false        // the last card was the recap (the page leaves the chips off it)
     var lastScreen = false       // the last card was a listening card with a picture waiting (the page shows a Screen tag)
+    var lastLive = false         // the last state carried live: true (Keep listening's dot on the hear pill)
+    var listeningCards = 0       // listening cards drawn so far
     private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
     func set(mode: String, playing: Bool) {
@@ -52,6 +54,9 @@ import PresenterCore
             if lastRecap { line += " (recap)" }
             lastScreen = a["screen"] as? Bool == true
             if lastScreen { line += " (screen)" }
+            lastLive = a["live"] as? Bool == true
+            if lastLive { line += " (live)" }
+            if state == "listening" { listeningCards += 1 }
             if lastInput { line += " input" }
             lastAsk = line
             lastHistory = (a["history"] as? [String: Int]).flatMap { h in h["index"].flatMap { i in h["count"].map { (i, $0) } } }
@@ -142,21 +147,29 @@ import PresenterCore
 }
 
 /// A listener fed by the check: Them words always, Me words only while the mic is open (the mic icon, and not
-/// switched to the caller icon in this listen), through the real AskTranscript.
+/// switched to the caller icon in this listen), through the real AskTranscript. With Keep listening it keeps a real
+/// CallTranscript, cut into a chunk at each `rotate()`, on its own clock (`clock`, seconds: each word heard moves it 2 s).
 @MainActor final class StandInEars: AskEars {
     var onUpdate: (AskTranscript) -> Void = { _ in }
     var onNote: (String) -> Void = { _ in }
+    var onLiveFailed: () -> Void = {}
     private(set) var listening = false
     private(set) var micOpen = false
     private(set) var micOpened = false
     private(set) var starts = 0
+    private(set) var live = false
+    private(set) var liveStarts = 0
+    var failLiveStarts = 0           // the next this many startLive calls fail (the call cannot be heard)
+    private(set) var clock = 0.0
+    private var startedAt = 0.0
+    private var lastAskedAt: Double?
+    private(set) var call = CallTranscript()
     private var transcript = AskTranscript()
     private var them = "", me = ""
-    private var at = 0.0
 
     func start(hearing: Hearing, locale: Locale) async {
-        transcript = AskTranscript()
-        them = ""; me = ""; at = 0
+        if live { endLive() }
+        fresh()
         listening = true
         starts += 1
         micOpen = hearing == .callerAndMe
@@ -165,27 +178,107 @@ import PresenterCore
     }
 
     func setHearing(_ h: Hearing) {
-        guard h == .caller, listening else { return }
+        guard listening else { return }
+        if h == .callerAndMe, live, !micOpen { rotate(); micOpen = true; print("  listener: mic icon while keep listening; mic open: yes"); return }
+        guard h == .caller else { return }
         micOpen = false
         transcript.dropMe()
+        if live { call.dropMe() }
         me = ""
         print("  listener: caller icon; mic open: no; the mic's words so far dropped")
-        onUpdate(transcript)
+        if !live { onUpdate(transcript) }
     }
 
     @discardableResult func stop() -> AskTranscript {
         if listening { print("  listener: stopped; mic open: no") }
         listening = false; micOpen = false
-        return transcript
+        let heard = transcript
+        if live { endLive() }
+        return heard
     }
 
     func hear(_ who: Speaker, _ words: String) {
         guard listening else { return print("  (not listening: \"\(words)\" not heard)") }
         guard who == .them || micOpen else { return print("  mic closed: \"\(words)\" not heard") }
-        at += 2
+        clock += 2
         if who == .them { them += (them.isEmpty ? "" : " ") + words } else { me += (me.isEmpty ? "" : " ") + words }
-        transcript.update(who, running: who == .them ? them : me, at: at)
+        transcript.update(who, running: who == .them ? them : me, at: clock - startedAt)
         print("  heard \(who == .them ? "Them" : "Me"): \(words)")
-        onUpdate(transcript)
+        if !live { onUpdate(transcript) }
+    }
+
+    /// Time passes with nothing said.
+    func wait(_ seconds: Double) { clock += seconds; print("  (\(Int(seconds)) s pass in silence)") }
+
+    // MARK: keep listening
+
+    func goLive() -> Bool {
+        guard listening else { return false }
+        live = true
+        print("  listener: carries on as keep listening")
+        return true
+    }
+
+    func startLive(hearing: Hearing, locale: Locale) async -> Bool {
+        liveStarts += 1
+        if failLiveStarts > 0 {
+            failLiveStarts -= 1
+            print("  listener: keep listening could not start (the call is not heard)")
+            return false
+        }
+        await start(hearing: hearing, locale: locale)
+        live = true
+        print("  listener: keep listening started")
+        return true
+    }
+
+    func stopLive() {
+        guard live else { return }
+        stop()
+    }
+
+    func markAsked() {
+        lastAskedAt = clock
+        transcript.breakTurns()
+    }
+
+    func recent() -> String { call.window(current: live ? chunk() : [], now: clock, lastAskSentAt: lastAskedAt) }
+    func callText(budget: Int) -> String { call.fullText(current: live ? chunk() : [], budget: budget) }
+    var callHasWords: Bool { call.hasWords(current: live ? chunk() : []) }
+
+    func clearCall() {
+        call.clear()
+        lastAskedAt = nil
+        if live || !listening { fresh() }
+    }
+
+    /// A chunk ends, as AskListener does in a pause.
+    func rotate() {
+        call.archive(chunk())
+        fresh()
+        print("  listener: chunk archived (\(call.lines.count) lines kept)")
+    }
+
+    /// A speech session stops while keep listening runs.
+    func failSession() {
+        print("  listener: a session stopped")
+        onLiveFailed()
+    }
+
+    private func endLive() {
+        call.archive(chunk())
+        fresh()
+        live = false
+        print("  listener: keep listening stopped (\(call.lines.count) lines kept)")
+    }
+
+    private func chunk() -> [AskTranscript.TimedLine] {
+        transcript.timedLines.map { .init(label: $0.label, words: $0.words, start: $0.start + startedAt, end: $0.end + startedAt) }
+    }
+
+    private func fresh() {
+        transcript = AskTranscript()
+        them = ""; me = ""
+        startedAt = clock
     }
 }

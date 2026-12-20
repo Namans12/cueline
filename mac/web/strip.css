@@ -54,6 +54,10 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 /* Ask Claude (only when the app says it is available). The hear pill shows who is heard: the caller (a handset) or the
    caller and you (a microphone). The Ask pill is lit while listening or thinking. Icons are currentColor shapes. */
 .pill.hearpill { flex: none; padding: 4px 7px; }
+/* Keep listening is hearing the call: a small still dot at the hear pill's corner (no motion, so it stays quiet). */
+.pill.hearpill.live { position: relative; overflow: visible; }
+.livedot { position: absolute; top: 1px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--bright);
+  box-shadow: 0 0 0 1.5px var(--pill); pointer-events: none; }
 i.hear { display: block; flex: none; width: 12px; height: 12px; }
 i.hear svg { display: block; width: 100%; height: 100%; }
 .pill.ask { flex: none; }

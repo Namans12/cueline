@@ -10,7 +10,7 @@ extension AskController {
             if let mode = m["mode"] as? String, let playing = m["playing"] as? Bool {
                 playback.observe(voice: mode == "voice", playing: playing)
             }
-        case "askPress": if available, !recapRefuses() { event(.pillClick(now())) }
+        case "askPress": if available, !recapRefuses() { pressed(.pillClick(now())) }
         case "askCancel": event(.cancel)
         case "askClose": event(.close)
         case "hearSwitch": setHearing(settings().askHearing == .caller ? .callerAndMe : .caller)
@@ -39,6 +39,7 @@ extension AskController {
         case .answer: a = answerCard()
         case .error(let message): a = ["state": "error", "note": message]
         }
+        if liveOn { a["live"] = true }   // Keep listening: a small dot on the hear pill (the page hides it when missing)
         let key = Bridge.call("ask", [a])
         guard key != lastShown else { return }
         lastShown = key

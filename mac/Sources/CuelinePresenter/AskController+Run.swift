@@ -12,15 +12,22 @@ extension AskController {
         // A screen Ask's card and history line start with "Screen: "; memory and the recap keep the plain question.
         sentScreen = takeScreen()
         askedWithScreen = sentScreen != nil
-        let plain = request?.label ?? AskQuestion.pick(from: heard.text)
+        // Keep listening: the window this press, chip or typed question sends, in place of a listen's words.
+        let words = liveHeard ?? heard.text
+        liveHeard = nil
+        if liveOn, !typedFromIdle {
+            ears.markAsked()   // the next window starts after this Ask (a question typed from idle sent no words)
+            if !words.isEmpty { lastHeard = words }
+        }
+        let plain = request?.label ?? AskQuestion.pick(from: words)
         question = askedWithScreen ? ScreenAsk.label(plain) : plain
         askedQuestion = request?.remembered ?? plain
-        askedHeard = reusesHeard ? "" : heard.text
+        askedHeard = reusesHeard ? "" : words
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears
         // `heard` and `request`. A chip with no words in this listen works on the last words heard in this call.
         sentRequest = request
         // A question typed from idle goes with no heard words at all: it is not about what was said last.
-        sentHeard = typedFromIdle ? "" : request != nil && heard.text.isEmpty ? lastHeard : heard.text
+        sentHeard = typedFromIdle ? "" : request != nil && words.isEmpty ? lastHeard : words
         typedFromIdle = false
         waitingForContext = id
         contextTimeout = Task { [weak self] in

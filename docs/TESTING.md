@@ -320,6 +320,51 @@ You should see:
 
 Windows: not yet. The Windows page ignores the `screen` flag; the key, the capture and the Settings row are Mac only for now.
 
+## 14. Keep listening
+
+Needs macOS 26, Claude Code (or Codex) signed in, a script loaded, and a way to play a "caller" (a second device on a call with this Mac, or a video playing through the speakers). Keep listening hears the call all the time while it is on, so do this when nothing private is being said nearby. Nothing is recorded: the words stay in memory and are gone at the end.
+
+1. Open Settings, Ask. Under Hears find "Listening" with "Keep listening during a call" unticked, and read its note. Tick it.
+2. Look at the strip's hear pill (the phone or mic icon left of Ask) and the menu bar logo.
+3. Press Ask (Control-Option-A). Let the caller say "What does the kettle cost?" and press Ask again.
+4. Close the card. Look at the hear pill, the menu bar logo and the macOS dots at the top right of the screen. Hover over the hear pill, then over the menu bar logo.
+5. Let the caller say "And when does it ship?". Wait 2 seconds and press Ask once.
+6. Close the card. Wait 2 minutes with nobody talking, then press Ask once.
+7. Let the caller say "Is there a discount for schools?", press Ask once, then tap Fact check on the answer card. Then press Control-Option-T, type "Can we do Friday?" and press Return.
+8. Switch the hear pill to the caller icon, say something yourself, and press Ask once. Switch back to the mic icon.
+9. Close the lid (or choose Sleep from the Apple menu) for 30 seconds, open it, unlock, wait 5 seconds, let the caller speak and press Ask once. Then lock the screen (Control-Command-Q) for 30 seconds, unlock, and do the same.
+10. Plug in (or connect) a headset, then unplug it, three times in a row. Let the caller speak and press Ask once.
+11. Turn Wi-Fi off, let the caller speak and press Ask once. Turn Wi-Fi on and press Ask once more.
+12. Choose End Call and Write Recap in the menu bar menu.
+13. Press Ask once (a new call: it listens as a first Ask), ask something, then load another script.
+14. Press Ask and ask something, then untick "Keep listening during a call" in Settings. Press Ask.
+15. Tick it again, press Ask and ask something, then quit Cueline from the menu.
+16. Untick it. Press Ask twice as in the old two-press flow.
+17. Start a screen share of the whole screen (Zoom, Teams or QuickTime screen recording) with keep listening on, and look at what is shared.
+18. **10-minute soak.** Tick the switch, press Ask, ask one question, close the card and leave it for 10 minutes: 5 with the caller talking, 5 in silence. Meanwhile run `top -l 0 -s 10 -stats pid,command,cpu,mem | grep -E "CuelinePresent|localspeech|coreaudiod"` in Terminal, and open Activity Monitor's Energy tab. Then press Ask once.
+19. Developer check of the CPU in silence, no strip: quit Cueline, run `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --live-soak 120` in one Terminal window and `top -l 13 -s 10 -stats pid,command,cpu,mem | grep -E "CuelinePresent|localspeech|coreaudiod"` in another. It prints counts only (never words) and keeps no audio.
+
+You should see:
+- (1) the switch off by default, and a note that says the call audio and your microphone are heard the whole call from your first Ask, the words are turned into text on this Mac and kept only in memory until the call ends, they leave the Mac only when you Ask, use a prompt or End Call, and the macOS purple and orange indicators stay on;
+- (2) no dot anywhere: turning it on starts nothing by itself;
+- (3) the usual listening card, then the answer;
+- (4) a small still dot at the corner of the hear pill and on the menu bar logo; the purple dot (and the orange dot with the mic icon) stay on after the card closed. The pill's tip starts "Keep listening is on. Cueline is listening to the call."; the logo's tip is "Cueline is listening to the call";
+- (5) no listening card: the card goes straight to thinking and the answer is about shipping. The question line is "And when does it ship?". The kettle question is not sent again (it is in the call's memory);
+- (6) the pill says "Nothing heard in the last 90 s" and nothing is sent;
+- (7) the Fact check answer is about the discount without a new listen, and the typed answer knows about the discount talk;
+- (8) the answer has no words of yours; the mic dot (orange) goes off with the caller icon and comes back with the mic icon;
+- (9) while asleep or locked the macOS dots are off; a few seconds after waking or unlocking they come back and the press answers from what the caller said after;
+- (10) it keeps listening (a short gap at each change is fine), no crash, and the press answers. If it cannot get the audio back the pill says "Keep listening stopped. Your next Ask starts it again." and the dots go off;
+- (11) an error card for the press while offline, and listening goes on: the next press answers;
+- (12) the recap covers the whole call (also what was said between Asks), the strip's and the logo's dots and the macOS dots go off, and a recap file (if a folder is set) has no call transcript in it;
+- (13) the dots go off when the script loads, and the next Ask listens as a first Ask;
+- (14) unticking stops listening at once (all dots off) and the next press listens as before, with two presses; End Call is still on and its recap still has what was heard;
+- (15) all dots go off at quit;
+- (16) the old flow exactly as before: no dot, listening card, second press sends, dots off after;
+- (17) the strip (with its dot) is not in the share; the menu bar logo's dot and the macOS dots are, as for any app that records;
+- (18) write down the CPU of CuelinePresenter, localspeechrecognition and coreaudiod, talking and in silence, and the Energy Impact. The press after 10 minutes answers within the usual time and the strip never stalls. Memory of CuelinePresenter does not keep growing in silence;
+- (19) "keep listening started: yes", a line every 10 s, and the CPU numbers to compare with the report's.
+
 ## Things worth telling the next agent
 
 - If check 5 or 6 fails for Claude, say what the card showed. The folder a Claude chat runs in when Asks go to the chat itself has not yet been seen with a real login. A Claude copy is a new chat given the picked chat's recent conversation (about the last 12,000 characters) as text; its tool lists and tool steps are left out. If an answer ever shows tool-call text, Ask should stop and say it tried to use a tool: note what the card showed.

@@ -9,6 +9,7 @@ struct RecapJob {
     var title: String
     var started: Date
     var folder: String?
+    var transcript: String?   // Keep listening's words for the call, the last 40,000 characters (nil without it)
 }
 
 /// End Call and Write Recap (plan ruling R4). One request on its own runner reads the call's log and writes a summary and
@@ -20,10 +21,13 @@ extension AskController {
 
     var recapping: Bool { recapJob != nil }
 
-    /// The status menu's item is enabled: Ask works here, the call has an answered Ask, no recap is running, and no answer
-    /// is still arriving (End Call would stop it and lose it: it is in no log yet. A listening or thinking Ask has nothing
-    /// to lose, so it is cancelled).
-    var canEndCall: Bool { available && !recapping && !callLog.isEmpty && !streaming }
+    /// The status menu's item is enabled: Ask works here, the call has an answered Ask or Keep listening heard words, no
+    /// recap is running, and no answer is still arriving (End Call would stop it and lose it: it is in no log yet. A
+    /// listening or thinking Ask has nothing to lose, so it is cancelled).
+    var canEndCall: Bool { available && !recapping && hasCall && !streaming }
+
+    /// There is a call to recap: an answered Ask, or words Keep listening heard.
+    var hasCall: Bool { !callLog.isEmpty || ears.callHasWords }
 
     /// Ask's keys are refused while the recap is written (a new Ask would start the next call under it). Says why in the
     /// pill. True when it refused.
@@ -42,12 +46,14 @@ extension AskController {
         case .idle, .answer, .error: break
         }
         put(text: Self.writingText)   // closes the field with the card it was on, and stops an answer still arriving
+        endKeepListening(clear: false)   // the call is over: nothing more is heard, and its words stay until the recap is in
         let s = settings()
         let plan = RecapPrompt.plan(for: chats.begin())
+        let words = ears.callText(budget: RecapPrompt.transcriptLimit)
         let job = RecapJob(id: recapAnswer.begin(), assistant: chats.assistant, log: callLog, title: callTitle, started: Date(),
-                           folder: s.askRecapFolder)
+                           folder: s.askRecapFolder, transcript: words.isEmpty ? nil : words)
         recapJob = job
-        let prompt = RecapPrompt.user(log: job.log, title: job.title)
+        let prompt = RecapPrompt.user(log: job.log, title: job.title, transcript: job.transcript)
         onSend(prompt)
         let stream = recapRunner.ask(user: prompt, assistant: job.assistant, askModel: s.askModel, plan: plan,
                                      rules: RecapPrompt.rules(mode: s.askMode, custom: s.askInstructions),
@@ -87,6 +93,7 @@ extension AskController {
         recapJob = nil
         memory.clear()
         callLog.clear()
+        ears.clearCall()   // Keep listening's words for the call are gone with it
         callTitle = ""
         heard = AskTranscript()
         lastHeard = ""
@@ -124,7 +131,7 @@ extension AskController {
         var why = message.trimmingCharacters(in: .whitespacesAndNewlines)
         if let last = why.last, !".!?".contains(last) { why += "." }
         // A script loaded meanwhile started a new call: the one that was to be recapped is gone, so there is nothing to retry.
-        let kept = callLog.isEmpty ? "" : " The call is kept: choose End Call and Write Recap to try again."
+        let kept = hasCall ? " The call is kept: choose End Call and Write Recap to try again." : ""
         switch flow.state {
         case .idle, .answer, .error:
             put(text: "The recap did not work. \(why)" + kept)

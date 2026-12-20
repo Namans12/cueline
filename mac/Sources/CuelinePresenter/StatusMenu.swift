@@ -44,8 +44,9 @@ import PresenterCore
     }
 
     /// Cueline's logo mark (src/styles.css .logo) as an 18 pt template image, so it follows light and dark
-    /// menu bars: a rounded square outline with three bars, the middle one shorter.
-    static func logoMark() -> NSImage {
+    /// menu bars: a rounded square outline with three bars, the middle one shorter. `live`: Keep listening is hearing
+    /// the call, shown as a small filled dot at the top right corner, cut out of the outline so it reads at a glance.
+    static func logoMark(live: Bool = false) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             NSColor.black.set()
             let box = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 1.75, width: 14.5, height: 14.5), xRadius: 4.25, yRadius: 4.25)
@@ -54,11 +55,26 @@ import PresenterCore
             for (y, w) in [(5.4, 8.0), (8.25, 5.6), (11.1, 6.8)] as [(CGFloat, CGFloat)] {
                 NSBezierPath(roundedRect: NSRect(x: 5, y: y, width: w, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
             }
+            if live {
+                // A clear ring first, so the dot stands apart from the outline it sits on.
+                NSGraphicsContext.current?.compositingOperation = .clear
+                NSBezierPath(ovalIn: NSRect(x: 11, y: 0, width: 7, height: 7)).fill()
+                NSGraphicsContext.current?.compositingOperation = .sourceOver
+                NSBezierPath(ovalIn: NSRect(x: 12.25, y: 1.25, width: 4.5, height: 4.5)).fill()
+            }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = "Cueline"
+        image.accessibilityDescription = live ? Self.liveTip : "Cueline"
         return image
+    }
+
+    static let liveTip = "Cueline is listening to the call"
+
+    /// Keep listening went on or off: the logo gets or loses its dot, and the tip says the call is being heard.
+    func setLive(_ on: Bool) {
+        item.button?.image = Self.logoMark(live: on)
+        item.button?.toolTip = on ? Self.liveTip : nil
     }
 
     func menuWillOpen(_ menu: NSMenu) { if menu === item.menu { hooks.menuOpen(true) } }

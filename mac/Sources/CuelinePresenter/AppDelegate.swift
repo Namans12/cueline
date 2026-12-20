@@ -107,6 +107,8 @@ import PresenterCore
             showSettings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) },
             menuOpen: { [weak self] open in self?.panel.level = open ? AppWindows.stripWhileMenuOpen : AppWindows.stripLevel }))
+        ask.onLiveChange = { [weak self] in self?.statusMenu.setLive($0) }   // Keep listening's dot on the menu bar logo
+        ask.live.observeSystem()   // Keep listening pauses for sleep and a locked screen
         controller.start()
         if controller.usable { panel.orderFrontRegardless() }
     }
@@ -147,6 +149,7 @@ import PresenterCore
         let lookChanged = new.lookDiffers(from: old)
         if lookChanged { applyLook() }
         if old.speechLocale != new.speechLocale { voice.languageChanged() }
+        if old.askKeepListening != new.askKeepListening { ask?.keepListeningSwitched(new.askKeepListening) }
         // The screen key is held only while the switch is on and the assistant can take a picture.
         if old.screenKeyOn != new.screenKeyOn, let hotKeys {
             refused = hotKeys.register(keyCombos())

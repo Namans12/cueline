@@ -7,6 +7,8 @@ public enum RecapPrompt {
     public static let label = "Recap"
     /// The most seconds the recap may run. A call's whole log is far more to read than one question.
     public static let timeoutSeconds = 120
+    /// Keep listening's transcript goes to the recap cut to its last 40,000 characters (plan ruling R6).
+    public static let transcriptLimit = 40_000
     public static let summaryHeading = "Summary"
     public static let actionHeading = "Action items"
     public static let noActions = "No action items."

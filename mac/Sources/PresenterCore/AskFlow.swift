@@ -31,6 +31,16 @@ public struct AskFlow {
     }
     public enum Effect: Equatable {
         case startListening, stopListening, send, cancelAnswer, pausePlayback, resumePlayback, note(String)
+        /// Keep listening: the listen that sent this Ask carries on for the rest of the call instead of stopping.
+        case keepListening
+    }
+
+    /// Keep listening (plan ruling R6): `on` while it runs for this call, `hasWords` when the window a press would send
+    /// has words. The app sets it just before each press; it has no effects of its own and adds no card state.
+    public struct Live: Equatable, Sendable {
+        public var on: Bool
+        public var hasWords: Bool
+        public init(on: Bool, hasWords: Bool) { self.on = on; self.hasWords = hasWords }
     }
 
     public static let holdToCancel = 0.8
@@ -41,12 +51,17 @@ public struct AskFlow {
     public static let nothingHeardYet = "Nothing heard yet. Press Ask and let the caller speak first."
 
     public private(set) var state: State = .idle
+    public private(set) var live = Live(on: false, hasWords: false)
+    /// The Keep listening switch is on: the send that ends a listen keeps the listener going (`.keepListening`).
+    public var keepOnSend = false
     private var keyDownAt: Double?
     private var sendable = false
     private var heardCall = false
     private var callNoteShown = false
 
     public init() {}
+
+    public mutating func setLive(on: Bool, hasWords: Bool) { live = Live(on: on, hasWords: hasWords) }
 
     /// `playbackWasRunning` is what the caller remembered when listening began; it only decides whether to resume.
     public mutating func handle(_ e: Event, playbackWasRunning: Bool) -> [Effect] {
@@ -130,6 +145,7 @@ public struct AskFlow {
 
     /// `t` is when the press ended (a send counts its 30 s from there); `start` is when it began (listening counts from there).
     private mutating func press(_ t: Double, from start: Double, _ resume: [Effect]) -> [Effect] {
+        if live.on, !isListening { return livePress(t) }
         switch state {
         case .idle:
             beginListening(start)
@@ -145,6 +161,26 @@ public struct AskFlow {
         }
     }
 
+    private var isListening: Bool {
+        if case .listening = state { return true }
+        return false
+    }
+
+    /// Keep listening is on: one press sends the window at once, with no listening card. A press while thinking asks
+    /// again (the running answer stops), and a press on a card replaces it. An empty window sends nothing.
+    private mutating func livePress(_ t: Double) -> [Effect] {
+        guard live.hasWords else { return [.note(AskWindow.nothingHeard)] }
+        let was = state
+        state = .thinking(since: t)
+        switch was {
+        case .idle: return [.pausePlayback, .send]
+        case .thinking, .answer, .error, .listening: return [.cancelAnswer, .send]   // a card's answer may still be arriving
+        }
+    }
+
+    /// How a listen that sends ends: it stops, or with Keep listening on it carries on for the rest of the call.
+    private var endOfListen: Effect { keepOnSend ? .keepListening : .stopListening }
+
     /// Stops listening: sends what was heard, or says nothing was heard and gives playback back.
     private mutating func finishListening(_ t: Double, _ resume: [Effect]) -> [Effect] {
         guard sendable else {
@@ -152,7 +188,7 @@ public struct AskFlow {
             return [.stopListening, .note("Nothing heard")] + resume
         }
         state = .thinking(since: t)
-        return [.stopListening, .send]
+        return [endOfListen, .send]
     }
 
     /// A chip. It needs something to work from: words from this listen, or `earlier`. With neither, an error card says so
@@ -162,7 +198,7 @@ public struct AskFlow {
         case .listening:
             guard sendable || earlier else { state = .error(Self.nothingHeardYet); return [.stopListening] }
             state = .thinking(since: t)
-            return [.stopListening, .send]
+            return [endOfListen, .send]
         case .answer, .error:
             guard earlier else { state = .error(Self.nothingHeardYet); return [] }
             // An answer may still be streaming (its card is up from the first word): stop it before the new Ask, so two

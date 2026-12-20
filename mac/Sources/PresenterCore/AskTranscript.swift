@@ -18,6 +18,8 @@ public struct AskTranscript: Sendable {
         var otherSpoke = false
         /// When this speaker last added words.
         var lastNewAt: Double?
+        /// An Ask was sent: this speaker's next words start a new turn, so what was said after it is a line of its own.
+        var breakNext = false
     }
 
     private var them = Stream()
@@ -45,27 +47,48 @@ public struct AskTranscript: Sendable {
                               counts: ([String]) -> Bool) {
         let before = mine.running
         mine.running = running
-        if !mine.turns.isEmpty { mine.turns[mine.turns.count - 1].last = at }
         let added = newWords(from: before, to: running)
-        guard !added.isEmpty else { return }
+        // The current turn was updated now, unless these words start the next turn: a turn ends with its own words (the
+        // window for Keep listening picks lines by when they ended).
+        var newTurn = false
         if mine.turns.isEmpty {
-            mine.turns = [Turn(offset: 0, start: at, last: at)]
-        } else if mine.otherSpoke, let last = mine.lastNewAt, at - last >= turnGap, let floor = mine.turns.last?.offset {
+            if !added.isEmpty { mine.turns = [Turn(offset: 0, start: at, last: at)] }
+        } else if !added.isEmpty, let floor = mine.turns.last?.offset,
+                  mine.breakNext || (mine.otherSpoke && mine.lastNewAt.map { at - $0 >= turnGap } == true) {
             let offset = wordStart(running, at: before.count)
-            if offset > floor { mine.turns.append(Turn(offset: offset, start: at, last: at)) }
+            if offset > floor { mine.turns.append(Turn(offset: offset, start: at, last: at)); newTurn = true }
         }
+        if !newTurn, !mine.turns.isEmpty { mine.turns[mine.turns.count - 1].last = at }
+        guard !added.isEmpty else { return }
+        mine.breakNext = false
         mine.otherSpoke = false
         mine.lastNewAt = at
         if counts(added) { other.otherSpoke = true }
     }
 
     /// The words `now` adds after the words it shares with `old`; none unless the text grew.
-    private static func newWords(from old: String, to now: String) -> [String] {
+    /// Only the part after the last separator the two texts share is split into words: the words before it are the same
+    /// in both, so each update costs a scan of the shared start, not a re-split of the whole running text.
+    public static func newWords(from old: String, to now: String) -> [String] {
         guard now.count > old.count else { return [] }
-        let a = tokens(old), b = tokens(now)
+        let a = Array(old.unicodeScalars), b = Array(now.unicodeScalars)
         var same = 0
         while same < a.count, same < b.count, a[same] == b[same] { same += 1 }
-        return Array(b.dropFirst(same))
+        // Back to just after a separator inside the shared start, so no word is cut in two.
+        var cut = same
+        while cut > 0, isWordScalar(a[cut - 1]) { cut -= 1 }
+        let ta = tokens(String(String.UnicodeScalarView(a[cut...]))), tb = tokens(String(String.UnicodeScalarView(b[cut...])))
+        var shared = 0
+        while shared < ta.count, shared < tb.count, ta[shared] == tb[shared] { shared += 1 }
+        return Array(tb.dropFirst(shared))
+    }
+
+    /// A scalar that can be part of a word (a letter, a digit, or a mark joined to one).
+    private static func isWordScalar(_ u: Unicode.Scalar) -> Bool {
+        let p = u.properties
+        return p.isAlphabetic || p.numericType != nil || p.generalCategory == .nonspacingMark
+            || p.generalCategory == .spacingMark || p.generalCategory == .enclosingMark || u.value == 0x200D
+            || (0xFE00...0xFE0F).contains(u.value)
     }
 
     /// The offset moved back to the whitespace before the word it falls in (it stays if it is on whitespace).
@@ -95,17 +118,45 @@ public struct AskTranscript: Sendable {
         them.otherSpoke = false
     }
 
-    /// The labelled lines, `Them: ...` and `Me: ...`, oldest first; a speaker's adjacent lines are joined.
-    public var text: String {
+    /// An Ask was sent (Keep listening): what each speaker says next starts a new line, so the window for the next Ask can
+    /// leave out a question that was already answered without losing words said after it.
+    public mutating func breakTurns() {
+        them.breakNext = true
+        me.breakNext = true
+    }
+
+    /// One speaker's turn with when it was heard (seconds on the listener's clock): `start` when its first words came,
+    /// `end` when its text last changed.
+    public struct TimedLine: Equatable, Sendable {
+        public var label: String
+        public var words: String
+        public var start: Double
+        public var end: Double
+        public init(label: String, words: String, start: Double, end: Double) {
+            self.label = label; self.words = words; self.start = start; self.end = end
+        }
+    }
+
+    /// Every turn that survived the echo filter, oldest first, not joined. `text` is these lines with a speaker's
+    /// adjacent lines joined.
+    public var timedLines: [TimedLine] {
         let themLines = lines(for: them, label: "Them")
-        let kept = (themLines + lines(for: me, label: "Me").filter { !Self.isEcho($0, of: themLines) })
+        return (themLines + lines(for: me, label: "Me").filter { !Self.isEcho($0, of: themLines) })
             .sorted { $0.start < $1.start }
-        var merged: [Line] = []
-        for line in kept {
+            .map { TimedLine(label: $0.label, words: $0.words, start: $0.start, end: $0.end) }
+    }
+
+    /// The labelled lines, `Them: ...` and `Me: ...`, oldest first; a speaker's adjacent lines are joined.
+    public var text: String { Self.joined(timedLines) }
+
+    /// Lines as text, a speaker's adjacent lines joined into one.
+    public static func joined(_ lines: [TimedLine]) -> String {
+        var merged: [(label: String, words: String)] = []
+        for line in lines {
             if let last = merged.last, last.label == line.label {
                 merged[merged.count - 1].words += " " + line.words
             } else {
-                merged.append(line)
+                merged.append((line.label, line.words))
             }
         }
         return merged.map { "\($0.label): \($0.words)" }.joined(separator: "\n")

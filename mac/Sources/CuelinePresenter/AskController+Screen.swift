@@ -26,9 +26,10 @@ extension AskController {
             }
             // No permission: say so now, instead of listening for a question that could not go with its picture.
             guard screenGranted() else { event(.screenFailed(ScreenAsk.failureText)); return }
-            if case .listening = flow.state { startScreen() } else { screenArmed = true }
+            // Keep listening sends at once from any state but listening: the picture is taken now, and the Ask waits for it.
+            if case .listening = flow.state { startScreen() } else if liveOn, syncLive()?.isEmpty == false { startScreen() } else { screenArmed = true }
         }
-        event(.keyUp(t))
+        pressed(.keyUp(t))
         screenArmed = false
     }
 
