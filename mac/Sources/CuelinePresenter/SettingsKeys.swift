@@ -28,12 +28,20 @@ extension SettingsWindow {
         r.mergeCells(in: NSRange(location: 1, length: 2))
     }
 
+    static let screenKeyOffNote = "Off: turn on Ask can include my screen"
+    static let screenKeyNoPictureNote = "Off: this assistant can't take a picture"
+
     /// Called after the owner re-registers keys so refusals show next to the right key.
     func showRefused(_ refused: [Action]) {
         let shared = hooks.get().keyConflicts(in: Action.offered(askAvailable: AskController.supported))
         for a in Action.allCases {
+            takenLabels[a]?.textColor = .systemRed
             if let other = shared[a] {
                 takenLabels[a]?.stringValue = "Same key as \(Self.keyTitles[other] ?? other.rawValue). Pick another."
+            } else if a == .askScreen, !hooks.get().screenKeyOn {
+                // Not held while the switch is off or the assistant cannot take a picture: say so, not as an error.
+                takenLabels[a]?.textColor = .secondaryLabelColor
+                takenLabels[a]?.stringValue = hooks.get().askIncludeScreen ? Self.screenKeyNoPictureNote : Self.screenKeyOffNote
             } else {
                 takenLabels[a]?.stringValue = refused.contains(a) ? "This key is taken by another app" : ""
             }

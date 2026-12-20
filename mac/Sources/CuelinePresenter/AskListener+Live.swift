@@ -59,6 +59,9 @@ extension AskListener {
         pendingAskedAt = nil
     }
 
+    /// The caller icon, whether or not the listener runs: the call's kept microphone words go.
+    func dropCallMe() { callTranscript.dropMe() }
+
     /// The window for one press (`AskWindow`): archived and current lines, at most 4,000 characters.
     func recent() -> String {
         callTranscript.window(current: live ? chunkLines() : [], now: uptime, lastAskSentAt: lastAskedAt)

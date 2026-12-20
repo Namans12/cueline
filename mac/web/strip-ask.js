@@ -5,8 +5,8 @@
   const P = (window.Presenter = window.Presenter || {});
 
   /** The data-act values that belong to Ask; strip.js adds them to the acts a click may carry. The last four are not
-   *  clicks: they are the messages the follow-up field posts (typeKey and box below), named here too so this list and
-   *  the app's (AppDelegate.handle) name every Ask message. A click on them does nothing. */
+   *  clicks but messages the follow-up field posts (typeKey and box below); a click on them does nothing. This is not
+   *  the list of messages: tests/presenter-messages.test.js checks what the page posts against AppDelegate.handle. */
   const ASK_ACTS = ['ask', 'hear', 'askCancel', 'askClose', 'askMore', 'askPreset', 'askOlder', 'askNewer', 'askType',
     'askTyped', 'askTypeClose', 'askTypeActivity', 'askTypeBox'];
   /** Seconds between two activity reports from the field: the app only needs to know it is still in use (its idle limit is 30 s). */

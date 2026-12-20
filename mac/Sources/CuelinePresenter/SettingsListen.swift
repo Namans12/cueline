@@ -14,7 +14,9 @@ extension SettingsWindow {
     static let listenNote = "From your first Ask until End Call, a new script or quitting, the call audio and your microphone "
         + "(with Caller only, the call audio only) are heard the whole call while your script is loaded. "
         + "The words are turned into text on this Mac and kept only in memory until the call ends. "
-        + "They leave the Mac only when you Ask, use a prompt, or End Call: one press then sends the last 90 seconds. "
+        + "They leave the Mac only when you Ask, use a prompt, or End Call: one press then sends the last 90 seconds, "
+        + "and the screen key sends them at once with one picture of your screen. If your assistant keeps the call as a "
+        + "chat (Save calls as chats, The chat itself, or Antigravity), what is sent, the recap's call text included, is kept in that chat. "
         + "macOS keeps its purple and orange recording indicators on the whole time, and it uses more battery."
 
     func buildListen() {

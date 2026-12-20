@@ -407,7 +407,7 @@ import PresenterCore
         await screenSteps(ask, page, ears, prompts: { prompts }, advance: { clock += $0 }, configure: { $0(&settings) })
 
         prompts = []
-        await liveSteps(ask, page, ears, prompts: { prompts }, configure: { $0(&settings) })   // last: it ends with quit
+        await liveSteps(ask, page, ears, prompts: { prompts }, advance: { clock += $0 }, configure: { $0(&settings) })   // last: it ends with quit
 
         print(failures == 0 ? "ask-flow-check: all ok" : "ask-flow-check: \(failures) FAILED")
         return failures == 0

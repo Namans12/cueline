@@ -33,7 +33,10 @@ extension AskController {
     /// (`dir` below 0) or newer. It stops at either end and never closes the card. Only an answer card pages.
     func pageHistory(_ dir: Int) {
         guard available, case .answer = flow.state, shown == nil, !questionCard, !streaming else { return }
-        if history.page(dir) { render() }
+        guard history.page(dir) else { return }
+        // The recap card takes no typed follow-up (see `openTyping`): a field opened on an older card closes on it.
+        if history.shown?.recap == true, typing { closeTyping(closeBlank: false); return }
+        render()
     }
 
     /// The Show last answer key. With an answer card up it steps one older, like Left. Otherwise it opens the newest

@@ -302,7 +302,7 @@ Needs macOS 26, Claude Code or Codex signed in (check 1), and a script. A second
 19. With Save calls as chats ticked and no chat picked, ask one plain question, one with Control-Option-S (about the screen), then tap Sum up and press Control-Option-T to type "What did I just ask about the screen?".
 
 You should see:
-- (1) the switch off by default and a note that says one picture of the screen under your mouse is sent, only when you use the screen key, to your own Claude Code, with the words heard and your script lines, that Cueline's own windows are not in it and the picture is never saved. With Antigravity the switch is greyed out and the note says "Antigravity can't take pictures.";
+- (1) the switch off by default and a note that says one picture of the screen under your mouse is sent, only when you use the screen key, to your own Claude Code, with the words heard and your script lines, that Cueline's own windows are not in it and the picture is never saved, and that with Keep listening running one press takes the picture and sends it at once with the last 90 seconds heard, with no listening card to cancel, and takes no picture if nothing was heard. With Antigravity the switch is greyed out and the note says "Antigravity can't take pictures.". In Settings, Keys the "Ask about my screen" row says "Off: turn on Ask can include my screen" while the switch is off (and "Off: this assistant can't take a picture" with Antigravity);
 - (2) nothing from Cueline: the key is not registered while the switch is off;
 - (3) the permission prompt. With the switch on and no permission, Settings shows an orange line and an "Open Screen Recording Settings" button;
 - (4) the listening card with a small "Screen" tag next to "Listening", then an answer card whose question line starts with "Screen: " and whose answer is about that word;
@@ -349,16 +349,18 @@ Needs macOS 26, Claude Code (or Codex) signed in, a script loaded, and a way to 
 19. Developer check of the CPU in silence, no strip: quit Cueline, run `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --live-soak 120` in one Terminal window and `top -l 13 -s 10 -stats pid,command,cpu,mem | grep -E "CuelinePresent|localspeech|coreaudiod"` in another. It prints counts only (never words) and keeps no audio.
 20. Open Cueline with the switch ticked and press Ask once (the listening card shows). While the card is up, untick "Keep listening during a call" in Settings. Let the caller speak and wait 60 seconds.
 21. Tick it again and press Ask twice as a first Ask. Lock the screen for 10 seconds and unlock it; right away, while the dots are still hollow, untick the switch in Settings.
+22. Screen key while it runs (needs section 13's switch on and Screen Recording allowed; close anything private on that screen first). Tick Keep listening, press Ask twice as a first Ask and close the card. Let the caller say "What does this chart show?", wait 2 seconds and press Control-Option-S once. Close the card, wait 2 minutes with nobody talking, then press Control-Option-S once more.
+23. With the mic icon, press Ask twice as a first Ask, close the card, and say something yourself ("my private aside"). Untick Keep listening in Settings, then switch the hear pill to the caller icon. Choose End Call and Write Recap.
 
 You should see:
-- (1) the switch off by default, and a note that says the call audio and your microphone are heard the whole call from your first Ask, the words are turned into text on this Mac and kept only in memory until the call ends, they leave the Mac only when you Ask, use a prompt or End Call, and the macOS purple and orange indicators stay on;
+- (1) the switch off by default, and a note that says the call audio and your microphone are heard the whole call from your first Ask, the words are turned into text on this Mac and kept only in memory until the call ends, they leave the Mac only when you Ask, use a prompt or End Call (one press sends the last 90 seconds, and the screen key sends them at once with one picture), that a chat your assistant keeps (Save calls as chats, The chat itself, or Antigravity) keeps what is sent, the recap's call text included, and the macOS purple and orange indicators stay on;
 - (2) no dot anywhere: turning it on starts nothing by itself;
 - (3) the usual listening card, then the answer;
 - (4) a small still dot at the corner of the hear pill and on the menu bar logo; the purple dot (and the orange dot with the mic icon) stay on after the card closed. The pill's tip starts "Keep listening is on. Cueline is listening to the call."; the logo's tip is "Cueline is listening to the call";
 - (5) no listening card: the card goes straight to thinking and the answer is about shipping. The question line is "And when does it ship?". The kettle question is not sent again (it is in the call's memory);
 - (6) the pill says "Nothing heard in the last 90 s" and nothing is sent;
 - (7) the Fact check answer is about the discount without a new listen, and the typed answer knows about the discount talk;
-- (8) the answer has no words of yours; the mic dot (orange) goes off with the caller icon and comes back with the mic icon. The recap in step 12 then has only the caller's side of the call text (your words already sent with an Ask stay in its question list);
+- (8) the answer has no words of yours, and its question line is what the caller just said (not "Can we do Friday?" from step 7: a press with a typed or chip answer up is a plain Ask); the mic dot (orange) goes off with the caller icon and comes back with the mic icon. The recap in step 12 then has only the caller's side of the call text (your words already sent with an Ask stay in its question list);
 - (9) while asleep or locked the macOS dots are off and the strip's and logo's dots are hollow, with the tips "Keep listening is on, but not hearing the call right now"; a few seconds after waking or unlocking the macOS dots come back, the dots are solid again, and the press answers from what the caller said after;
 - (10) it keeps listening (a short gap at each change is fine), no crash, and the press answers. If it cannot get the audio back the pill says "Keep listening stopped. Your next Ask starts it again." and the dots go off;
 - (11) an error card for the press while offline, and listening goes on: the next press answers, and its answer is about what the caller said before the offline press too (a failed Ask does not move the window on);
@@ -371,7 +373,9 @@ You should see:
 - (18) write down the CPU of CuelinePresenter, localspeechrecognition and coreaudiod, talking and in silence, and the Energy Impact. The press after 10 minutes answers within the usual time and the strip never stalls. Memory of CuelinePresenter does not keep growing in silence;
 - (19) "keep listening started: yes", a line every 10 s, and the CPU numbers to compare with the report's;
 - (20) after 60 seconds the listen ends and its Ask is answered as ever, but listening does not go on: no dot on the hear pill or the logo, and the macOS dots go off;
-- (21) after unlocking the dots turn solid again within a few seconds; unticking while they are hollow turns everything off (no strip or logo dot, and the macOS purple and orange dots go off within a few seconds and stay off).
+- (21) after unlocking the dots turn solid again within a few seconds; unticking while they are hollow turns everything off (no strip or logo dot, and the macOS purple and orange dots go off within a few seconds and stay off);
+- (22) the first press shows no listening card: the card goes straight to thinking, its question line starts "Screen: ", and the answer is about the chart; the second press takes no picture, sends nothing, and the pill says "Nothing heard in the last 90 s";
+- (23) the recap's text (and the recap prompt, if you look in the assistant's chat) has none of your own words.
 
 ## Things worth telling the next agent
 

@@ -47,6 +47,9 @@ extension AskController {
 
     /// The press of the Ask key or pill, or the screen key, with keep listening's window ready for `send()`.
     func pressed(_ e: AskFlow.Event) {
+        // A press is never a chip or a typed question, even on the card one of them answered: it sends the plain Ask.
+        request = nil
+        reusesHeard = false
         liveHeard = syncLive()
         event(e)
         liveHeard = nil

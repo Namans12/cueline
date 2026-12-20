@@ -42,6 +42,8 @@ extension AskPage {
     func markAsked()
     /// That Ask was answered: the next window starts after it (a failed or replaced Ask leaves the window as it was).
     func answered()
+    /// The caller icon: the microphone's words kept for this call are forgotten, running or not.
+    func dropCallMe()
     /// What one press sends (`AskWindow`).
     func recent() -> String
     /// The call's words for the recap, newest kept.
@@ -163,6 +165,9 @@ extension AskListener: AskEars {}
         s.askHearing = h
         setSettings(s)
         if case .listening = flow.state { ears.setHearing(h) } else if live.engaged { ears.setHearing(h) }
+        // The caller icon forgets the microphone's words kept for this call whatever keep listening is doing (running,
+        // paused, between retries, given up or switched off), so the recap never sends them.
+        if h == .caller { ears.dropCallMe() }
     }
 
     /// Another script was loaded: a new call, so the earlier exchanges and the call's chat are forgotten (a page

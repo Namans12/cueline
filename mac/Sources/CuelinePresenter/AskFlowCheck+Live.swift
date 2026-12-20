@@ -3,11 +3,12 @@ import PresenterCore
 
 /// --ask-flow-check, step 17: Keep listening (plan ruling R6) with the stand-in ears. The first Ask listens as ever and
 /// then the listener carries on; the call transcript fills; one press sends the window at once; chips and a typed
-/// follow-up send it too; failures are retried and then given up; End Call sends the transcript; a new script, the switch
-/// and quit stop it. It runs last, because it ends with quit.
+/// follow-up send it too, and a press with their card up is a plain Ask; failures are retried and then given up; End Call
+/// sends the transcript; the screen key sends at once with one picture; the caller icon forgets the microphone's words in
+/// any state; a new script, the switch and quit stop it. It runs last, because it ends with quit.
 extension AskFlowCheck {
     static func liveSteps(_ ask: AskController, _ page: StandInPage, _ ears: StandInEars, prompts: () -> [String],
-                          configure: ((inout PresenterSettings) -> Void) -> Void) async {
+                          advance: (Double) -> Void, configure: ((inout PresenterSettings) -> Void) -> Void) async {
         func finishRecap() async {
             let start = Date()
             while ask.recapping, Date().timeIntervalSince(start) < 10 { await settle(0.1) }
@@ -95,6 +96,18 @@ extension AskFlowCheck {
         expect(prompts().last?.contains("Heard on the call:\nThem: Is there a discount for schools?\n\nAsked for: \(AskPreset.check.instruction)\n") == true
                && page.lastAsk.contains("question=\"Fact check\""), "the chip sent the new words with its instruction")
         expect(ask.memory.exchanges.last?.heard == "Them: Is there a discount for schools?", "and memory keeps them with it")
+        func plainPress(_ words: String, _ card: String) async {
+            ears.wait(30)
+            hear(words)
+            ask.handle(["type": "askPress"])   // the card stays up: no askClose first
+            await waitForAnswer(ask, page)
+            let p = prompts().last ?? ""
+            expect(p.contains("Heard on the call:\nThem: \(words)\n") && !p.contains("\nAsked for: ") && page.lastAsk.contains("question=\"\(words)\""),
+                   "a press with the \(card) card up sends a plain Ask: the new words under their own question, no old instruction")
+            expect(ask.memory.exchanges.last?.question == words && ask.memory.exchanges.last?.heard == "Them: \(words)"
+                   && ask.callLog.entries.last?.heard == "Them: \(words)", "and the call's memory and log keep the press's words")
+        }
+        await plainPress("Does that include shipping?", "chip")
         ears.wait(30)
         hear("We need it by Friday.")
         page.click("askType")
@@ -103,6 +116,7 @@ extension AskFlowCheck {
         await waitForAnswer(ask, page)
         expect(prompts().last?.contains("Heard on the call:\nThem: We need it by Friday.\n\nAsked for: Can we do Friday?\n") == true,
                "the typed follow-up sent the window with the question")
+        await plainPress("And the warranty?", "typed answer")
         page.click("askClose")
         await settle()
 
@@ -298,7 +312,88 @@ extension AskFlowCheck {
         page.click("askClose")
         await settle()
 
-        print("== 17k. Quit stops it and forgets the words")
+        print("== 17k. The screen key with keep listening running: one press takes one picture and sends it with the window; with nothing heard it takes none")
+        var grabs = 0
+        let shot = ScreenShot(data: Data([0xFF, 0xD8, 0xFF]) + Data(repeating: 0x55, count: 3000), mediaType: "image/jpeg", width: 1600, height: 1000)
+        ask.screenGrabber = { grabs += 1; return .success(shot) }   // the stand-in grabber: a made-up picture, never the screen
+        ask.screenGranted = { true }
+        configure { $0.askIncludeScreen = true; $0.askAssistant = .claude; $0.askKeepListening = true }
+        ask.keepListeningSwitched(true)
+        await firstAsk("Shall we look at the chart?")
+        page.click("askClose")
+        await settle()
+        ears.wait(30)
+        hear("What does this chart show?")
+        let screenCards = page.listeningCards, screenSent = prompts().count
+        ask.keyDown(); advance(0.1); ask.screenKeyUp()
+        await waitForAnswer(ask, page)
+        expect(grabs == 1 && prompts().count == screenSent + 1 && page.listeningCards == screenCards
+               && ask.runner.lastArguments.contains("--input-format") && ask.runner.lastInputSize > 4000
+               && prompts().last?.contains("Heard on the call:\nThem: What does this chart show?\n") == true,
+               "one press of the screen key: one picture, sent at once with the window, no listening card")
+        expect(page.lastAsk.contains("question=\"\(ScreenAsk.label("What does this chart show?"))\""), "the card says it was a screen Ask")
+        page.click("askClose")
+        await settle()
+        ears.wait(100)
+        let noGrab = grabs, noSend = prompts().count
+        ask.keyDown(); advance(0.1); ask.screenKeyUp()
+        await settle()
+        expect(grabs == noGrab && prompts().count == noSend && page.status == AskWindow.nothingHeard && ask.screenTask == nil,
+               "nothing heard in the last 90 s: no picture is taken, nothing is sent, and the pill says so")
+        configure { $0.askIncludeScreen = false }
+
+        print("== 17l. The caller icon forgets the microphone's words also when keep listening is switched off or has given up")
+        ask.scriptLoaded()
+        await settle()
+        configure { $0.askKeepListening = true; $0.askHearing = .callerAndMe }
+        ask.keepListeningSwitched(true)
+        await firstAsk("Can you see the figures?")
+        page.click("askClose")
+        await settle()
+        hear("My private aside here", .me)
+        hear("Please send the slides.")
+        configure { $0.askKeepListening = false }
+        ask.keepListeningSwitched(false)
+        await settle()
+        expect(!ears.live && ears.callText(budget: .max).contains("Me: My private aside here"), "switched off: the words stay for the recap, the microphone's too")
+        ask.setHearing(.caller)
+        expect(!ears.callText(budget: .max).contains("private aside") && ears.callText(budget: .max).contains("Please send the slides."),
+               "the caller icon forgets the microphone's words while switched off, and keeps the caller's")
+        ask.setHearing(.callerAndMe)
+        configure { $0.askKeepListening = true }
+        ask.keepListeningSwitched(true)
+        await firstAsk("Are the numbers final?")
+        page.click("askClose")
+        await settle()
+        hear("Another private aside", .me)
+        ears.failLiveStarts = 100
+        ears.failSession()
+        await waitUntil({ !ask.liveOn }, 5)
+        await settle(0.3)
+        expect(!ask.liveOn && ears.callText(budget: .max).contains("Another private aside"), "given up: the words stay")
+        ask.setHearing(.caller)
+        ears.failLiveStarts = 0
+        expect(!ears.callText(budget: .max).contains("private aside"), "the caller icon forgets them after keep listening gave up too")
+        ask.endCall()
+        await settle()
+        let lastRecap = prompts().last ?? ""
+        expect(lastRecap.contains("Call text, oldest first:") && lastRecap.contains("Please send the slides.") && !lastRecap.contains("private aside"),
+               "End Call's recap has no word the microphone heard")
+        await finishRecap()
+        ask.pageHistory(-1)
+        await settle()
+        ask.openTyping()
+        await settle()
+        let fieldOpened = ask.typing
+        ask.pageHistory(1)
+        await settle()
+        expect(fieldOpened && !ask.typing && page.lastAsk.contains("question=\"Recap\""),
+               "a field opened on an older card closes when paging onto the recap card, so nothing is typed from it")
+        page.click("askClose")
+        await settle()
+        ask.setHearing(.callerAndMe)
+
+        print("== 17m. Quit stops it and forgets the words")
         configure { $0.askKeepListening = true }
         ask.keepListeningSwitched(true)
         await firstAsk("One last thing")

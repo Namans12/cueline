@@ -130,7 +130,9 @@ final class AssistantRunner {
         let input = assistant.stdinData(rules: rules, user: user, screen: attachment == .stdin ? screen : nil)
         let arguments = assistant.arguments(plan: plan, askModel: askModel, rules: rules, prompt: user, timeout: run.timeoutSeconds,
                                             screen: attachment)
-        lastArguments = arguments
+        // For the checks: the flags only. A long or multi-line value (Antigravity's -p prompt, which holds the heard words
+        // and, for a recap, the call's text) is kept as its length, so no words outlive the run here.
+        lastArguments = arguments.map { $0.count > 200 || $0.contains("\n") ? "<\($0.count) characters>" : $0 }
         lastInputSize = input?.count ?? 0
         let spec = AskChild.Spec(
             path: url.path,

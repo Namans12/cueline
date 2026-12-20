@@ -31,6 +31,9 @@ extension AskController {
         // A question typed from idle goes with no heard words at all: it is not about what was said last.
         sentHeard = typedFromIdle ? "" : request != nil && words.isEmpty ? lastHeard : words
         typedFromIdle = false
+        // Used up: a later send that does not set them (a keep listening press on this answer card) is a plain Ask.
+        request = nil
+        reusesHeard = false
         waitingForContext = id
         contextTimeout = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(500))

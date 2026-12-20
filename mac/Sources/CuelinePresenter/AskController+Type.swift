@@ -40,6 +40,7 @@ extension AskController {
     /// on the field-only card (opened from idle) goes with memory but no heard words: it is not about what was said last.
     func sendTyped(_ raw: String) {
         guard available, typing, let req = AskRequest.typedQuestion(raw) else { return }
+        guard history.shown?.recap != true else { closeTyping(closeBlank: false); return }   // never from the recap card
         typing = false
         page.endTyping()
         typedFromIdle = questionCard   // a question asked from idle is not about the last words heard (ruling M1)

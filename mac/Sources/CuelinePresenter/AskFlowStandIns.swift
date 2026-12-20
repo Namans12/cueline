@@ -280,6 +280,8 @@ import PresenterCore
         transcript.breakTurns()
     }
 
+    func dropCallMe() { call.dropMe() }
+
     func answered() {
         if let t = pendingAskedAt { lastAskedAt = t }
         pendingAskedAt = nil
