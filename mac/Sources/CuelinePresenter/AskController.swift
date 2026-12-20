@@ -105,6 +105,8 @@ extension AskListener: AskEars {}
     var screenArmed = false          // the screen key began this press: the listen it starts takes a picture
     var sentScreen: ScreenJob?       // the picture the Ask being sent carries, fixed at send() like sentHeard
     var askedWithScreen = false      // the Ask being answered carried a picture: it is never the call's chat
+    var chatHome = NSHomeDirectory() // where a picked Claude chat's file is read from: replaced only by --ask-flow-check
+    var unseen = UnseenExchanges()   // screen Asks the call's chat never saw: the next Ask sends them as text
     var pressedAt = 0.0              // when the Ask or screen key last went down, for the hold that cancels
     var typedAt = 0.0                // the last key in the field (the page reports at most one a second), for the idle limit
     var liveHeard: String?           // Keep listening: the window this press or chip sends, read once by send()
@@ -171,6 +173,7 @@ extension AskListener: AskEars {}
         // the old call), instead of turning into the live card once the history is gone.
         if case .answer = flow.state, shown == nil, let e = history.shown { shown = e.answer }
         memory.clear()
+        unseen.clear()
         callLog.clear()
         callTitle = ""
         callEnded = false

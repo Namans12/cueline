@@ -58,10 +58,11 @@ extension AskController {
         sentScreen = nil
         guard answer.isCurrent(id) else { screen?.cancel(); return }
         // A picture is never written into a kept chat, and this Ask is never the call's chat (see ChatPlan.forScreen).
-        let plan = screen == nil ? chats.begin() : chats.begin().forScreen()
+        let plan = screen == nil ? chats.begin() : chats.beginForScreen()
         guard let picked = plan.excerptOf else { start(id, script, plan, excerpt: nil, screen: screen); return }
+        let home = chatHome
         Task { [weak self] in
-            let excerpt = await Task.detached { ClaudeChatFolder.excerpt(id: picked).text }.value
+            let excerpt = await Task.detached { ClaudeChatFolder.excerpt(id: picked, home: home).text }.value
             guard let self, self.answer.isCurrent(id) else { return }
             self.start(id, script, plan, excerpt: excerpt, screen: screen)
         }
@@ -82,7 +83,7 @@ extension AskController {
     }
 
     private func launch(_ id: Int, _ script: ScriptContext, _ plan: ChatPlan, excerpt: String?, shot: ScreenShot?) {
-        let prompt = AskPrompt.user(heard: sentHeard, script: script, earlier: plan.includeEarlier ? memory.exchanges : [],
+        let prompt = AskPrompt.user(heard: sentHeard, script: script, earlier: unseen.earlier(memory.exchanges, includeEarlier: plan.includeEarlier),
                                     pickedChat: excerpt, request: sentRequest, screenAttached: shot != nil)
         onSend(prompt)
         let s = settings()
@@ -107,7 +108,7 @@ extension AskController {
         case .ignore: return
         case .text: event(.answerStarted)
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
-            if !askedWithScreen { chats.finished(outcome) }   // a screen Ask is never the call's chat
+            if askedWithScreen { unseen.add() } else { chats.finished(outcome); unseen.clear() }   // a screen Ask is never the call's chat
             recorded = true
             event(.answerDone)
         case .failed(let message): event(.failed(message + (answer.stoppedToolCall && resumedPickedChat ? AskAnswer.toolCallAdvice : "")))

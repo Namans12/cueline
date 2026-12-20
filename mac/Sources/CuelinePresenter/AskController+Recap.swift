@@ -92,6 +92,7 @@ extension AskController {
     private func recapFinished(_ text: String, _ job: RecapJob) {
         recapJob = nil
         memory.clear()
+        unseen.clear()
         callLog.clear()
         ears.clearCall()   // Keep listening's words for the call are gone with it
         callTitle = ""

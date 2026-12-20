@@ -27,6 +27,14 @@ import PresenterCore
         return plan
     }
 
+    /// The plan for the next Ask when it carries a screen picture (`ChatPlan.forScreen`): never saved, never the call's
+    /// chat, and an unsaved copy of the presenter's picked chat when there is one.
+    func beginForScreen() -> ChatPlan {
+        let s = settings()
+        plan = begin().forScreen(assistant: s.askAssistant, picked: s.askChat(for: s.askAssistant)?.id)
+        return plan
+    }
+
     /// The Ask in flight reported its chat's id.
     func reported(_ id: String) { session = id }
 

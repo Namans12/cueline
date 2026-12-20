@@ -209,6 +209,83 @@ extension AskFlowCheck {
         await settle()
         configure { $0.askSaveChats = false }
 
+        print("== 16k. A screen Ask is not in the call's chat, so the next Ask sends it as text (and only once)")
+        configure { $0.askSaveChats = true; $0.askAssistant = .claude }
+        ask.scriptLoaded()
+        askPress()
+        await settle()
+        ears.hear(.them, "Opening remarks")
+        askPress()
+        await answered()
+        // The recorded stream has no chat id, so say what a real one reports: the call's chat is now "call-chat-1".
+        ask.chats.reported("call-chat-1")
+        ask.chats.finished(.done("answer"))
+        page.click("askClose")
+        await settle()
+        screenPress()
+        await settle()
+        ears.hear(.them, "Chart on screen here")
+        screenPress()
+        await answered()
+        expect(withPicture() && ask.runner.lastArguments.contains("--no-session-persistence"), "the screen Ask went out with its picture, not saved")
+        sent = prompts().count
+        page.click("askPreset", preset: "sumup")
+        await answered()
+        var follow = prompts().last ?? ""
+        expect(prompts().count == sent + 1 && plain() && ask.runner.lastArguments.contains("--resume"), "the next Ask continues the call's chat")
+        expect(follow.contains("Earlier in this call:\nQ: ") && follow.contains("Chart on screen here") && !follow.contains("Opening remarks"),
+               "its prompt holds the screen Ask's question and answer as earlier text, and not the Ask the chat already has")
+        sent = prompts().count
+        page.click("askPreset", preset: "sumup")
+        await answered()
+        follow = prompts().last ?? ""
+        expect(prompts().count == sent + 1 && !follow.contains("Earlier in this call:"), "once carried, the chat holds it: not sent again")
+        page.click("askClose")
+        await settle()
+        configure { $0.askSaveChats = false }
+
+        print("== 16l. A screen Ask from a picked chat is an unsaved copy that carries that chat's history, and the call's chat is untouched")
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("cueline-chathome-\(UUID().uuidString)")
+        let projects = home.appendingPathComponent(".claude/projects/-tmp-x")
+        try? FileManager.default.createDirectory(at: projects, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let chatLine = #"{"type":"user","message":{"role":"user","content":"Remember the codeword saffron"}}"# + "\n"
+            + #"{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Noted: saffron."}]}}"# + "\n"
+        try? Data(chatLine.utf8).write(to: projects.appendingPathComponent("pick-1.jsonl"))
+        ask.chatHome = home.path
+        defer { ask.chatHome = NSHomeDirectory() }
+        for inPlace in [true, false] {
+            configure { $0.askSaveChats = true; $0.askChatInPlace = inPlace; $0.askChats["claude"] = ChatRef(id: "pick-1", title: "Picked", updated: Date(), folder: nil) }
+            ask.scriptLoaded()
+            for second in [false, true] {
+                if second {   // after the call's first Ask: a plain one first
+                    askPress()
+                    await settle()
+                    ears.hear(.them, "Plain one first")
+                    askPress()
+                    await answered()
+                    ask.chats.reported("call-chat-2")   // what a real stream reports (the recorded one has no id)
+                    ask.chats.finished(.done("answer"))
+                    page.click("askClose")
+                    await settle()
+                }
+                screenPress()
+                await settle()
+                ears.hear(.them, "Look at this slide")
+                screenPress()
+                await answered()
+                let args = ask.runner.lastArguments, p = prompts().last ?? ""
+                let label = "in place \(inPlace), \(second ? "after the first Ask" : "first Ask")"
+                expect(withPicture() && args.contains("--no-session-persistence") && !args.contains("--resume") && !args.contains("-n"),
+                       "\(label): not saved, not resumed, not named")
+                expect(p.contains("The chat the presenter picked to continue (its most recent part):\nUser: Remember the codeword saffron\nAssistant: Noted: saffron."),
+                       "\(label): the picked chat's history went as text")
+                page.click("askClose")
+                await settle()
+            }
+        }
+        configure { $0.askSaveChats = false; $0.askChatInPlace = false; $0.askChats = [:] }
+
         print("== 16j. The temp file for Codex: 0600, unique, and swept")
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("cueline-screen-check-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

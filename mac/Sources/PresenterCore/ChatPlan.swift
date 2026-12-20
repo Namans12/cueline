@@ -74,16 +74,24 @@ public struct ChatPlan: Equatable, Sendable {
                         folder: nil, includeEarlier: true, excerptOf: nil)
     }
 
-    /// The plan for an Ask that carries a screen picture. A picture must never be written into a chat that is kept, so:
-    /// it is never saved or named; a continuation of a chat itself (the call's own saved chat, or a picked chat
-    /// continued in place) becomes a plain Ask with the call's earlier exchanges sent as text; and a copy stays a copy
-    /// (Claude's text excerpt of the picked chat, Codex's fork, which is ephemeral because `save` is false). It is never
-    /// the call's chat: the app does not report it to `CallChats`.
-    public func forScreen() -> ChatPlan {
-        if continueId != nil, !fork {
-            return ChatPlan(continueId: nil, fork: false, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: nil)
+    /// The plan for an Ask that carries a screen picture. A picture must never be written into a chat that is kept, and
+    /// the Ask is never the call's chat, so it is never saved or named and never continues a chat. When the presenter
+    /// picked a chat (`picked`: its id for this assistant), the Ask is an unsaved copy that still knows that chat, so
+    /// "pick one and every Ask sees its history" holds: Claude gets the chat's recent conversation as text (as for any
+    /// Claude copy), Codex forks it, and a Codex fork with no save (`--ephemeral`) writes no chat file and keeps no
+    /// copy of the picture (checked with a real run). With no picked chat it is a plain Ask with the call's earlier
+    /// exchanges sent as text. Antigravity takes no pictures, so it has no plan here. This holds whether the picked
+    /// chat was being continued in place or copied, and on the call's first Ask or a later one.
+    public func forScreen(assistant: Assistant, picked: String?) -> ChatPlan {
+        guard let picked, !picked.isEmpty else { return .plain }
+        switch assistant {
+        case .claude:
+            return ChatPlan(continueId: nil, fork: false, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: picked)
+        case .codex:
+            return ChatPlan(continueId: picked, fork: true, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: nil)
+        case .antigravity:
+            return .plain
         }
-        return ChatPlan(continueId: continueId, fork: fork, save: false, name: nil, folder: folder, includeEarlier: true, excerptOf: excerptOf)
     }
 
     /// "Cueline call, 12 Dec 14:05" for a chat Claude keeps; the others name their own chats.

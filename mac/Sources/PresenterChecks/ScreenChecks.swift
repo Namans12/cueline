@@ -132,26 +132,51 @@ func screenChecks() {
         precondition(!ScreenAsk.capturesOnPress(screenKey: false, state: .listening(since: 0), hasShot: false, held: held))
     }
 
-    check("screen: ChatPlan.forScreen is never saved, never named, never a chat that is continued in place") {
-        let own = ChatPlan(continueId: "call-chat", fork: false, save: true, name: nil, folder: nil, includeEarlier: false, excerptOf: nil)
-        precondition(own.forScreen() == cleanPlan, "the call's own saved chat becomes a plain Ask with earlier Asks as text")
-        let inPlace = ChatPlan(continueId: "picked", fork: false, save: true, name: nil, folder: "/proj", includeEarlier: false, excerptOf: nil)
-        precondition(inPlace.forScreen() == cleanPlan, "a picked chat continued in place: no resume")
-        let agy = ChatPlan(continueId: "conv", fork: false, save: true, name: nil, folder: nil, includeEarlier: false, excerptOf: nil)
-        precondition(agy.forScreen().continueId == nil)
-        let named = ChatPlan(continueId: nil, fork: false, save: true, name: "Cueline call, 12 Dec 14:05", folder: nil, includeEarlier: true, excerptOf: nil)
-        precondition(named.forScreen() == cleanPlan, "a new saved chat is neither saved nor named")
-        let copy = ChatPlan(continueId: nil, fork: false, save: true, name: "n", folder: nil, includeEarlier: true, excerptOf: "picked")
-        precondition(copy.forScreen() == ChatPlan(continueId: nil, fork: false, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: "picked"),
-                     "Claude's copy keeps its excerpt, unsaved")
-        let fork = ChatPlan(continueId: "picked", fork: true, save: true, name: nil, folder: nil, includeEarlier: true, excerptOf: nil)
-        let forked = fork.forScreen()
-        precondition(forked.continueId == "picked" && forked.fork && !forked.save && forked.includeEarlier, "Codex's fork stays a fork")
-        let args = Assistant.codex.arguments(plan: forked, askModel: "haiku", rules: "R", prompt: "p")
-        precondition(args.contains("--ephemeral") && args.contains("fork"), "and is ephemeral, so nothing is stored")
-        let claude = Assistant.claude.arguments(plan: own.forScreen(), askModel: "haiku", rules: "R", prompt: "p", screen: .stdin)
-        precondition(claude.contains("--no-session-persistence") && !claude.contains("--resume"), "Claude stores nothing")
-        for p in [own, inPlace, agy, named, copy, fork] { precondition(!p.forScreen().save && p.forScreen().name == nil) }
+    check("screen: ChatPlan.forScreen is never saved, never named, never continues a chat; a picked chat stays as text or an ephemeral fork") {
+        // No picked chat: a plain unsaved Ask, whatever the call's chat or the save switch did.
+        for a in [Assistant.claude, .codex] {
+            precondition(ChatPlan.plain.forScreen(assistant: a, picked: nil) == cleanPlan)
+            precondition(ChatPlan.plain.forScreen(assistant: a, picked: "") == cleanPlan, "an empty id is no chat")
+        }
+        precondition(ChatPlan.plain.forScreen(assistant: .antigravity, picked: "p1") == cleanPlan, "Antigravity takes no picture")
+        // A picked chat, continued in place or copied, on the first Ask or after it: the same unsaved copy with its history.
+        let claude = ChatPlan.plain.forScreen(assistant: .claude, picked: "p1")
+        precondition(claude == ChatPlan(continueId: nil, fork: false, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: "p1"),
+                     "Claude: the picked chat's recent conversation as text, a new chat that is not kept")
+        let codex = ChatPlan.plain.forScreen(assistant: .codex, picked: "p1")
+        precondition(codex == ChatPlan(continueId: "p1", fork: true, save: false, name: nil, folder: nil, includeEarlier: true, excerptOf: nil),
+                     "Codex: an unsaved fork of the picked chat")
+        let args = Assistant.codex.arguments(plan: codex, askModel: "m", rules: "R", prompt: "p", screen: .file("/tmp/x.jpg"))
+        let at = { (s: String) in args.firstIndex(of: s) ?? -1 }
+        precondition(args.contains("--ephemeral") && at("--ephemeral") < at("fork") && args[at("fork") + 1] == "p1"
+                     && at("fork") < at("--image=/tmp/x.jpg") && args.last == "-",
+                     "ephemeral (no chat file, no stored picture), fork, then the picture, then the prompt on stdin: \(args)")
+        let c = Assistant.claude.arguments(plan: claude, askModel: "haiku", rules: "R", prompt: "p", screen: .stdin)
+        precondition(c.contains("--no-session-persistence") && !c.contains("--resume") && !c.contains("-n"), "Claude stores nothing: \(c)")
+        // Whatever plan the call was on (its own saved chat, a picked chat in place, a copy, a fork), the screen plan is the same.
+        let own = ChatPlan(continueId: "call-chat", fork: false, save: true, name: "n", folder: "/proj", includeEarlier: false, excerptOf: nil)
+        for a in [Assistant.claude, .codex] {
+            let p = own.forScreen(assistant: a, picked: "p1")
+            precondition(!p.save && p.name == nil && p.folder == nil && (p.continueId == nil || p.fork), "\(a): \(p)")
+            precondition(p == ChatPlan.plain.forScreen(assistant: a, picked: "p1"), "the call's own plan does not change it")
+        }
+    }
+
+    check("screen: exchanges the continued chat never saw go into the next Ask's prompt (UnseenExchanges)") {
+        let ex = (1...6).map { AskExchange(question: "q\($0)", answer: "a\($0)", heard: "") }
+        var u = UnseenExchanges()
+        precondition(u.earlier(ex, includeEarlier: false).isEmpty, "a chat that holds the call: nothing extra")
+        precondition(u.earlier(ex, includeEarlier: true) == ex, "a new chat: all of memory")
+        u.add()
+        precondition(u.earlier(ex, includeEarlier: false).map(\.question) == ["q6"], "one screen Ask: only it")
+        u.add()
+        precondition(u.earlier(ex, includeEarlier: false).map(\.question) == ["q5", "q6"], "two in a row")
+        precondition(u.earlier(ex, includeEarlier: true) == ex, "a new chat still gets all")
+        precondition(u.earlier(Array(ex.prefix(1)), includeEarlier: false).count == 1, "never more than memory holds")
+        u.clear()
+        precondition(u.earlier(ex, includeEarlier: false).isEmpty, "an Ask that carried them: the chat holds them now")
+        let prompt = AskPrompt.user(heard: "Them: hi", script: script, earlier: [ex[5]])
+        precondition(prompt.contains("Q: q6\nA: a6") && !prompt.contains("q5"), "as plain earlier text")
     }
 
     check("screen: the prompt has the screen line above the words heard, and the rules have the screen sentence, only with a picture") {

@@ -61,8 +61,11 @@ enum ScreenCapture {
                 return .failure(.noDisplay)
             }
             // Every window of this app is left out whatever its sharing type, as belt and braces to `sharingType = .none`.
+            // If the app is not in the list, its windows are left out one by one instead.
             let mine = content.applications.filter { $0.processID == getpid() }
-            let filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
+            let filter = mine.isEmpty
+                ? SCContentFilter(display: display, excludingWindows: content.windows.filter { $0.owningApplication?.processID == getpid() })
+                : SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
             let scale = Double(filter.pointPixelScale)
             guard let size = ScreenFit.size(width: Int(Double(display.width) * scale), height: Int(Double(display.height) * scale)) else {
                 return .failure(.noDisplay)

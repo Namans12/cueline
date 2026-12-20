@@ -295,12 +295,14 @@ Needs macOS 26, Claude Code or Codex signed in (check 1), and a script. A second
 12. Tick "Save calls as chats". Ask one plain question, one with Control-Option-S, then one more plain question. Copy the command Settings shows under "This call is saved." and run it in Terminal. With Claude Code, also run `grep -l '"type":"image"' ~/.claude/projects/*/*.jsonl` (add the folder of the call's chat if it is not there).
 13. With Codex as the assistant, ask with the screen key. While the answer is arriving run `ls -l ~/Library/Application\ Support/Cueline/ask`, and again when it is done.
 14. Press Control-Option-S, then tick the switch off in Settings, then press the Ask key to send.
-15. Press Control-Option-S, wait until you see the listening card, then in Settings choose Antigravity as the assistant. Press Control-Option-S. Choose Claude Code again.
+15. Press Control-Option-S, wait until you see the listening card, then in Settings choose Antigravity as the assistant (that lets go of the screen key). Press the Ask key to send. Choose Claude Code again.
 16. After a screen Ask, choose End Call and Write Recap.
 17. Developer check, no screen involved: make any picture with the words TEST 42 on it (a generated one, not a screenshot) and run `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --ask-check "What text is in the image?" --image <file>` once with `--assistant codex` and once without. Delete the picture afterwards.
+18. Pick a chat in Settings, Ask (one where you told the assistant a codeword, say "saffron"), choose Continue in "A copy of the chat", and tick Save calls as chats. Ask with Control-Option-S "What was the codeword in my chat?". Then repeat with Continue in "The chat itself", once as the call's first Ask and once after a plain Ask.
+19. With Save calls as chats ticked and no chat picked, ask one plain question, one with Control-Option-S (about the screen), then tap Sum up and press Control-Option-T to type "What did I just ask about the screen?".
 
 You should see:
-- (1) the switch off by default and a note that says one picture of the screen under your mouse is sent, only when you use the screen key, to your own Claude Code, with the words heard and your script lines, that Cueline's own windows are not in it and nothing is saved. With Antigravity the switch is greyed out and the note says "Antigravity can't take pictures.";
+- (1) the switch off by default and a note that says one picture of the screen under your mouse is sent, only when you use the screen key, to your own Claude Code, with the words heard and your script lines, that Cueline's own windows are not in it and the picture is never saved. With Antigravity the switch is greyed out and the note says "Antigravity can't take pictures.";
 - (2) nothing from Cueline: the key is not registered while the switch is off;
 - (3) the permission prompt. With the switch on and no permission, Settings shows an orange line and an "Open Screen Recording Settings" button;
 - (4) the listening card with a small "Screen" tag next to "Listening", then an answer card whose question line starts with "Screen: " and whose answer is about that word;
@@ -314,9 +316,11 @@ You should see:
 - (12) the saved chat holds the two plain questions and not the screen one, and `grep` prints no file for the image;
 - (13) one file `screen-<id>.jpg` with `-rw-------` while Codex runs, and none afterwards;
 - (14) the Ask goes out as an ordinary one (no picture) and the pill says "No screen picture sent: Ask can include my screen is off.". Control-Option-S now does nothing in Cueline;
-- (15) the second press does nothing and the pill says "Antigravity can't take pictures."; with the key let go, other apps get Control-Option-S;
+- (15) Control-Option-S is let go as soon as Antigravity is chosen, so another app gets it and Cueline never sees a second press; the Ask key's send goes out with no picture and the pill says "No screen picture sent. Antigravity can't take pictures.". (With Antigravity chosen first, Settings greys the switch out and shows "Antigravity can't take pictures.");
 - (16) the question appears in the recap as asked, without "Screen: ", and nothing says a picture was sent;
 - (17) the answer "TEST 42" for both; with Codex the line "temp files in the ask folder once the run ended: 0".
+- (18) every screen answer knows the codeword (an unsaved copy of the chat carries its history); your picked chat has no new turns (for Claude Code `ls -l` its file in `~/.claude/projects` is unchanged, for Codex `codex resume` lists no new chat) and `grep -l '"type":"image"'` on the chat files finds nothing new;
+- (19) the Sum up answer and the typed answer can talk about the screen Ask's question and answer, which the saved chat itself never saw: the Ask sent them as text.
 
 Windows: not yet. The Windows page ignores the `screen` flag; the key, the capture and the Settings row are Mac only for now.
 

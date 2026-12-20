@@ -96,3 +96,25 @@ public enum ScreenAsk {
     /// The card's question line for a screen Ask.
     public static func label(_ question: String) -> String { questionPrefix + question }
 }
+
+/// The newest exchanges of this call that the chat the next Ask continues never saw. A screen Ask is never in the call's
+/// chat (its picture must not be stored), so a later Ask that continues that chat would lose it; those exchanges go into
+/// that Ask's prompt as earlier text instead, so "remember the last 5" holds. Pure: the app says when a screen Ask
+/// answered (`add`) and when any other Ask answered (`clear`: it carried them, so the chat holds them now).
+public struct UnseenExchanges: Sendable, Equatable {
+    public private(set) var count = 0
+
+    public init() {}
+
+    /// A screen Ask answered and was recorded in memory.
+    public mutating func add() { count += 1 }
+
+    /// A new call, or an Ask that carried them has answered.
+    public mutating func clear() { count = 0 }
+
+    /// The earlier exchanges for the next Ask's prompt: all of memory when the chat does not hold the call
+    /// (`includeEarlier`), else only the newest ones it never saw.
+    public func earlier(_ memory: [AskExchange], includeEarlier: Bool) -> [AskExchange] {
+        includeEarlier ? memory : Array(memory.suffix(count))
+    }
+}

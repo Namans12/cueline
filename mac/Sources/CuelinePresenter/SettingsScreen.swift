@@ -26,7 +26,7 @@ extension SettingsWindow {
         }
         return "When you use the screen key (\(key)), one picture of the screen under your mouse is sent to \(through), "
             + "with the words heard and the nearby lines of your script. Only then. Cueline's own windows are not in it, "
-            + "but other windows and notifications on that screen are. Nothing is saved."
+            + "but other windows and notifications on that screen are. The picture is never saved."
     }
 
     func buildScreen() {

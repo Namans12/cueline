@@ -83,7 +83,7 @@ extension AssistantRunner {
             var plan = calls.plan(assistant: assistant, picked: picked, save: options.save, inPlace: options.inPlace,
                                   folderExists: { FileManager.default.fileExists(atPath: $0) }, now: Date())
             let callPlan = plan
-            if shot != nil { plan = plan.forScreen() }   // a picture is never written into a kept chat
+            if shot != nil { plan = plan.forScreen(assistant: assistant, picked: picked?.id) }   // a picture is never written into a kept chat
             print("--- ask \(n) (\(assistant.shortName), model \(options.model))")
             // A Claude copy gets the picked chat's recent conversation as text, as the app does.
             var excerpt: String?
