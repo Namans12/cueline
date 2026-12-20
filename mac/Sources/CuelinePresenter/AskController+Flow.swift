@@ -59,16 +59,20 @@ extension AskController {
             case .pausePlayback: if playback.pause() != nil { voice.pauseForAsk() }
             case .resumePlayback: if playback.resume() != nil { voice.resumeForAsk() }
             case .startListening: startListening()
-            case .stopListening:
-                listenSession += 1
-                heard = ears.stop()
-                if heard.hasWords { lastHeard = heard.text }
+            case .stopListening: stopListen()
             case .keepListening: keepListeningOn()
             case .send: send()
             case .cancelAnswer: endAnswer()
             case .note(let text): show(note: text)
             }
         }
+    }
+
+    /// Stops the listen and keeps what it heard (the last words heard in this call, for a chip).
+    func stopListen() {
+        listenSession += 1
+        heard = ears.stop()
+        if heard.hasWords { lastHeard = heard.text }
     }
 
     /// Stops any assistant still running for an earlier or closed question; its events are dropped.

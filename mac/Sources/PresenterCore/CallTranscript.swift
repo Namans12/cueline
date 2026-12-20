@@ -61,11 +61,16 @@ public struct CallTranscript: Sendable {
     static let scanBack = 900.0
 
     /// The whole call as text for the recap: archived and current lines, at most `budget` characters, newest kept and
-    /// cut at a line start. When anything older is missing (cut here, or trimmed by the caps) the text says so first.
+    /// cut at a line start. When anything older is missing (cut here, or trimmed by the caps) the text says so first,
+    /// and the note counts toward the budget.
     public func fullText(current: [Line], budget: Int) -> String {
-        let (text, whole) = Self.capped(lines + current, cap: budget)
+        let all = lines + current
+        let (text, whole) = Self.capped(all, cap: budget)
         guard !text.isEmpty else { return "" }
-        return trimmed || !whole ? Self.cutNote + "\n" + text : text
+        guard trimmed || !whole else { return text }
+        let note = Self.cutNote + "\n"
+        let (kept, _) = Self.capped(all, cap: max(0, budget - note.count))
+        return kept.isEmpty ? "" : note + kept
     }
 
     public static let cutNote = "(The start of the call is left out: it was too long to keep.)"

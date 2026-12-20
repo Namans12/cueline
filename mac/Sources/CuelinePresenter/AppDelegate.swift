@@ -107,7 +107,7 @@ import PresenterCore
             showSettings: { [weak self] in self?.showSettings() },
             quit: { NSApp.terminate(nil) },
             menuOpen: { [weak self] open in self?.panel.level = open ? AppWindows.stripWhileMenuOpen : AppWindows.stripLevel }))
-        ask.onLiveChange = { [weak self] in self?.statusMenu.setLive($0) }   // Keep listening's dot on the menu bar logo
+        ask.onLiveChange = { [weak self] in self?.statusMenu.setLive($0, hearing: $1) }   // Keep listening's dot on the menu bar logo
         ask.live.observeSystem()   // Keep listening pauses for sleep and a locked screen
         controller.start()
         if controller.usable { panel.orderFrontRegardless() }

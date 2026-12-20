@@ -15,8 +15,10 @@ extension AskController {
         // Keep listening: the window this press, chip or typed question sends, in place of a listen's words.
         let words = liveHeard ?? heard.text
         liveHeard = nil
-        if liveOn, !typedFromIdle {
-            ears.markAsked()   // the next window starts after this Ask (a question typed from idle sent no words)
+        // The next window starts after this Ask once it is answered (a question typed from idle sent no words).
+        sentFromWindow = liveOn && !typedFromIdle
+        if sentFromWindow {
+            ears.markAsked()
             if !words.isEmpty { lastHeard = words }
         }
         let plain = request?.label ?? AskQuestion.pick(from: words)
@@ -109,6 +111,7 @@ extension AskController {
         case .text: event(.answerStarted)
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
             if askedWithScreen { unseen.add() } else { chats.finished(outcome); unseen.clear() }   // a screen Ask is never the call's chat
+            if sentFromWindow { ears.answered(); sentFromWindow = false }   // keep listening's next window starts after it
             recorded = true
             event(.answerDone)
         case .failed(let message): event(.failed(message + (answer.stoppedToolCall && resumedPickedChat ? AskAnswer.toolCallAdvice : "")))

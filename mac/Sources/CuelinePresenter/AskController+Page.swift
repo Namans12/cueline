@@ -39,7 +39,9 @@ extension AskController {
         case .answer: a = answerCard()
         case .error(let message): a = ["state": "error", "note": message]
         }
-        if liveOn { a["live"] = true }   // Keep listening: a small dot on the hear pill (the page hides it when missing)
+        // Keep listening: a small dot on the hear pill (the page hides it when missing), hollow while it is not hearing
+        // right now (asleep, locked, or starting again).
+        if liveOn { a["live"] = true; if !live.hearing { a["livePaused"] = true } }
         let key = Bridge.call("ask", [a])
         guard key != lastShown else { return }
         lastShown = key

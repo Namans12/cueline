@@ -41,6 +41,8 @@ extension AskController {
             render()
         } else if case .idle = flow.state {
             page.setStatus(text, clearAfter: 5)
+        } else if text == AskWindow.nothingHeard {
+            page.setStatus(text, clearAfter: 5)   // keep listening: a press on a card with nothing new heard says so
         }
     }
 }

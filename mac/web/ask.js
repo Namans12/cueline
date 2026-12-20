@@ -9,6 +9,8 @@
   const HEAR_TITLE = { caller: 'Hearing: the caller only', callerAndMe: 'Hearing: the caller and you' };
   // Keep listening: the hear pill's dot and what it says (only when the app sends `live: true`).
   const LIVE_TITLE = 'Keep listening is on. Cueline is listening to the call.';
+  // With `livePaused` too: keep listening is on but not hearing right now (asleep, locked, starting again); a hollow dot.
+  const PAUSED_TITLE = 'Keep listening is on, but not hearing the call right now.';
   // Icons in currentColor: a phone handset (the caller) and a microphone (the caller and you).
   const ICON = {
     caller: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/></svg>',
@@ -28,10 +30,12 @@
     if (!a || !a.available) return '';
     const text = a.state === 'listening' ? 'Listening' : a.state === 'thinking' ? 'Thinking' : 'Ask';
     const on = a.state === 'listening' ? ' on' : a.state === 'thinking' ? ' on busy' : '';
-    const live = a.live === true;
-    const title = live ? `${LIVE_TITLE} ${HEAR_TITLE[hearOf(a)]}` : HEAR_TITLE[hearOf(a)];
+    const live = a.live === true, paused = live && a.livePaused === true;
+    const title = live ? `${paused ? PAUSED_TITLE : LIVE_TITLE} ${HEAR_TITLE[hearOf(a)]}` : HEAR_TITLE[hearOf(a)];
+    const dot = paused ? '<i class="livedot paused" aria-label="Not hearing the call right now"></i>'
+      : '<i class="livedot" aria-label="Listening to the call"></i>';
     return `<span class="pill hearpill${live ? ' live' : ''}" data-act="hear" title="${esc(title)}">${icon(a)}`
-      + `${live ? '<i class="livedot" aria-label="Listening to the call"></i>' : ''}</span>`
+      + `${live ? dot : ''}</span>`
       + `<span class="pill ask${on}" data-act="ask">${on ? icon(a) : '<i class="spark"></i>'}${text}</span>`;
   }
 
@@ -285,11 +289,12 @@
    *  `recap`: the card is the recap at the call's end (the app sends it only then; no chips on it).
    *  `screen`: the listening card has a picture of the screen waiting to go with the Ask (a small "Screen" tag; the app sends
    *  it only then, so a host that never sends it, Windows, shows nothing).
-   *  `live`: Keep listening is hearing the call (any state; the hear pill's dot). Missing means off. */
+   *  `live`: Keep listening is hearing the call (any state; the hear pill's dot). Missing means off.
+   *  `livePaused`: with `live`, it is not hearing right now (a hollow dot). */
   function createAskState() {
     // part: the answer part the arrow keys are on (-1: none yet, the whole answer reads evenly)
     let v = { available: false, hearing: 'caller', presets: false, pages: false, types: false, state: 'idle', note: '', question: '', answer: '',
-      history: null, input: false, typeCard: false, recap: false, screen: false, live: false, part: -1 };
+      history: null, input: false, typeCard: false, recap: false, screen: false, live: false, livePaused: false, part: -1 };
     const self = {
       configure(o) { if (o) v = Object.assign({}, v, { available: o.available === true, hearing: hearOf(o), presets: o.presets === true, pages: o.history === true, types: o.typing === true }); },
       set(o) {
@@ -304,7 +309,7 @@
         v = Object.assign({}, v, { state: s, note: text('note'), question: text('question'), answer: text('answer'),
           history, input: s === 'answer' && o.input === true, typeCard: s === 'answer' && o.typeCard === true,
           recap: s === 'answer' && o.recap === true, screen: s === 'listening' && o.screen === true, live: o.live === true,
-          part: same ? v.part : -1 });
+          livePaused: o.live === true && o.livePaused === true, part: same ? v.part : -1 });
       },
       /** The arrow keys on an answer: `dir` +1 lights the next part (the first, at the start), -1 the one before.
        *  It never goes past either end and never closes the card. False when there is no answer to move in. */
@@ -324,7 +329,7 @@
        *  2 or more answers in the call to page between. Under any other card (a plugin card, an answer still arriving,
        *  the first answer of a call) they change pace as ever. */
       pages: () => v.available && v.pages && v.state === 'answer' && !!v.history && v.history.count >= 2,
-      close() { self.set({ state: 'idle', live: v.live }); },
+      close() { self.set({ state: 'idle', live: v.live, livePaused: v.livePaused }); },
     };
     return self;
   }

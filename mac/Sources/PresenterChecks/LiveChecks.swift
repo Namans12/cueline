@@ -237,6 +237,31 @@ func liveChecks() {
         }
     }
 
+    check("live: a user switch and a locked screen are held apart; only a running listener is hearing; failures are capped per call") {
+        var m = LiveListening()
+        _ = run(&m, [.adopted(ok: true, 0)])
+        precondition(m.hearing && m.engaged)
+        precondition(m.handle(.switchedOut) == [.stopListener] && m.phase == .paused && !m.hearing && m.engaged)
+        precondition(m.handle(.lock) == [] && m.handle(.unlock) == [] && m.phase == .paused, "the lock's end does not end the switch")
+        precondition(m.handle(.switchedIn) == [.scheduleRetry(LiveListening.resumeDelay)] && !m.hearing)
+        precondition(m.handle(.retryTimer(10)) == [.startListener] && m.phase == .starting && !m.hearing && m.engaged, "starting: not hearing yet")
+        _ = m.handle(.lock)
+        precondition(m.handle(.switchedIn) == [] && m.phase == .paused, "and the switch's end does not end the lock")
+        // A listener that dies about once a minute, after runs of more than 30 s, stops after 30 failures in one call.
+        var k = LiveListening()
+        _ = run(&k, [.adopted(ok: true, 0)])
+        var t = 0.0, fails = 0, stopped = false
+        while fails < 100 {
+            t += 61; fails += 1
+            if k.handle(.sessionFailed(t)).contains(.note(LiveListening.stoppedNote)) { stopped = true; break }
+            _ = run(&k, [.retryTimer(t + 1), .started(ok: true, t + 1)])
+        }
+        precondition(stopped && fails == LiveListening.maxFailuresPerCall && k.phase == .failed, "\(fails)")
+        // A new start (the next call's first Ask) counts afresh.
+        _ = run(&k, [.adopted(ok: true, t + 100)])
+        precondition(k.handle(.sessionFailed(t + 200)) == [.stopListener, .scheduleRetry(1)])
+    }
+
     check("live: one press sends the window at once from any card; an empty window sends nothing; the first send keeps listening") {
         var f = AskFlow()
         f.setLive(on: true, hasWords: true)
@@ -309,7 +334,7 @@ func liveChecks() {
         c.archive((0..<100).map { line($0 % 2 == 0 ? "Them" : "Me", "\($0) " + words, Double($0), Double($0)) })
         let text = c.fullText(current: [line("Them", "the very last words", 200, 201)], budget: RecapPrompt.transcriptLimit)
         let body = text.dropFirst(CallTranscript.cutNote.count + 1)
-        precondition(text.hasPrefix(CallTranscript.cutNote + "\n") && body.count <= 40_000 && body.count > 38_000, "\(body.count)")
+        precondition(text.hasPrefix(CallTranscript.cutNote + "\n") && text.count <= 40_000 && body.count > 38_000, "\(text.count)")
         precondition(text.hasSuffix("Them: the very last words") && (body.hasPrefix("Me: ") || body.hasPrefix("Them: ")), "cut at a line start, newest kept")
         let small = CallTranscript().fullText(current: [line("Them", "hello", 0, 1)], budget: RecapPrompt.transcriptLimit)
         precondition(small == "Them: hello", "a short call is sent whole, with no note")

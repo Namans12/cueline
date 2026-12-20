@@ -19,8 +19,10 @@ extension AskListener {
     }
 
     /// Starts listening afresh for keep listening (after a wake, an unlock or a failure). True when the call is heard.
+    /// A stop (or a lock, or sleep) that comes while it starts wins: the stop bumps the generation, the start gives up
+    /// after its next wait, and this never turns live. Nothing waits between the last check and `live = true`.
     func startLive(hearing: Hearing, locale: Locale) async -> Bool {
-        await start(hearing: hearing, locale: locale)
+        guard await open(hearing: hearing, locale: locale) else { return false }
         guard running, call != nil, tap != nil else { return false }
         live = true
         lastChangeAt = uptime
@@ -28,9 +30,10 @@ extension AskListener {
         return true
     }
 
-    /// Stops the listener; what it heard stays in `callTranscript` until `clearCall`.
+    /// Stops the listener, also one still starting (its start then gives up); what it heard stays in `callTranscript`
+    /// until `clearCall`.
     func stopLive() {
-        guard live else { return }
+        guard live || running else { return }
         stop()
     }
 
@@ -42,11 +45,18 @@ extension AskListener {
         rotation = nil
     }
 
-    /// An Ask was just sent from the window: the next window starts after it (see `AskWindow`), and what each speaker
-    /// says from now on is a line of its own.
+    /// An Ask was just sent from the window: what each speaker says from now on is a line of its own. The next window
+    /// starts after this Ask (see `AskWindow`) only once it is answered (`answered`): an Ask that fails or is replaced
+    /// leaves the window where it was, so its question goes again with the next press.
     func markAsked() {
-        lastAskedAt = uptime
+        pendingAskedAt = uptime
         transcript.breakTurns()
+    }
+
+    /// The Ask sent last from the window was answered (or cut off with its text kept): the next window starts after it.
+    func answered() {
+        if let t = pendingAskedAt { lastAskedAt = t }
+        pendingAskedAt = nil
     }
 
     /// The window for one press (`AskWindow`): archived and current lines, at most 4,000 characters.
@@ -65,7 +75,10 @@ extension AskListener {
     func clearCall() {
         callTranscript.clear()
         lastAskedAt = nil
-        if live { rotate() } else if !running { resetChunk() }
+        pendingAskedAt = nil
+        guard live || !running else { return }   // a classic listen keeps its own words for its own Ask
+        resetChunk()
+        if live { call?.clear(); mic?.clear() }   // never archived: the chunk being heard is forgotten too
     }
 
     // MARK: chunks

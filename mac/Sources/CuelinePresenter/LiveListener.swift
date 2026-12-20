@@ -10,8 +10,11 @@ import PresenterCore
     var startListener: () async -> Bool = { false }
     var stopListener: () -> Void = {}
     var note: (String) -> Void = { _ in }
-    /// Keep listening went on or off (the strip's and the menu bar's dot).
+    /// Keep listening's phase changed: on or off, or hearing or not (the strip's and the menu bar's dot).
     var changed: () -> Void = {}
+    /// A start that has not finished after this long counts as failed (a speech model or the audio that never answers),
+    /// so it is retried instead of leaving the dot on with nothing heard.
+    var startTimeout = 20.0
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }
     /// Scales the retry waits: only --ask-flow-check makes them shorter.
     var waitScale = 1.0
@@ -21,6 +24,8 @@ import PresenterCore
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
 
     var engaged: Bool { machine.engaged }
+    /// Hearing the call right now (not paused, retrying or starting).
+    var hearing: Bool { machine.hearing }
 
     /// Sleep and wake, and the screen locking and unlocking (also a switch to another user).
     func observeSystem() {
@@ -30,8 +35,8 @@ import PresenterCore
         let pairs: [(NotificationCenter, Notification.Name, LiveListening.Event)] = [
             (ws, NSWorkspace.willSleepNotification, .sleep),
             (ws, NSWorkspace.didWakeNotification, .wake),
-            (ws, NSWorkspace.sessionDidResignActiveNotification, .lock),
-            (ws, NSWorkspace.sessionDidBecomeActiveNotification, .unlock),
+            (ws, NSWorkspace.sessionDidResignActiveNotification, .switchedOut),
+            (ws, NSWorkspace.sessionDidBecomeActiveNotification, .switchedIn),
             (dist, Notification.Name("com.apple.screenIsLocked"), .lock),
             (dist, Notification.Name("com.apple.screenIsUnlocked"), .unlock),
         ]
@@ -44,7 +49,7 @@ import PresenterCore
     }
 
     func send(_ e: LiveListening.Event) {
-        let was = machine.engaged
+        let was = machine.phase
         for effect in machine.handle(e) {
             switch effect {
             case .startListener:
@@ -53,8 +58,19 @@ import PresenterCore
                 Task { [weak self] in
                     guard let self else { return }
                     let ok = await self.startListener()
-                    guard mine == self.generation else { return }   // stopped meanwhile
+                    guard mine == self.generation else {
+                        // Stopped (or paused) while it started. The listener's own stop already made the start give up;
+                        // should it still have come up, it is torn down now, so audio never runs with the dots off. A newer
+                        // start would have stopped this one itself (every start stops first), so it is left alone.
+                        if ok, self.machine.phase != .starting, !self.machine.hearing { self.stopListener() }
+                        return
+                    }
                     self.send(.started(ok: ok, self.now()))
+                }
+                Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(self?.startTimeout ?? 20))
+                    guard let self, mine == self.generation, self.machine.phase == .starting else { return }
+                    self.send(.started(ok: false, self.now()))   // a fail stops the listener, which ends the start too
                 }
             case .stopListener:
                 generation += 1
@@ -73,6 +89,6 @@ import PresenterCore
                 note(text)
             }
         }
-        if machine.engaged != was { changed() }
+        if machine.phase != was { changed() }
     }
 }

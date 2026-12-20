@@ -46,7 +46,8 @@ import PresenterCore
     /// Cueline's logo mark (src/styles.css .logo) as an 18 pt template image, so it follows light and dark
     /// menu bars: a rounded square outline with three bars, the middle one shorter. `live`: Keep listening is hearing
     /// the call, shown as a small filled dot at the top right corner, cut out of the outline so it reads at a glance.
-    static func logoMark(live: Bool = false) -> NSImage {
+    /// `hearing` false: Keep listening is on but not hearing right now (asleep, locked, starting again): a hollow dot.
+    static func logoMark(live: Bool = false, hearing: Bool = true) -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
             NSColor.black.set()
             let box = NSBezierPath(roundedRect: NSRect(x: 1.75, y: 1.75, width: 14.5, height: 14.5), xRadius: 4.25, yRadius: 4.25)
@@ -60,21 +61,24 @@ import PresenterCore
                 NSGraphicsContext.current?.compositingOperation = .clear
                 NSBezierPath(ovalIn: NSRect(x: 11, y: 0, width: 7, height: 7)).fill()
                 NSGraphicsContext.current?.compositingOperation = .sourceOver
-                NSBezierPath(ovalIn: NSRect(x: 12.25, y: 1.25, width: 4.5, height: 4.5)).fill()
+                let dot = NSBezierPath(ovalIn: NSRect(x: 12.5, y: 1.5, width: 4, height: 4))
+                if hearing { dot.fill() } else { dot.lineWidth = 1.2; dot.stroke() }
             }
             return true
         }
         image.isTemplate = true
-        image.accessibilityDescription = live ? Self.liveTip : "Cueline"
+        image.accessibilityDescription = live ? (hearing ? Self.liveTip : Self.pausedTip) : "Cueline"
         return image
     }
 
     static let liveTip = "Cueline is listening to the call"
+    static let pausedTip = "Keep listening is on, but not hearing the call right now"
 
-    /// Keep listening went on or off: the logo gets or loses its dot, and the tip says the call is being heard.
-    func setLive(_ on: Bool) {
-        item.button?.image = Self.logoMark(live: on)
-        item.button?.toolTip = on ? Self.liveTip : nil
+    /// Keep listening went on or off, or stopped or started hearing: the logo gets, changes or loses its dot, and the
+    /// tip says whether the call is being heard.
+    func setLive(_ on: Bool, hearing: Bool) {
+        item.button?.image = Self.logoMark(live: on, hearing: hearing)
+        item.button?.toolTip = on ? (hearing ? Self.liveTip : Self.pausedTip) : nil
     }
 
     func menuWillOpen(_ menu: NSMenu) { if menu === item.menu { hooks.menuOpen(true) } }

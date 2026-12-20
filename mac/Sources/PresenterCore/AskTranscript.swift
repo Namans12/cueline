@@ -68,7 +68,8 @@ public struct AskTranscript: Sendable {
 
     /// The words `now` adds after the words it shares with `old`; none unless the text grew.
     /// Only the part after the last separator the two texts share is split into words: the words before it are the same
-    /// in both, so each update costs a scan of the shared start, not a re-split of the whole running text.
+    /// in both, so no update tokenises the whole running text again. Each update still reads both texts once (linear in
+    /// their length); what keeps that small all call is keep listening cutting the running text into chunks.
     public static func newWords(from old: String, to now: String) -> [String] {
         guard now.count > old.count else { return [] }
         let a = Array(old.unicodeScalars), b = Array(now.unicodeScalars)

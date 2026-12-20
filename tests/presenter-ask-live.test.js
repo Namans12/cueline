@@ -76,4 +76,16 @@ t('the CSS has a small still dot (no animation)', () => {
   assert.match(rule[0], /width: 6px; height: 6px; border-radius: 50%/);
   assert.ok(!/livedot[^{]*\{[^}]*animation/.test(css), 'never animated');
 });
+t('livePaused: a hollow dot that says the call is not heard right now; without live it is ignored', () => {
+  const m = mk(); m.c.ask({ state: 'idle', live: true, livePaused: true });
+  assert.match(m.html(), /title="Keep listening is on, but not hearing the call right now\. Hearing: the caller only"/);
+  assert.match(m.html(), /<i class="livedot paused" aria-label="Not hearing the call right now"><\/i><\/span>/);
+  m.c.ask({ state: 'idle', livePaused: true });
+  assert.ok(!m.html().includes('livedot') && !m.html().includes('hearpill live'), 'no dot without live');
+  m.c.ask({ state: 'idle', live: true, livePaused: 'yes' });
+  assert.ok(m.html().includes('<i class="livedot" aria-label="Listening to the call">'), 'only true pauses');
+  const s = A.createAskState();
+  s.set({ state: 'answer', question: 'q', answer: 'a', live: true, livePaused: true }); s.close();
+  assert.strictEqual(s.view().livePaused, true, 'close keeps it');
+});
 console.log(`${n} tests passed`);

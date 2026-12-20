@@ -171,8 +171,136 @@ extension AskFlowCheck {
         page.click("askCancel")
         await settle()
 
-        print("== 17g. Quit stops it and forgets the words")
+        print("== 17g. The window moves on only when an Ask is answered: a failed or cancelled Ask's question goes again")
         configure { $0.askKeepListening = true }
+        ask.keepListeningSwitched(true)
+        await firstAsk("Are you there?")
+        page.click("askClose")
+        await settle()
+        ears.wait(30)
+        hear("Can you send the contract today?")
+        ask.handle(["type": "askPress"])
+        expect(page.lastAsk == "thinking (live)", "one press: thinking")
+        ask.event(.tick(ask.now() + AskFlow.answerLimit + 1))   // as if no answer came in 30 s
+        await settle()
+        expect(page.lastAsk.hasPrefix("error note=\"No answer in 30 s\""), "the Ask failed (no answer in 30 s)")
+        page.click("askClose")
+        await settle()
+        ears.wait(20)
+        hear("Hello?")
+        ask.handle(["type": "askPress"])
+        await waitForAnswer(ask, page)
+        expect(prompts().last?.contains("Them: Can you send the contract today?") == true,
+               "the next press sends the failed Ask's question again (the window did not move on)")
+        page.click("askClose")
+        await settle()
+        ears.wait(30)
+        hear("Which plan suits you?")
+        ask.handle(["type": "askPress"])
+        page.click("askCancel")   // cancelled while thinking
+        await settle()
+        ears.wait(20)
+        hear("Still there?")
+        ask.handle(["type": "askPress"])
+        await waitForAnswer(ask, page)
+        let afterCancel = prompts().last ?? ""
+        expect(afterCancel.contains("Them: Which plan suits you?") && !afterCancel.contains("Them: Can you send the contract today?"),
+               "a cancelled Ask's question goes again too; the answered Ask's does not")
+        ears.wait(20)
+        ask.handle(["type": "askPress"])
+        await settle()
+        expect(page.status == AskWindow.nothingHeard && page.lastAsk.hasPrefix("answer"),
+               "a press on the answer card with nothing new heard says Nothing heard in the last 90 s, and the card stays")
+        page.click("askClose")
+        await settle()
+
+        print("== 17h. A stop while keep listening starts again wins: no audio runs with the dots off")
+        await waitUntil { ask.live.hearing }
+        ears.holdNextStart = true
+        ears.failSession()
+        await waitUntil { ears.startHeld }
+        expect(ears.startHeld && ears.listening && ask.liveOn && page.lastLivePaused, "starting again; the dot is hollow (not hearing yet)")
+        configure { $0.askKeepListening = false }
+        ask.keepListeningSwitched(false)   // the switch is turned off while it starts
+        ears.releaseStart()
+        await settle()
+        expect(!ears.listening && !ears.live && !ask.liveOn && !page.lastLive, "the stop wins: the listener is off, and so is the dot")
+
+        configure { $0.askKeepListening = true }
+        ask.keepListeningSwitched(true)
+        await firstAsk("Back again")
+        page.click("askClose")
+        await settle()
+        ears.holdNextStart = true
+        ears.failSession()
+        await waitUntil { ears.startHeld }
+        ask.live.send(.lock)   // the screen locks while it starts
+        ears.releaseStart()
+        await settle()
+        expect(!ears.listening && !ears.live && ask.liveOn && page.lastLivePaused, "a lock while it starts wins too: nothing heard, the dot hollow")
+        ask.live.send(.unlock)
+        await waitUntil { ears.live }
+        await settle()
+        expect(ears.listening && ears.live && ask.live.hearing && page.lastLive && !page.lastLivePaused, "unlocked: it starts again, the dot solid")
+        ask.live.send(.switchedOut)
+        await settle()
+        ask.live.send(.unlock)   // the screen's unlock does not end another user's turn on the Mac
+        await settle()
+        expect(!ears.listening && ask.liveOn && page.lastLivePaused, "a user switch and a lock are held apart")
+        ask.live.send(.switchedIn)
+        await waitUntil { ears.live }
+        await settle()
+        expect(ears.live && ask.live.hearing, "switched back: it starts again")
+
+        print("== 17i. A stop while it first starts wins; a start that comes up after a stop is torn down; a start that hangs is retried")
+        ask.scriptLoaded()
+        await settle()
+        ears.holdNextStart = true
+        ask.live.send(.start(ask.live.now()))   // a chip on an answer card starts it
+        await waitUntil { ears.startHeld }
+        ask.scriptLoaded()   // a new script while it starts
+        ears.releaseStart()
+        await settle()
+        expect(!ears.listening && !ears.live && !ask.liveOn && !page.lastLive, "a new script while it starts: off, nothing heard")
+        ears.holdNextStart = true
+        ears.startIgnoresStop = true
+        ask.live.send(.start(ask.live.now()))
+        await waitUntil { ears.startHeld }
+        ask.scriptLoaded()
+        ears.releaseStart()
+        await settle()
+        expect(!ears.listening && !ears.live && !ask.liveOn, "a listener that came up after the stop is stopped at once")
+        let hung = ears.liveStarts
+        ask.live.startTimeout = 0.3
+        ears.holdNextStart = true
+        ask.live.send(.start(ask.live.now()))
+        await waitUntil { ears.startHeld }
+        await waitUntil({ ears.liveStarts > hung + 1 && ears.live }, 5)
+        expect(ears.liveStarts > hung + 1 && ears.live && ask.live.hearing, "a start that never finishes times out and is tried again")
+        ears.releaseStart()   // the hung start finishes late: it gives up, and the new listener runs on
+        await settle()
+        expect(ears.live && ears.listening && ask.live.hearing, "the late start changed nothing")
+        ask.live.startTimeout = 20
+        ask.scriptLoaded()
+        await settle()
+
+        print("== 17j. The switch turned off while a listening card is up: the 60 s limit ends the listen, and nothing carries on")
+        configure { $0.askKeepListening = true }
+        ask.keepListeningSwitched(true)
+        ask.handle(["type": "askPress"])
+        await settle()
+        hear("Is the price final?")
+        configure { $0.askKeepListening = false }
+        ask.keepListeningSwitched(false)
+        ask.event(.tick(ask.now() + AskFlow.listenLimit + 1))
+        await waitForAnswer(ask, page)
+        expect(!ears.listening && !ears.live && !ask.liveOn && !page.lastLive, "the listen stopped as ever; keep listening never began")
+        page.click("askClose")
+        await settle()
+
+        print("== 17k. Quit stops it and forgets the words")
+        configure { $0.askKeepListening = true }
+        ask.keepListeningSwitched(true)
         await firstAsk("One last thing")
         page.click("askClose")
         await settle()

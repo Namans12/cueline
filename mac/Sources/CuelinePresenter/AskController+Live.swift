@@ -23,7 +23,8 @@ extension AskController {
             guard let self else { return false }
             let s = self.settings()
             let locale = await self.locale(s)
-            guard self.live.engaged else { return false }   // stopped while the language was looked up
+            // Stopped, paused or started again while the language was looked up: never start a listener nobody will stop.
+            guard self.live.machine.phase == .starting else { return false }
             return await self.ears.startLive(hearing: self.settings().askHearing, locale: locale)
         }
         live.stopListener = { [weak self] in self?.ears.stopLive() }
@@ -31,7 +32,7 @@ extension AskController {
         live.changed = { [weak self] in
             guard let self else { return }
             self.render()
-            self.onLiveChange(self.liveOn)
+            self.onLiveChange(self.liveOn, self.live.hearing)
         }
     }
 
@@ -51,8 +52,10 @@ extension AskController {
         liveHeard = nil
     }
 
-    /// The `.keepListening` effect: the listen that sent this Ask carries on for the rest of the call.
+    /// The `.keepListening` effect: the listen that sent this Ask carries on for the rest of the call. If the switch was
+    /// turned off since the listen began (the 60 s limit can send it later), the listen stops as it always did.
     func keepListeningOn() {
+        guard keepListening else { stopListen(); return }
         if heard.hasWords { lastHeard = heard.text }
         live.send(.adopted(ok: ears.goLive(), live.now()))
     }
@@ -66,6 +69,7 @@ extension AskController {
     /// The switch was turned on or off in Settings. Off stops listening; what was heard stays for the recap until the call
     /// ends. On starts nothing by itself: the next Ask does.
     func keepListeningSwitched(_ on: Bool) {
+        flow.keepOnSend = on && available   // a listen already going ends as the switch now says
         if !on { live.send(.stop) }
         render()
     }

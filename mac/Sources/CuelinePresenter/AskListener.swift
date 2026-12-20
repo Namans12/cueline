@@ -29,7 +29,8 @@ import PresenterCore
     // Keep listening (AskListener+Live.swift): the listen goes on until stopLive, cut into chunks in silence.
     var live = false
     var callTranscript = CallTranscript()   // the call's earlier chunks, in memory only
-    var lastAskedAt: Double?                // when the previous Ask was sent from the window (uptime)
+    var lastAskedAt: Double?                // when the last answered Ask was sent from the window (uptime)
+    var pendingAskedAt: Double?             // when the Ask waiting for its answer was sent from the window
     var lastChangeAt = 0.0                  // when either running text last changed (uptime), to cut only in a pause
     var rotation: Task<Void, Never>?
     var rotations = 0                       // chunks cut so far (for --live-soak)
@@ -45,7 +46,11 @@ import PresenterCore
     private var callSink: AudioSink?
     private var micSink: AudioSink?
 
-    func start(hearing: Hearing, locale: Locale) async {
+    func start(hearing: Hearing, locale: Locale) async { await open(hearing: hearing, locale: locale) }
+
+    /// `start`, saying whether this start is still the current one when it returns (false: `stop` or another start came
+    /// while it waited, and that already closed everything it opened).
+    @discardableResult func open(hearing: Hearing, locale: Locale) async -> Bool {
         stop()
         generation += 1
         let gen = generation
@@ -58,12 +63,13 @@ import PresenterCore
         micDropped = false; reopens = []
         running = true
         startedAt = ProcessInfo.processInfo.systemUptime
-        guard #available(macOS 26, *) else { return onNote("Ask needs macOS 26 or later") }
+        guard #available(macOS 26, *) else { onNote("Ask needs macOS 26 or later"); return true }
         let hearsCall = await startCall(gen)
-        guard gen == generation else { return }
+        guard gen == generation else { return false }
         if self.hearing == .callerAndMe { await startMic(gen) }
-        guard gen == generation, !hearsCall else { return }
-        onNote(mic != nil ? "Can't hear the call, using your microphone" : "Can't hear the call")
+        guard gen == generation else { return false }
+        if !hearsCall { onNote(mic != nil ? "Can't hear the call, using your microphone" : "Can't hear the call") }
+        return true
     }
 
     /// The caller icon closes the microphone at once and forgets what it heard. The mic icon opens it, unless the
@@ -117,7 +123,7 @@ import PresenterCore
             try await s.prepare(locale: locale) { [weak self] st in if gen == self?.generation { self?.onNote(st.message) } }
             guard gen == generation else { return false }
             try await s.begin(sink: sink)
-            guard gen == generation else { return false }
+            guard gen == generation else { s.end(); return false }   // `stop` ended it already; ending again is safe
             let t = CallAudioTap(sink: sink)
             try t.start()
             tap = t
@@ -126,6 +132,9 @@ import PresenterCore
             speechLog.error("Ask call: \(String(describing: error), privacy: .public)")
             guard gen == generation else { return false }
             closeCall()
+            // Keep listening took this listen over while its call session was still starting (a chip within a second
+            // or two of the press): the listener is retried, as for any session that stops.
+            if live { onLiveFailed() }
             return false
         }
     }

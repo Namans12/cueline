@@ -41,12 +41,12 @@ public enum RecapPrompt {
         return ([rules] + extra + [rulesStillApply]).joined(separator: "\n\n")
     }
 
-    /// What goes to the assistant. `transcript` is the whole call as it was heard (Keep listening, Task 6); with it the
-    /// text says the call is covered whole, without it only the parts where the presenter pressed Ask are in.
+    /// What goes to the assistant. `transcript` is the call as Keep listening heard it (Task 6), from the first Ask on;
+    /// with it the text says so, without it only the parts where the presenter pressed Ask are in.
     public static func user(log: CallLog, title: String, transcript: String? = nil) -> String {
         var out = "Talk: \(title.isEmpty ? "(no title)" : title)\n\n"
         if let transcript, !transcript.isEmpty {
-            out += "The call text below was heard through the whole call. After it come the questions the presenter asked Ask during the call, with the answers Ask gave.\n"
+            out += "The call text below was heard from the presenter's first Ask on, with gaps where listening was paused. After it come the questions the presenter asked Ask during the call, with the answers Ask gave.\n"
             out += "\nCall text, oldest first:\n\(transcript)\n"
         } else {
             out += "Only the parts of the call where the presenter pressed Ask are included.\n"

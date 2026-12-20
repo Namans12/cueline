@@ -31,6 +31,9 @@ public struct LiveListening: Sendable {
         /// The switch was turned off, End Call, a new script or quit.
         case stop
         case sleep, wake, lock, unlock
+        /// Another user took the Mac (fast user switching), and came back. Kept apart from the screen lock, so the end of
+        /// one never ends the other.
+        case switchedOut, switchedIn
         case retryTimer(Double)
     }
 
@@ -49,15 +52,19 @@ public struct LiveListening: Sendable {
     /// Quick failures in a row before it stops.
     public static let maxQuickFailures = 6
     /// And failures of any kind within `failureWindow` seconds before it stops, so a listener that keeps dying after a
-    /// short while never loops all call.
+    /// short while stops soon.
     public static let maxFailures = 12
     public static let failureWindow = 600.0
+    /// And failures in all for one call (until the next start), so a listener that dies now and then never retries all call.
+    public static let maxFailuresPerCall = 30
     /// The status when it stops for good. The next Ask starts it again.
     public static let stoppedNote = "Keep listening stopped. Your next Ask starts it again."
 
     public private(set) var phase = Phase.off
     private var asleep = false
     private var locked = false
+    private var switchedOut = false
+    private var totalFailures = 0
     private var quickFailures = 0
     private var failures: [Double] = []
     private var runStartedAt: Double?
@@ -73,7 +80,10 @@ public struct LiveListening: Sendable {
         }
     }
 
-    private var held: Bool { asleep || locked }
+    /// The listener is running and hearing the call now (not paused, retrying or starting): the dot is solid only then.
+    public var hearing: Bool { phase == .on }
+
+    private var held: Bool { asleep || locked || switchedOut }
 
     public mutating func handle(_ e: Event) -> [Effect] {
         switch e {
@@ -105,14 +115,14 @@ public struct LiveListening: Sendable {
             phase = .off
             resetCounts()
             return was ? [.stopListener] : []
-        case .sleep, .lock:
-            if case .sleep = e { asleep = true } else { locked = true }
+        case .sleep, .lock, .switchedOut:
+            switch e { case .sleep: asleep = true; case .lock: locked = true; default: switchedOut = true }
             switch phase {
             case .starting, .on, .retrying: phase = .paused; return [.stopListener]
             case .off, .paused, .failed: return []
             }
-        case .wake, .unlock:
-            if case .wake = e { asleep = false } else { locked = false }
+        case .wake, .unlock, .switchedIn:
+            switch e { case .wake: asleep = false; case .unlock: locked = false; default: switchedOut = false }
             guard phase == .paused, !held else { return [] }
             quickFailures = 0
             phase = .retrying(failures: 0)
@@ -128,14 +138,16 @@ public struct LiveListening: Sendable {
     private mutating func resetCounts() {
         quickFailures = 0
         failures = []
+        totalFailures = 0
         runStartedAt = nil
     }
 
     private mutating func fail(_ t: Double, quick: Bool) -> [Effect] {
         quickFailures = quick ? quickFailures + 1 : 0
         failures = failures.filter { t - $0 < Self.failureWindow } + [t]
+        totalFailures += 1
         runStartedAt = nil
-        if quickFailures >= Self.maxQuickFailures || failures.count >= Self.maxFailures {
+        if quickFailures >= Self.maxQuickFailures || failures.count >= Self.maxFailures || totalFailures >= Self.maxFailuresPerCall {
             phase = .failed
             return [.stopListener, .note(Self.stoppedNote)]
         }

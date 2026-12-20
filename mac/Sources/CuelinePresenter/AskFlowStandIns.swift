@@ -19,6 +19,7 @@ import PresenterCore
     var lastRecap = false        // the last card was the recap (the page leaves the chips off it)
     var lastScreen = false       // the last card was a listening card with a picture waiting (the page shows a Screen tag)
     var lastLive = false         // the last state carried live: true (Keep listening's dot on the hear pill)
+    var lastLivePaused = false   // and livePaused: true (the dot hollow: on, but not hearing right now)
     var listeningCards = 0       // listening cards drawn so far
     private var cardState = ""   // "answer" or "error" while that card is open, else empty
 
@@ -56,6 +57,8 @@ import PresenterCore
             if lastScreen { line += " (screen)" }
             lastLive = a["live"] as? Bool == true
             if lastLive { line += " (live)" }
+            lastLivePaused = a["livePaused"] as? Bool == true
+            if lastLivePaused { line += " (not hearing)" }
             if state == "listening" { listeningCards += 1 }
             if lastInput { line += " input" }
             lastAsk = line
@@ -160,6 +163,14 @@ import PresenterCore
     private(set) var live = false
     private(set) var liveStarts = 0
     var failLiveStarts = 0           // the next this many startLive calls fail (the call cannot be heard)
+    /// The next startLive waits (a speech model loading) until `releaseStart()`, so a stop or a lock can come meanwhile.
+    var holdNextStart = false
+    /// The held start comes up even after a stop (a listener that missed the stop), to check LiveListener tears it down.
+    var startIgnoresStop = false
+    private var heldStart: CheckedContinuation<Void, Never>?
+    var startHeld: Bool { heldStart != nil }
+    private var generation = 0       // bumped by stop and start: a start still waiting gives up
+    private var pendingAskedAt: Double?
     private(set) var clock = 0.0
     private var startedAt = 0.0
     private var lastAskedAt: Double?
@@ -169,6 +180,7 @@ import PresenterCore
 
     func start(hearing: Hearing, locale: Locale) async {
         if live { endLive() }
+        generation += 1
         fresh()
         listening = true
         starts += 1
@@ -191,6 +203,7 @@ import PresenterCore
 
     @discardableResult func stop() -> AskTranscript {
         if listening { print("  listener: stopped; mic open: no") }
+        generation += 1
         listening = false; micOpen = false
         let heard = transcript
         if live { endLive() }
@@ -227,19 +240,49 @@ import PresenterCore
             return false
         }
         await start(hearing: hearing, locale: locale)
+        let mine = generation
+        if holdNextStart {
+            holdNextStart = false
+            print("  listener: keep listening is starting (the speech model is loading)")
+            await withCheckedContinuation { heldStart = $0 }
+        }
+        if startIgnoresStop, !listening {
+            // A listener that missed the stop: it comes up anyway, as the bug the review found would have left it.
+            startIgnoresStop = false
+            listening = true
+            live = true
+            print("  listener: keep listening came up after the stop")
+            return true
+        }
+        guard mine == generation, listening else {
+            print("  listener: the start gave up (stopped while it was starting)")
+            return false
+        }
         live = true
         print("  listener: keep listening started")
         return true
     }
 
+    /// The held start goes on.
+    func releaseStart() {
+        let c = heldStart
+        heldStart = nil
+        c?.resume()
+    }
+
     func stopLive() {
-        guard live else { return }
+        guard live || listening else { return }
         stop()
     }
 
     func markAsked() {
-        lastAskedAt = clock
+        pendingAskedAt = clock
         transcript.breakTurns()
+    }
+
+    func answered() {
+        if let t = pendingAskedAt { lastAskedAt = t }
+        pendingAskedAt = nil
     }
 
     func recent() -> String { call.window(current: live ? chunk() : [], now: clock, lastAskSentAt: lastAskedAt) }
@@ -249,7 +292,8 @@ import PresenterCore
     func clearCall() {
         call.clear()
         lastAskedAt = nil
-        if live || !listening { fresh() }
+        pendingAskedAt = nil
+        if live || !listening { fresh() }   // the chunk being heard is forgotten, never archived (as AskListener does)
     }
 
     /// A chunk ends, as AskListener does in a pause.

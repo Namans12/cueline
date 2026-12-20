@@ -40,6 +40,8 @@ extension AskPage {
     func stopLive()
     /// An Ask was sent from the window now.
     func markAsked()
+    /// That Ask was answered: the next window starts after it (a failed or replaced Ask leaves the window as it was).
+    func answered()
     /// What one press sends (`AskWindow`).
     func recent() -> String
     /// The call's words for the recap, newest kept.
@@ -110,8 +112,9 @@ extension AskListener: AskEars {}
     var pressedAt = 0.0              // when the Ask or screen key last went down, for the hold that cancels
     var typedAt = 0.0                // the last key in the field (the page reports at most one a second), for the idle limit
     var liveHeard: String?           // Keep listening: the window this press or chip sends, read once by send()
+    var sentFromWindow = false       // Keep listening: the Ask waiting for its answer was sent from the window
     /// Keep listening went on or off: the menu bar's dot (AppDelegate).
-    var onLiveChange: (Bool) -> Void = { _ in }
+    var onLiveChange: (_ on: Bool, _ hearing: Bool) -> Void = { _, _ in }
 
     /// The clock (seconds), the speech language and a look at each prompt sent: replaced only by --ask-flow-check.
     var now: () -> Double = { ProcessInfo.processInfo.systemUptime }

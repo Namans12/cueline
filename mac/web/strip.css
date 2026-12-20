@@ -58,6 +58,7 @@ body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-f
 .pill.hearpill.live { position: relative; overflow: visible; }
 .livedot { position: absolute; top: 1px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--bright);
   box-shadow: 0 0 0 1.5px var(--pill); pointer-events: none; }
+.livedot.paused { background: var(--pill); border: 1px solid var(--bright); box-sizing: border-box; }
 i.hear { display: block; flex: none; width: 12px; height: 12px; }
 i.hear svg { display: block; width: 100%; height: 100%; }
 .pill.ask { flex: none; }

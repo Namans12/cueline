@@ -347,6 +347,8 @@ Needs macOS 26, Claude Code (or Codex) signed in, a script loaded, and a way to 
 17. Start a screen share of the whole screen (Zoom, Teams or QuickTime screen recording) with keep listening on, and look at what is shared.
 18. **10-minute soak.** Tick the switch, press Ask, ask one question, close the card and leave it for 10 minutes: 5 with the caller talking, 5 in silence. Meanwhile run `top -l 0 -s 10 -stats pid,command,cpu,mem | grep -E "CuelinePresent|localspeech|coreaudiod"` in Terminal, and open Activity Monitor's Energy tab. Then press Ask once.
 19. Developer check of the CPU in silence, no strip: quit Cueline, run `mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --live-soak 120` in one Terminal window and `top -l 13 -s 10 -stats pid,command,cpu,mem | grep -E "CuelinePresent|localspeech|coreaudiod"` in another. It prints counts only (never words) and keeps no audio.
+20. Open Cueline with the switch ticked and press Ask once (the listening card shows). While the card is up, untick "Keep listening during a call" in Settings. Let the caller speak and wait 60 seconds.
+21. Tick it again and press Ask twice as a first Ask. Lock the screen for 10 seconds and unlock it; right away, while the dots are still hollow, untick the switch in Settings.
 
 You should see:
 - (1) the switch off by default, and a note that says the call audio and your microphone are heard the whole call from your first Ask, the words are turned into text on this Mac and kept only in memory until the call ends, they leave the Mac only when you Ask, use a prompt or End Call, and the macOS purple and orange indicators stay on;
@@ -356,18 +358,20 @@ You should see:
 - (5) no listening card: the card goes straight to thinking and the answer is about shipping. The question line is "And when does it ship?". The kettle question is not sent again (it is in the call's memory);
 - (6) the pill says "Nothing heard in the last 90 s" and nothing is sent;
 - (7) the Fact check answer is about the discount without a new listen, and the typed answer knows about the discount talk;
-- (8) the answer has no words of yours; the mic dot (orange) goes off with the caller icon and comes back with the mic icon;
-- (9) while asleep or locked the macOS dots are off; a few seconds after waking or unlocking they come back and the press answers from what the caller said after;
+- (8) the answer has no words of yours; the mic dot (orange) goes off with the caller icon and comes back with the mic icon. The recap in step 12 then has only the caller's side of the call text (your words already sent with an Ask stay in its question list);
+- (9) while asleep or locked the macOS dots are off and the strip's and logo's dots are hollow, with the tips "Keep listening is on, but not hearing the call right now"; a few seconds after waking or unlocking the macOS dots come back, the dots are solid again, and the press answers from what the caller said after;
 - (10) it keeps listening (a short gap at each change is fine), no crash, and the press answers. If it cannot get the audio back the pill says "Keep listening stopped. Your next Ask starts it again." and the dots go off;
-- (11) an error card for the press while offline, and listening goes on: the next press answers;
-- (12) the recap covers the whole call (also what was said between Asks), the strip's and the logo's dots and the macOS dots go off, and a recap file (if a folder is set) has no call transcript in it;
+- (11) an error card for the press while offline, and listening goes on: the next press answers, and its answer is about what the caller said before the offline press too (a failed Ask does not move the window on);
+- (12) the recap covers the call from your first Ask on (also what was said between Asks), the strip's and the logo's dots and the macOS dots go off, and a recap file (if a folder is set) has no call transcript in it;
 - (13) the dots go off when the script loads, and the next Ask listens as a first Ask;
 - (14) unticking stops listening at once (all dots off) and the next press listens as before, with two presses; End Call is still on and its recap still has what was heard;
 - (15) all dots go off at quit;
 - (16) the old flow exactly as before: no dot, listening card, second press sends, dots off after;
 - (17) the strip (with its dot) is not in the share; the menu bar logo's dot and the macOS dots are, as for any app that records;
 - (18) write down the CPU of CuelinePresenter, localspeechrecognition and coreaudiod, talking and in silence, and the Energy Impact. The press after 10 minutes answers within the usual time and the strip never stalls. Memory of CuelinePresenter does not keep growing in silence;
-- (19) "keep listening started: yes", a line every 10 s, and the CPU numbers to compare with the report's.
+- (19) "keep listening started: yes", a line every 10 s, and the CPU numbers to compare with the report's;
+- (20) after 60 seconds the listen ends and its Ask is answered as ever, but listening does not go on: no dot on the hear pill or the logo, and the macOS dots go off;
+- (21) after unlocking the dots turn solid again within a few seconds; unticking while they are hollow turns everything off (no strip or logo dot, and the macOS purple and orange dots go off within a few seconds and stay off).
 
 ## Things worth telling the next agent
 

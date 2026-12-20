@@ -96,7 +96,7 @@ func recapChecks() {
         precondition(!p.contains("Call text, oldest first"))
         precondition(RecapPrompt.user(log: l, title: "").hasPrefix("Talk: (no title)\n"))
         let t = RecapPrompt.user(log: l, title: "T", transcript: "Them: hello\nMe: hi")
-        precondition(t.contains("heard through the whole call") && t.contains("Call text, oldest first:\nThem: hello\nMe: hi\n"))
+        precondition(t.contains("heard from the presenter's first Ask on, with gaps where listening was paused") && t.contains("Call text, oldest first:\nThem: hello\nMe: hi\n"))
         precondition(!t.contains("Only the parts of the call"), "with the whole call the coverage note changes")
         precondition(t.range(of: "Call text, oldest first")!.lowerBound < t.range(of: "Ask 1, at ")!.lowerBound)
         precondition(RecapPrompt.user(log: l, title: "T", transcript: "") == RecapPrompt.user(log: l, title: "T"), "an empty transcript counts as none")
