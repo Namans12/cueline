@@ -115,9 +115,15 @@ rm -rf ~/Library/Application\ Support/Cueline ~/Library/Caches/app.cueline.prese
 tccutil reset All app.cueline.presenter
 ```
 
-If you used Ask's saved chats or the plugin, also:
-- Claude Code: `claude plugin uninstall cueline@cueline`, `claude plugin marketplace remove cueline`, and delete `~/.claude/projects/*Cueline-ask*` for saved Ask chats.
-- Codex: `codex mcp remove cueline`; saved Ask chats are in `~/.codex/sessions`.
-- Antigravity: `agy mcp remove cueline`; `agy conversations clean` for its chats.
+If you added the plugin, also take it away:
+
+```bash
+claude plugin uninstall cueline@cueline
+claude plugin marketplace remove cueline
+codex mcp remove cueline
+agy mcp remove cueline
+```
+
+Chats that Ask saved stay in your assistant's own history; delete them there like any other chat.
 
 **Windows:** Settings, Apps, Installed apps, Cueline, Uninstall. Then delete `%APPDATA%\Cueline` and `%LOCALAPPDATA%\Cueline` to remove settings and data.
