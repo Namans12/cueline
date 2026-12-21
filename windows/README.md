@@ -4,14 +4,14 @@ Cueline is a small tray app that shows your script in a strip at the top of the 
 
 ## Download
 
-- [Cueline-0.1.0-windows-x64-setup.exe](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-windows-x64-setup.exe): the installer (about 87 MB).
-- [Cueline-0.1.0-windows-x64.zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-windows-x64.zip): the same app as a portable folder (about 117 MB).
+- [Cueline-0.2.0-windows-x64-setup.exe](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.0/Cueline-0.2.0-windows-x64-setup.exe): the installer (about 87 MB).
+- [Cueline-0.2.0-windows-x64.zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.0/Cueline-0.2.0-windows-x64.zip): the same app as a portable folder (about 117 MB).
 
 Needs Windows 10 version 2004 or later, or Windows 11, on a 64-bit (x64) PC. There is no Arm build: the speech library Cueline uses (Vosk) ships no Arm version for Windows. Windows 11 on Arm can run the x64 build under emulation, but that has not been tested. The strip uses the Microsoft Edge WebView2 Runtime, which comes with Windows 11 and with an up to date Windows 10. If it is missing, Cueline says so and does not show the strip; install the WebView2 Runtime from https://developer.microsoft.com/microsoft-edge/webview2/.
 
 ## Install
 
-**Installer:** run `Cueline-0.1.0-windows-x64-setup.exe`. It installs for you only, with no administrator rights, into `%LOCALAPPDATA%\Programs\Cueline`, and adds Cueline to the Start menu. Tick **Start Cueline when Windows starts** if you want that (it is off unless you tick it). Installing a newer version over it closes Cueline first and keeps your settings.
+**Installer:** run `Cueline-0.2.0-windows-x64-setup.exe`. It installs for you only, with no administrator rights, into `%LOCALAPPDATA%\Programs\Cueline`, and adds Cueline to the Start menu. Tick **Start Cueline when Windows starts** if you want that (it is off unless you tick it). Installing a newer version over it closes Cueline first and keeps your settings.
 
 **Portable:** unzip the zip anywhere and run `Cueline\Cueline.exe`. Keep the files in the `Cueline` folder together: the exe needs the `web`, `models` and `licenses` folders and the DLLs beside it.
 
@@ -88,6 +88,7 @@ Needs the .NET 8 SDK, Windows PowerShell 5.1 or PowerShell 7, and the speech mod
 1. The model is not in git. Download `vosk-model-small-en-us-0.15.zip` from https://alphacephei.com/vosk/models, check its SHA-256 against the one in [tools/README.md](tools/README.md#vosk-model) (`30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498`), and unzip it into `windows\models\` so that `windows\models\vosk-model-small-en-us-0.15\am\final.mdl` exists.
 2. `windows\build.ps1` builds, runs the logic checks, publishes `windows\build\Cueline\Cueline.exe` with everything beside it, and self-checks it.
 3. `windows\package.ps1` runs build.ps1 (or add `-NoBuild` to reuse its output) and makes the download files in `windows\dist\`: the portable zip, the installer and their SHA-256. The installer needs Inno Setup 6 (https://jrsoftware.org/isdl.php); pass `-Iscc <path to ISCC.exe>` if it is not found. The installer script is `windows\installer\Cueline.iss`.
+4. Without a Windows PC: the **Windows downloads** workflow (`.github/workflows/release-windows.yml`, run it from the Actions tab) does steps 1 to 3 on a GitHub Windows runner, without the self-check, and keeps the files as an artifact named `cueline-windows`.
 
 ## Licences
 

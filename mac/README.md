@@ -2,7 +2,7 @@
 
 Cueline is a small menu bar app that shows your script in a strip at the top of the screen. The strip is hidden from screen sharing and recordings, never takes focus from your slides (except while you type a follow-up), and works with no network.
 
-Download: [Cueline-0.1.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.1.0/Cueline-0.1.0-mac.dmg) (macOS 14 or later, Apple silicon Macs (M1 or later); not Intel Macs). Open it, drag Cueline into Applications, and read "Installing on another Mac" at the end of this page if macOS refuses the first open.
+Download: [Cueline-0.2.0-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.0/Cueline-0.2.0-mac.dmg) (macOS 14 or later, Apple silicon Macs (M1 or later); not Intel Macs). Open it, drag Cueline into Applications, and read "Installing on another Mac" at the end of this page if macOS refuses the first open.
 
 Build: `./mac/build.sh` (needs the Swift command line tools; the app icon is made from `assets/icon-512.png`). The app is written to `mac/build/Cueline.app`. Run the logic checks with `cd mac && swift run PresenterChecks`. To make the download files (a universal app as a `.dmg` and a `.zip` in `mac/dist/`): `./mac/package.sh`.
 
@@ -155,7 +155,7 @@ This build is signed ad hoc, not by an identified developer, so macOS may refuse
 1. **One line in Terminal** (easiest). It downloads Cueline with curl, which macOS does not mark as "from the internet", puts it in Applications and opens it:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/feat/presenter/mac/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/main/mac/install.sh | bash
    ```
 
 2. **Fix a copy you already downloaded.** Drag Cueline into Applications, then run this in Terminal and open it again:
@@ -171,7 +171,6 @@ This build is signed ad hoc, not by an identified developer, so macOS may refuse
    ```bash
    xcode-select --install        # once, if you have no developer tools
    git clone https://github.com/Namans12/cueline.git && cd cueline
-   git checkout feat/presenter
    ./mac/build.sh
    open mac/build/Cueline.app
    ```

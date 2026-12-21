@@ -2,17 +2,17 @@
 # Installs Cueline for Mac in one step. Downloading with curl (not a browser) means macOS does not mark the
 # app "from the internet", so it opens with no "damaged" or "Move to Bin" warning.
 #
-#   curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/feat/presenter/mac/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/main/mac/install.sh | bash
 #
 # Puts Cueline.app in /Applications (or ~/Applications if that is not writable) and opens it.
 # Settings, for testing: CUELINE_TAG (release tag), CUELINE_DEST (folder), CUELINE_NO_OPEN=1.
 set -euo pipefail
 
-TAG="${CUELINE_TAG:-presenter-v0.1.0}"
+TAG="${CUELINE_TAG:-presenter-v0.2.0}"
 VERSION="${TAG#presenter-v}"
 URL="https://github.com/Namans12/cueline/releases/download/$TAG/Cueline-$VERSION-mac.zip"
 DEST="${CUELINE_DEST:-/Applications}"
-BUILD_HELP="To build it on this Mac instead, see https://github.com/Namans12/cueline/blob/feat/presenter/mac/README.md"
+BUILD_HELP="To build it on this Mac instead, see https://github.com/Namans12/cueline/blob/main/mac/README.md"
 
 fail() { echo "Cueline was not installed: $1" >&2; exit 1; }
 

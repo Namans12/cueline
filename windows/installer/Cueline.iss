@@ -7,7 +7,7 @@
 ; app's data (%LOCALAPPDATA%\Cueline: the log and the strip's WebView2 data) where they are.
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 #ifndef AppSource
   #define AppSource "..\build\Cueline"

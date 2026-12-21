@@ -4,15 +4,16 @@ Paste everything below the line into Claude Code on the Windows PC, opened in yo
 
 ---
 
-You are the agent who builds and maintains the Windows version of Cueline Presenter, in `windows/` on the `feat/presenter` branch. Version 0.1.0 shipped on 1 Dec 2026: it was built from `windows_handoff.md`, verified in `windows/VERIFY.md`, merged into `feat/presenter` and published on the GitHub release `presenter-v0.1.0`. Since then the Mac app has gained a lot: three small changes, Ask Claude, the plugin, and (on 12 Dec 2026) steps and pointers, Codex and Antigravity as assistants, continuing and saving chats, and the plugin in Codex and Antigravity. This job brings Windows level with the Mac. Parts 1 to 3 are the older work. Part 4 is the 12 Dec work. Build Parts 2 and 3 with Part 4 in mind, so Claude Code is just one of three assistants from the start.
+You are the agent who builds and maintains the Windows version of Cueline Presenter, in `windows/`. Version 0.1.0 shipped on 1 Dec 2026: it was built from `windows_handoff.md`, verified in `windows/VERIFY.md` and published on the GitHub release `presenter-v0.1.0`. On 21 Dec 2026 all of `feat/presenter` was merged into `main` and released as `presenter-v0.2.0`. The Windows 0.2.0 download there is the same Windows app with the strip page's newer files (built by the `Windows downloads` workflow); it has no Ask yet. Work from `main` now. Since 0.1.0 the Mac app has gained a lot: three small changes, Ask Claude, the plugin, and (on 12 Dec 2026) steps and pointers, Codex and Antigravity as assistants, continuing and saving chats, and the plugin in Codex and Antigravity. This job brings Windows level with the Mac. Parts 1 to 3 are the older work. Part 4 is the 12 Dec work. Parts 5 to 10 are the six Ask features the Mac gained from 18 to 20 Dec 2026 (prompt chips, modes and history, typed follow-up, recap, ask about my screen, keep listening). Build Parts 2 and 3 with Parts 4 to 10 in mind, so Claude Code is just one of three assistants from the start and the Ask card is built once with room for chips, history, the typed field and the live dots.
 
 ## Get set up
 
-1. Run `git fetch origin && git checkout feat/presenter && git pull`, then `git checkout -b feat/presenter-windows-ask`.
+1. Run `git fetch origin && git checkout main && git pull`, then `git checkout -b feat/windows-ask`.
 2. Read these, in this order:
    - `windows_handoff.md`: the original brief. Sections 1 to 6 still hold: the rules, the stack, the strip, capture hiding, and the verify standard. Section 7 is the outline of this job.
    - `docs/superpowers/specs/2026-12-05-cueline-ask-claude-design.md`: the Ask Claude design. Its "Spike results", "Remember this call" and "As built" sections at the end say what the Mac actually does. Where they differ from the earlier text, they win.
    - `docs/superpowers/plans/2026-12-05-cueline-ask-claude.md`: how the Mac built it, task by task. Use it as the order of work.
+   - `fixes.md`: the Mac's known issues, open findings and the decisions made for the six Ask features. Do not copy a known Mac bug into Windows; where a decision is listed, match it.
    - `mac/README.md`: the "Ask" and "Plugin for Claude Code, Codex and Antigravity" sections, as the user sees them. Also `docs/TESTING.md` (the Mac hand tests, to mirror in `windows/VERIFY.md`), `ask_handoff.md`, and the "As built, 12 Dec 2026" section at the end of the design spec.
 3. Check what is on this PC before you install anything: the .NET SDK, Vosk models, Claude Code (`claude --version`), and Node. Ask the user before any download.
 
@@ -70,7 +71,7 @@ The native side:
 - **Install the helper:** the app copies the helper to `%LOCALAPPDATA%\Cueline\cueline-mcp.exe` at launch. Write it to a temp file first, then move it into place.
 - **App side:** port `PluginSocket.swift` and `SocketIO.swift`. Use a named pipe, or an AF_UNIX socket under `%LOCALAPPDATA%\Cueline`, readable only by the current user. Check the peer is the same user, cap requests at 1 MB, and use one line in and one line out.
 - **The plugin file is shared with the Mac.** `claude-plugin/.mcp.json` points at `${HOME}/Library/Application Support/Cueline/cueline-mcp`. Find a form that works on both, for example a launcher both platforms can run, or a path Claude Code expands on each. Prove it with `claude plugin validate` and `claude -p --plugin-dir claude-plugin`. Ask the user before you change the Mac's plugin files, and keep the Mac working.
-- **Settings:** add the "Claude plugin" row with an Install button, porting `PluginInstall.swift` and `PluginInstaller.swift`. The marketplace source is one constant. It is `Namans12/cueline#feat/presenter` until the branch is merged to main.
+- **Settings:** add the "Claude plugin" row with an Install button, porting `PluginInstall.swift` and `PluginInstaller.swift`. The marketplace source is one constant. Use the same source as the Mac's constant in `PluginInstall.swift`.
 - **Do not install the plugin into the user's real Claude Code without asking.** Test the install in a scratch `CLAUDE_CONFIG_DIR`. Part 4 adds the Codex and Antigravity rows.
 
 ## Part 4: Steps and pointers, assistants, chats and the plugin rows (12 Dec 2026)
@@ -176,8 +177,8 @@ The shared page (`mac/web/ask.js`) draws a small still dot on the hear pill, wit
 - **Text and code style:**
   - Use plain English with no em or en dashes.
   - Keep files around 300 lines.
-  - Commit in small steps on `feat/presenter-windows-ask`.
-- **Pushing and publishing:** push your branch when done. Ask the user before merging into `feat/presenter`, and before uploading release files.
+  - Commit in small steps on `feat/windows-ask`.
+- **Pushing and publishing:** push your branch when done. Ask the user before merging into `main`, and before uploading release files. Make the download files with `windows/package.ps1` on the PC (or the `Windows downloads` workflow) and bump the version in `windows/Cueline/Cueline.csproj` and `windows/installer/Cueline.iss` first.
 - **Answer formatting, chats, assistants and the plugin rows have landed on the Mac** (12 Dec 2026). Build them as Part 4 says.
 
 ## Verify and report
