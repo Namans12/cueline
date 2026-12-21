@@ -2,7 +2,7 @@
 
 ## What this file is
 
-This is the hand-over list for the Ask features built on branch `feat/presenter` (merging into main as version 0.2.0). The build used six feature tasks, a fix round after each, and a final fix wave. This file lists only what is still open, decided or unverified after all of that. Anything that was fixed is left out.
+This is the hand-over list for the Ask features built on branch `feat/presenter` and merged into `main` (released as 0.2.0, then 0.2.1). The build used six feature tasks, a fix round after each, and a final fix wave. This file lists only what is still open, decided or unverified after all of that. Anything that was fixed is left out.
 
 How to use it:
 - Every item is self-contained. You do not need the build notes that this list came from. They lived in a git-ignored folder that will be deleted.

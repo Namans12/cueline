@@ -2,9 +2,8 @@ import Foundation
 
 /// The commands behind Settings, Claude plugin, Install, and how their results are read. Pure, so it is checked.
 public enum PluginInstall {
-    /// Where Claude Code finds the marketplace. It is the feat/presenter branch for now; once that branch is merged
-    /// to main this becomes "Namans12/cueline" (and the same in the two READMEs).
-    public static let marketplaceSource = "Namans12/cueline#feat/presenter"
+    /// Where Claude Code finds the marketplace: the repo's default branch, main (it was feat/presenter until 0.2.1).
+    public static let marketplaceSource = "Namans12/cueline"
     public static let pluginId = "cueline@cueline"
 
     /// Each command's arguments after `claude`; every flag is its own argument (no shell).

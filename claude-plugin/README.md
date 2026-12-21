@@ -15,11 +15,11 @@ Cueline must be open. If it is not, the tools say "Cueline is not running".
 Easiest: open Cueline, Settings, Claude plugin, press Install. Or by hand:
 
 ```bash
-claude plugin marketplace add Namans12/cueline#feat/presenter --sparse .claude-plugin claude-plugin
+claude plugin marketplace add Namans12/cueline --sparse .claude-plugin claude-plugin
 claude plugin install cueline@cueline
 ```
 
-(When the `feat/presenter` branch is merged to main, the source becomes `Namans12/cueline`.)
+If you added it before 0.2.1 from `Namans12/cueline#feat/presenter`, move it to main once: `claude plugin uninstall cueline@cueline`, `claude plugin marketplace remove cueline`, then the two lines above.
 
 Start a new Claude Code session and run `/mcp`; `cueline` should show as connected. Then try "what is on my Cueline strip".
 

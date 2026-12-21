@@ -19,7 +19,7 @@ Nothing ever leaves the machine.
 
 ## 2. Where everything is
 
-- **Repository:** `https://github.com/Namans12/cueline`, branch **`feat/presenter`**. The Mac app lives there; `main` does not have it yet. Create your branch from it: `git checkout feat/presenter && git checkout -b feat/presenter-windows`.
+- **Repository:** `https://github.com/Namans12/cueline`, branch **`main`** (21 Dec 2026: the Mac and Windows apps are both on main; `feat/presenter` and `feat/presenter-windows` are retired). Create your branch from main, as `windows_prompt.md` says.
 - **Read these first, in this order:**
   1. `docs/superpowers/specs/2026-11-30-cueline-presenter-mac-design.md`: the design, updated to match what was built. It is the behaviour spec. Where it says Mac, read Windows.
   2. `mac/README.md`: what the user sees, the default keys, file types and voice mode.

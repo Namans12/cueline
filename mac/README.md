@@ -138,7 +138,7 @@ A small plugin lets you say, in Claude Code, Codex or Antigravity, "put these th
 - **Claude Code:** Settings, Claude plugin, press Install. It runs the same two commands you can run yourself (your own Claude Code login, no API key):
 
   ```bash
-  claude plugin marketplace add Namans12/cueline#feat/presenter --sparse .claude-plugin claude-plugin
+  claude plugin marketplace add Namans12/cueline --sparse .claude-plugin claude-plugin
   claude plugin install cueline@cueline
   ```
 
