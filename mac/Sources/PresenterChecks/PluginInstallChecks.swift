@@ -4,8 +4,8 @@ import PresenterCore
 /// Checks for the Install button's commands and how it reads their results.
 func pluginInstallChecks() {
     check("plugin install: the commands") {
-        precondition(PluginInstall.marketplaceSource == "Namans12/cueline#feat/presenter")
-        precondition(PluginInstall.addMarketplace == ["plugin", "marketplace", "add", "Namans12/cueline#feat/presenter",
+        precondition(PluginInstall.marketplaceSource == "Namans12/cueline")
+        precondition(PluginInstall.addMarketplace == ["plugin", "marketplace", "add", "Namans12/cueline",
                                                       "--json", "--sparse", ".claude-plugin", "claude-plugin"])
         precondition(PluginInstall.installPlugin == ["plugin", "install", "cueline@cueline", "--json"])
         precondition(PluginInstall.listPlugins == ["plugin", "list", "--json"])
