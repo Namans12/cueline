@@ -17,6 +17,19 @@ private func claudeLine(_ user: String) -> [String: Any] {
 /// Checks for Ask about my screen (plan ruling R5): the picture's size and display, the stream-json line and the Codex
 /// file, the arguments, the chat plan, the prompt, the key and the settings. None of them takes a picture of the screen.
 func screenChecks() {
+    check("screen: Cueline's windows are left out window by window, by process, bundle id or being on screen; fail closed") {
+        typealias L = ScreenExclusion.Listed
+        let listed = [L(id: 1, pid: 50, bundleID: "app.cueline.presenter"), L(id: 2, pid: 50, bundleID: "app.cueline.presenter"),
+                      L(id: 3, pid: 9, bundleID: "com.apple.Keynote"), L(id: 4, pid: nil, bundleID: nil),
+                      L(id: 5, pid: 77, bundleID: "app.cueline.presenter")]
+        precondition(ScreenExclusion.windows(listed: listed, ownPid: 50, ownBundleID: "app.cueline.presenter", onScreen: [1]) == [1, 2, 5],
+                     "every window of this process and of the bundle id, not Keynote's")
+        precondition(ScreenExclusion.windows(listed: listed, ownPid: 50, ownBundleID: nil, onScreen: [1, 4]) == [1, 2, 4],
+                     "a visible window with no owning app listed is still left out")
+        precondition(ScreenExclusion.windows(listed: listed, ownPid: 50, ownBundleID: "app.cueline.presenter", onScreen: [1, 99]) == nil,
+                     "a visible Cueline window missing from the list: no picture")
+        precondition(ScreenExclusion.windows(listed: [], ownPid: 50, ownBundleID: nil, onScreen: []) == [], "nothing to leave out")
+    }
     check("screen: the picture is cut to 1600 px on the long side, never grown, ratio kept") {
         precondition(ScreenFit.size(width: 3456, height: 2234)! == (1600, 1034))
         precondition(ScreenFit.size(width: 2234, height: 3456)! == (1034, 1600), "portrait")

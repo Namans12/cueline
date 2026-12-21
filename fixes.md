@@ -1,4 +1,4 @@
-# Cueline Ask: open fixes, hand tests and decisions (version 0.2.0)
+# Cueline Ask: open fixes, hand tests and decisions (version 0.2.1)
 
 ## What this file is
 
@@ -97,10 +97,9 @@ These are the things no automated check covers. The user has not run them yet.
 - **What happens:** a throwaway chat appears in the "Continue in" list. The README already says Antigravity keeps the test chat.
 - **Suggested fix:** make the test prompt a shared constant and have `ChatLists.antigravity(rows:)` drop rows whose first prompt equals it. If `agy` has a delete command, deleting after the test is cleaner, but that was not verified.
 
-### 3.4 Cueline's windows may not be left out of the screen picture (Important, privacy)
-- **Where:** `ScreenCapture.swift`, the `SCContentFilter` built in the capture function. It excludes Cueline by application (`excludingApplications`). Only when Cueline is missing from ScreenCaptureKit's application list does it exclude the windows one by one (`excludingWindows`). The window path has never run.
-- **What happens:** the strip and Settings are also protected by `sharingType = .none`. If a macOS release stops honouring that for ScreenCaptureKit, and the application list leaves Cueline out, the picture sent to the assistant could show the strip or Settings.
-- **Suggested fix:** exclude Cueline's windows by window always, as well as by application. Then rely on TESTING 13 step 5 as the deciding check.
+### 3.4 Cueline's windows in the screen picture (fixed in 0.2.1, needs the hand test)
+- **What changed:** `ScreenCapture.swift` now always leaves out Cueline's windows one by one, by process, by bundle id, and every Cueline window that is on screen (`ScreenExclusion.windows` in `ScreenAsk.swift`, with checks). If one of Cueline's visible windows is missing from ScreenCaptureKit's list, no picture is taken (`ScreenFailure.ownWindowUnlisted`). `sharingType = .none` stays as the second guard. There is no untested fallback path any more.
+- **Still to do:** TESTING 13 step 5 on a real screen.
 
 ### 3.5 No watchdog for a stalled speech session, and no timeout on the first listen (Minor)
 - **Where:** `LiveListening.swift`, `LiveListener.swift`, `AskListener+Live.swift`.

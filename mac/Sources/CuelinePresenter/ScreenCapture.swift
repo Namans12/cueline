@@ -28,9 +28,11 @@ enum ScreenCapture {
             (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber).map { ($0.uint32Value, s.frame) }
         }
         let mainID = CGMainDisplayID()
+        // Cueline's own windows on screen now (an NSWindow's number is its CGWindowID, as ScreenCaptureKit lists it).
+        let onScreen = NSApp.windows.filter { $0.isVisible && $0.windowNumber > 0 }.map { UInt32($0.windowNumber) }
         return await withCheckedContinuation { continuation in
             let once = Once(continuation)
-            Task.detached { once.resume(await grab(mouse: mouse, frames: frames, mainID: mainID)) }
+            Task.detached { once.resume(await grab(mouse: mouse, frames: frames, mainID: mainID, onScreen: onScreen)) }
             Task.detached {
                 try? await Task.sleep(for: .seconds(timeoutSeconds))
                 once.resume(.failure(.timedOut))
@@ -52,7 +54,7 @@ enum ScreenCapture {
         }
     }
 
-    private static func grab(mouse: CGPoint, frames: [(id: UInt32, frame: CGRect)], mainID: UInt32) async -> Result<ScreenShot, ScreenFailure> {
+    private static func grab(mouse: CGPoint, frames: [(id: UInt32, frame: CGRect)], mainID: UInt32, onScreen: [UInt32]) async -> Result<ScreenShot, ScreenFailure> {
         do {
             // Throws when Screen Recording is not allowed (a stale grant after a rebuild looks allowed and fails here).
             let content = try await SCShareableContent.current
@@ -60,12 +62,17 @@ enum ScreenCapture {
             guard let display = content.displays.first(where: { $0.displayID == wanted }) ?? content.displays.first else {
                 return .failure(.noDisplay)
             }
-            // Every window of this app is left out whatever its sharing type, as belt and braces to `sharingType = .none`.
-            // If the app is not in the list, its windows are left out one by one instead.
-            let mine = content.applications.filter { $0.processID == getpid() }
-            let filter = mine.isEmpty
-                ? SCContentFilter(display: display, excludingWindows: content.windows.filter { $0.owningApplication?.processID == getpid() })
-                : SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
+            // Every Cueline window is left out window by window, every time, as well as by its `sharingType = .none`
+            // (see ScreenExclusion): no picture at all if one of Cueline's visible windows is missing from the list.
+            let listed = content.windows.map {
+                ScreenExclusion.Listed(id: $0.windowID, pid: $0.owningApplication?.processID, bundleID: $0.owningApplication?.bundleIdentifier)
+            }
+            guard let ids = ScreenExclusion.windows(listed: listed, ownPid: getpid(), ownBundleID: Bundle.main.bundleIdentifier,
+                                                    onScreen: onScreen) else {
+                return .failure(.ownWindowUnlisted)
+            }
+            let skip = Set(ids)
+            let filter = SCContentFilter(display: display, excludingWindows: content.windows.filter { skip.contains($0.windowID) })
             let scale = Double(filter.pointPixelScale)
             guard let size = ScreenFit.size(width: Int(Double(display.width) * scale), height: Int(Double(display.height) * scale)) else {
                 return .failure(.noDisplay)

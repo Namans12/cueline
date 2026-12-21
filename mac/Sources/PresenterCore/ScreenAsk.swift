@@ -22,6 +22,34 @@ public struct ScreenShot: Equatable, Sendable {
 /// remedy is the same, and a reason in other words would only confuse in the middle of a call.
 public enum ScreenFailure: Error, Equatable, Sendable {
     case denied, noDisplay, couldNotEncode, timedOut
+    /// A Cueline window on screen was not in the capture's window list, so it could not be left out for sure:
+    /// no picture is taken rather than one that might show the strip.
+    case ownWindowUnlisted
+}
+
+/// Which windows the screen picture leaves out. Always window by window (one path, used every time), matching
+/// Cueline by its process or its bundle id, and checked against the windows Cueline itself has on screen: if one of
+/// those is missing from the capture's list, there is no picture (fail closed). The windows' own
+/// `sharingType = .none` stays as the second guard.
+public enum ScreenExclusion {
+    public struct Listed: Equatable, Sendable {
+        public var id: UInt32
+        public var pid: Int32?
+        public var bundleID: String?
+        public init(id: UInt32, pid: Int32?, bundleID: String?) { self.id = id; self.pid = pid; self.bundleID = bundleID }
+    }
+
+    /// The ids to leave out, or nil when a window in `onScreen` (Cueline's own visible windows) is not in `listed`.
+    public static func windows(listed: [Listed], ownPid: Int32, ownBundleID: String?, onScreen: [UInt32]) -> [UInt32]? {
+        let ids = Set(listed.map(\.id))
+        guard onScreen.allSatisfy({ ids.contains($0) }) else { return nil }
+        let own = Set(onScreen)
+        var out: [UInt32] = []
+        for w in listed where own.contains(w.id) || w.pid == ownPid || (ownBundleID != nil && w.bundleID == ownBundleID) {
+            out.append(w.id)
+        }
+        return out
+    }
 }
 
 /// How the picture reaches the assistant: Claude takes it inside stdin (nothing on disk), Codex takes a file.
