@@ -14,3 +14,17 @@ jobs:
           node-version: 22
       - name: Run every test file
         run: for f in tests/*.test.js; do echo "== $f"; node "$f" || exit 1; done
+
+  # The Windows app's logic checks (windows/Cueline.Checks). Builds the whole solution so the app must compile too.
+  # It does not publish or self-check: the speech model is not in the repo, and the self-check needs a desktop.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build the solution
+        run: dotnet build windows/Cueline.sln -c Release -nologo -v minimal
+      - name: Run the logic checks
+        run: dotnet windows/Cueline.Checks/bin/Release/net8.0/Cueline.Checks.dll

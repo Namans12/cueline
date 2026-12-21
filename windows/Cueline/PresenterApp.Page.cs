@@ -1,0 +1,110 @@
+using Cueline.Core;
+
+namespace Cueline;
+
+/// <summary>Runs what PageSession asks for, in order (the message handling of AppDelegate.swift), and the drop.</summary>
+public sealed partial class PresenterApp
+{
+    string? dropPath;
+
+    void Run(IReadOnlyList<PageCommand> commands)
+    {
+        foreach (var c in commands)
+        {
+            switch (c)
+            {
+                case PageCommand.Configure:
+                    ApplyLook();
+                    ConfigurePage();
+                    break;
+                case PageCommand.VoicePageStarted:
+                    voice.PageStarted();
+                    break;
+                case PageCommand.LoadScript l:
+                    _ = web.Run(l.Js);
+                    break;
+                case PageCommand.Restore r:
+                    // Positions are trusted only once the restore has run, and only if the page has not started again.
+                    _ = RestoreThen(r);
+                    break;
+                case PageCommand.VoiceScriptLoaded:
+                    voice.ScriptLoaded();
+                    break;
+                case PageCommand.VoicePosition p:
+                    voice.PagePosition(p.Mode, p.Playing);
+                    break;
+                case PageCommand.Save:
+                    Save();
+                    break;
+                case PageCommand.SetStatus s:
+                    SetStatus(s.Text);
+                    break;
+                case PageCommand.Refresh:
+                    RaiseChanged();
+                    break;
+                case PageCommand.OpenSettings:
+                    OpenSettings();   // a click on the strip's logo or wordmark
+                    break;
+                case PageCommand.ReadDrop d:
+                    ReadDrop(d.Name);
+                    break;
+                case PageCommand.Log l:
+                    Log.Write("page: " + l.Text);
+                    break;
+                case PageCommand.Reload:
+                    Log.Write("the strip's web content stopped; loading it again");
+                    web.Reload();
+                    break;
+                case PageCommand.GiveUp g:
+                    GiveUp(g.Reason);
+                    break;
+            }
+        }
+    }
+
+    async Task RestoreThen(PageCommand.Restore r)
+    {
+        await web.Run(r.Js);
+        session.RestoreDone(r.Generation);
+    }
+
+    /// <summary>The page cannot be shown again in this run: hide the strip so no invisible window is left, and
+    /// tell the user once.</summary>
+    void GiveUp(string why, StripProblem problem = StripProblem.Stopped)
+    {
+        Log.Write("the strip cannot be shown: " + why);
+        if (!StripUsable) return;
+        StripUsable = false;
+        window.HideStrip();
+        RaiseChanged();
+        window.BeginInvoke(() => ShowStripFailure(problem));   // not from inside WebView2's callback
+    }
+
+    // ---- drops ----
+    // The strip window takes the drop (WebView2 has no window of its own here). The page shows "Drop to load"
+    // while a file is over it, then checks the name (requestDrop): a refused type gets its message in the pill, a
+    // script file comes back as dropRequest and is read here from the path the drop gave.
+
+    void DropHint(bool on) =>
+        _ = web.Run($"document.documentElement.classList.toggle('dragging', {(on ? "true" : "false")})");
+
+    void Dropped(string? path)
+    {
+        DropHint(false);
+        dropPath = path;
+        Send("requestDrop", path is null ? "" : Path.GetFileName(path));
+    }
+
+    void ReadDrop(string? name)
+    {
+        var path = dropPath;
+        dropPath = null;
+        if (path is null || (!string.IsNullOrEmpty(name) && name != Path.GetFileName(path)))
+        {
+            Log.Write("dropRequest: no dropped file to read");
+            SetStatus(ScriptFile.DropUnreadableMessage);
+            return;
+        }
+        LoadFile(path);
+    }
+}

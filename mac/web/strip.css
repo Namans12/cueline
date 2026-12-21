@@ -1,0 +1,171 @@
+@font-face { font-family: Inter; font-weight: 100 900; font-style: normal; font-display: block; src: url(fonts/InterVariable.woff2) format("woff2"); }
+@font-face { font-family: Fraunces; font-weight: 100 900; font-style: italic; font-display: block; src: url(fonts/Fraunces-Italic.ttf) format("truetype"); }
+
+/* Registered so the steady fill can animate in voice mode (a plain custom property would jump) */
+@property --p { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+
+/* Paper (default). Each look's background and border fade with its opacity setting (strip.js lookStyle);
+   the words, pills and progress line stay opaque. */
+:root { --font: 28px; --opacity: .85; --paper-alpha: .97; --glass-border: .14; --paper-border: 1; --radius: 16px;
+  --bg: rgba(250, 247, 242, var(--paper-alpha)); --border: rgba(231, 224, 211, var(--paper-border)); --halo: rgb(250, 247, 242);
+  --ink: #1B1F2A; --unread: #8C919B; --past: #C4C7CE; --next: #8C919B; --note: #9A9EA8; --bar: #6A6F7C;
+  --word: #B4472A; --bright: #E36B47; --pill: #F3EEE4; --pill-border: #E7E0D3; --pill-ink: #4A4F5C;
+  --mark: #1B1F2A; --track: #EDE6DA; --grip: #6A6F7C; --blur: none; }
+/* Glass: dark and see-through */
+:root[data-theme="glass"] { --radius: 18px; --bg: rgba(20, 22, 28, var(--opacity)); --border: rgba(255, 255, 255, var(--glass-border)); --halo: rgb(20, 22, 28);
+  --ink: #F4F1EA; --unread: rgba(255, 255, 255, .6); --past: rgba(255, 255, 255, .34); --next: rgba(255, 255, 255, .6);
+  --note: rgba(255, 255, 255, .45); --bar: rgba(255, 255, 255, .6); --word: #F08C6A; --bright: #F08C6A;
+  --pill: rgba(255, 255, 255, .1); --pill-border: transparent; --pill-ink: rgba(255, 255, 255, .85);
+  --mark: rgba(255, 255, 255, .12); --track: rgba(255, 255, 255, .12); --grip: #fff; --blur: blur(26px) saturate(1.5); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: transparent; }
+body { font: 500 15px/1.5 Inter, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; cursor: default; }
+::-webkit-scrollbar { display: none; }
+
+#card { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius); background: var(--bg); border: 1px solid var(--border);
+  -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+#strip { height: 100%; display: flex; flex-direction: column; padding: 11px 22px 13px; }
+/* Below 60% opacity the screen shows through, so the words need more than the background to read:
+   stronger word colours, and an edge in the look's background colour around the words only (never the pills, which
+   keep a solid background). Paper gets a crisp thin edge (a wide one turns into a cream fog over a dark slide);
+   Glass keeps its soft dark glow. A filter, not text-shadow, so it also follows the steady fill's gradient text. */
+:root.halo { --unread: #3F4451; --next: #4A4F5C; --past: #858A94; --note: #5A5F6A; --bar: #3F4451;
+  --halo-filter: drop-shadow(0 0 .7px var(--halo)) drop-shadow(0 0 .7px var(--halo)) drop-shadow(0 0 2.5px rgba(250, 247, 242, .6)); }
+:root.halo[data-theme="glass"] { --unread: rgba(255, 255, 255, .86); --next: rgba(255, 255, 255, .86); --past: rgba(255, 255, 255, .56);
+  --note: rgba(255, 255, 255, .72); --bar: rgba(255, 255, 255, .86); --pill: rgba(20, 22, 28, .78); --mark: rgba(20, 22, 28, .78);
+  --track: rgba(255, 255, 255, .28);
+  --halo-filter: drop-shadow(0 0 1px var(--halo)) drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 5px var(--halo)); }
+.halo .lines, .halo .askcard, .halo .bar .title, .halo .bar .word { filter: var(--halo-filter); }
+
+/* Top bar */
+.bar { flex: none; height: 24px; display: flex; align-items: center; gap: 9px; margin-bottom: 6px; font: 600 11.5px/1 Inter, -apple-system, system-ui, sans-serif; color: var(--bar); white-space: nowrap; }
+.logo { width: 20px; height: 20px; border-radius: 6px; background: var(--mark); display: grid; align-content: center; gap: 2.5px; padding: 0 4.5px; flex: none; }
+.logo i { display: block; height: 2.5px; border-radius: 2px; background: rgba(250, 247, 242, .45); }
+.logo i:nth-child(2) { background: #E36B47; width: 80%; }
+.word { flex: none; font: italic 900 17px/1 Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; letter-spacing: -.02em; color: var(--word); padding-right: .08em; }
+.title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pill { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border); color: var(--pill-ink); overflow: hidden; text-overflow: ellipsis; }
+.pill.count { flex: none; }
+/* The look pill: switches between Paper and Glass. A half-filled circle, the pill's own height. */
+.pill.look { flex: none; padding: 4px 7px; }
+.lk { display: block; width: 11.5px; height: 11.5px; border-radius: 50%; border: 1.5px solid var(--pill-ink);
+  background: linear-gradient(90deg, var(--pill-ink) 0 50%, transparent 50%); }
+/* Ask Claude (only when the app says it is available). The hear pill shows who is heard: the caller (a handset) or the
+   caller and you (a microphone). The Ask pill is lit while listening or thinking. Icons are currentColor shapes. */
+.pill.hearpill { flex: none; padding: 4px 7px; }
+/* Keep listening is hearing the call: a small still dot at the hear pill's corner (no motion, so it stays quiet). */
+.pill.hearpill.live { position: relative; overflow: visible; }
+.livedot { position: absolute; top: 1px; right: 1px; width: 6px; height: 6px; border-radius: 50%; background: var(--bright);
+  box-shadow: 0 0 0 1.5px var(--pill); pointer-events: none; }
+.livedot.paused { background: var(--pill); border: 1px solid var(--bright); box-sizing: border-box; }
+i.hear { display: block; flex: none; width: 12px; height: 12px; }
+i.hear svg { display: block; width: 100%; height: 100%; }
+.pill.ask { flex: none; }
+.spark { flex: none; width: 9px; height: 9px; background: var(--bright);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.pill.ask.on { background: var(--bright); border-color: transparent; color: #1B1F2A; }
+@media (prefers-reduced-motion: no-preference) { .pill.ask.busy { animation: askpulse 1.1s ease-in-out infinite alternate; } }
+@keyframes askpulse { to { opacity: .6; } }
+
+/* Play or pause glyph: what a click on the pill does (play while paused, pause while playing) */
+.pp { flex: none; width: 8px; height: 9px; background: var(--bright); }
+.pp.play { clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.pp.pause { background: none; border-left: 2.75px solid var(--bright); border-right: 2.75px solid var(--bright); }
+
+/* Lines: the page shows as many as fit (see fit() in strip.html) */
+.lines { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.l { position: relative; font: 600 calc(var(--font) * .78)/1.3 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.005em; }
+.l.cur { font: 700 calc(var(--font) * var(--cur-scale, 1))/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; margin: calc(var(--font) * .12) 0 calc(var(--font) * .14); }
+.l .t { background: linear-gradient(90deg, var(--ink) 0 var(--p, 0%), var(--unread) var(--p, 0%) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.l.past .t { background: none; color: var(--past); }
+.l.next .t { background: none; color: var(--next); }
+.l .w { color: var(--unread); }
+.l .w.said { color: var(--ink); }
+.l .w.now { color: var(--bright); }
+.note { font: italic 500 calc(var(--font) * .42)/1.4 Inter, -apple-system, system-ui, sans-serif; color: var(--note); margin: 2px 0; }
+.note.scene { font-style: normal; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: calc(var(--font) * .34); }
+.hide { display: none; }
+.clip { visibility: hidden; }
+
+/* Ask card: drawn over the script lines (which stay laid out underneath, hidden) in the lines area. The answer uses the
+   current line's font and colour, the question and notes the script notes' (so both looks and the halo follow). */
+.lines.covered { visibility: hidden; }
+.askcard { position: absolute; inset: 41px 22px 24px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.ah { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.ah i.hear { width: 16px; height: 16px; color: var(--bright); }
+.at { font: 700 calc(var(--font) * .78)/1.3 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; }
+.ac { margin-left: auto; flex: none; padding: 4px 11px; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
+  color: var(--pill-ink); font: 600 11.5px/1 Inter, -apple-system, system-ui, sans-serif; }
+.atag { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bright); color: var(--ink);
+  font: 600 10.5px/1.2 Inter, -apple-system, system-ui, sans-serif; letter-spacing: .02em; }
+.an, .aq { font: italic 500 calc(var(--font) * .42)/1.4 Inter, -apple-system, system-ui, sans-serif; color: var(--note); }
+.aq { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; flex: none; }
+.aa { font: 700 calc(var(--font) * .8 * var(--aa-scale, 1))/1.28 Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; color: var(--ink); min-height: 0; overflow: hidden; }
+/* An answer is never cut: fitCard shrinks it, then it scrolls (the back and forward keys move it; `scroll` marks that) */
+.aa p { margin: 0 0 .4em; }
+.aa p:last-child, .aa ol:last-child, .aa ul:last-child { margin-bottom: 0; }
+.aa ol.steps, .aa ul.points { margin: 0 0 .4em; padding: 0 0 0 1.5em; }
+.aa ol.steps li, .aa ul.points li { margin: 0 0 .22em; padding-left: .1em; overflow-wrap: anywhere; }
+.aa ol.steps li::marker, .aa ul.points li::marker { color: var(--ink); }
+.aa p { overflow-wrap: anywhere; }
+/* Stepping through an answer with the line keys: the part being read is full strength, the rest fade back. */
+.aa.reading .ap { opacity: .38; transition: opacity .15s ease-out; }
+.aa.reading .ap.cur { opacity: 1; }
+.aa.reading li:has(.ap:not(.cur))::marker { color: color-mix(in srgb, var(--ink) 38%, transparent); }
+/* The close x sits in the card's top right corner; the question, the answer and the error note keep clear of it. */
+.ax { position: absolute; top: 0; right: 0; padding: 0 calc(var(--font) * .1) calc(var(--font) * .1) calc(var(--font) * .2); color: var(--note);
+  font: 600 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }
+.askcard.answer .aq, .askcard.answer .aa, .askcard.error .an { padding-right: calc(var(--font) * .7); }
+/* The pager of the answer history sits left of the x; the question gives it room so the two never overlap. */
+.pager { position: absolute; top: 0; right: calc(var(--font) * .7); white-space: pre; color: var(--note);
+  font: 600 calc(var(--font) * .38)/1.5 Inter, -apple-system, system-ui, sans-serif; }
+.pg { cursor: pointer; padding: 0 calc(var(--font) * .08); color: var(--ink); }
+.pg.off { color: var(--note); opacity: .5; cursor: default; }
+.askcard.paged .aq { padding-right: calc(var(--font) * 2.6); }
+/* With the question dropped to fit a long answer, the answer's first line keeps clear of the pager instead. */
+.askcard.paged .aq.hide + .aa > p:first-child, .askcard.paged .aq.hide + .aa > ol:first-child > li:first-child,
+.askcard.paged .aq.hide + .aa > ul:first-child > li:first-child { padding-right: calc(var(--font) * 1.9); }
+.askcard.more .aa { padding-right: calc(var(--font) * .7); }  /* room for the mark, so it never covers a letter */
+.more-mark { display: none; }
+.askcard.more .more-mark { display: block; position: absolute; right: 0; bottom: var(--chips-h, 0px); padding: calc(var(--font) * .12) calc(var(--font) * .1); color: var(--ink);
+  font: 700 calc(var(--font) * .6)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }  /* a real element, so a click on it shows more */
+/* The one-tap prompt chips: one small line at the bottom of the listening and answer cards. When the strip is too narrow
+   they scroll sideways instead of wrapping, so the answer keeps its height. fitCard reads the row's height. */
+.chips { display: flex; flex-wrap: nowrap; gap: 5px; flex: none; margin-top: auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { flex: none; white-space: nowrap; padding: .3em .85em; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
+  color: var(--pill-ink); font: 600 clamp(9.5px, calc(var(--font) * .38), 15px)/1 Inter, -apple-system, system-ui, sans-serif; cursor: pointer; }
+/* The follow-up field: in the chip row's place at the bottom of an answer card (or alone on the Ask a question card).
+   The page is unselectable, so the field turns text selection back on for itself. */
+.typebox { display: flex; flex: none; margin-top: auto; }
+.askin { flex: 1; min-width: 0; padding: .35em .9em; border-radius: 999px; background: var(--pill); border: 1px solid var(--pill-border);
+  color: var(--ink); caret-color: var(--bright); outline: none; user-select: text; -webkit-user-select: text; cursor: text;
+  font: 500 clamp(11px, calc(var(--font) * .45), 18px)/1.3 Inter, -apple-system, system-ui, sans-serif; }
+.askin::placeholder { color: var(--note); }
+.askin:focus { border-color: var(--bright); }
+.chip.type { color: var(--ink); border-color: var(--bright); }
+/* fitCard hides the question with `hide`; the question sets its own display, so this must be as specific as it is */
+.askcard .hide { display: none; }
+/* Ellipsis clamp (fitCard sets --lines): notes only, when too long */
+.an.clamp { display: -webkit-box; -webkit-line-clamp: var(--lines, 2); -webkit-box-orient: vertical; text-overflow: ellipsis; }
+.askcard.error .an { font-style: normal; font-weight: 600; font-size: calc(var(--font) * .5); color: var(--word); }
+
+/* Voice mode moves in steps (a word, a line), so it eases between them; paint.js slides lines that move.
+   Steady mode is left alone: its fill is already continuous. */
+@media (prefers-reduced-motion: no-preference) {
+  .bar.voice ~ .lines .w { transition: color .24s ease-out; }
+  .bar.voice ~ .lines .t { transition: --p .25s ease-out; }
+  .bar.voice ~ .prog i { transition: width .3s ease-out; }
+}
+
+/* Progress line and grip */
+.prog { flex: none; height: 3px; border-radius: 3px; margin-top: 8px; background: var(--track); overflow: hidden; }
+.prog i { display: block; height: 100%; border-radius: 3px; background: #E36B47; }
+.grip { position: absolute; right: 7px; bottom: 7px; width: 13px; height: 13px; opacity: .55; color: var(--grip);
+  background: radial-gradient(circle, currentColor 1.3px, transparent 1.5px) 0 0/4.5px 4.5px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+
+/* A file dragged over the strip */
+.drop { position: absolute; inset: 5px; display: none; place-items: center; border: 2px dashed var(--bright); border-radius: calc(var(--radius) - 4px);
+  background: var(--bg); color: var(--word); font: 700 16px Inter, -apple-system, system-ui, sans-serif; }
+.dragging .drop { display: grid; }

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cueline vs Cluely</title>
+<meta name="claude:search" content="A side-by-side comparison of two desktop meeting helpers: Cueline Presenter, a teleprompter strip with voice Ask, and Cluely, an AI meeting overlay. It shows both windows as drawn mock-ups, a feature table, a session flow for each, and a ranked list of changes that would bring Cueline closer. Competitor analysis, feature matrix, product teardown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700&family=Red+Hat+Text:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#070f26);--ink:light-dark(#14182a,#e8ecf7);--soft:light-dark(#5a6178,#a3abc4);--band:#0b1f4b;--panel:light-dark(#f3f5fa,#0f1a3a);--rule:light-dark(#dde2ee,#22305a);--acc:#e0115f;--ok:light-dark(#0b5d63,#5cc8cf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:clamp(26px,3.2vw,36px);margin-bottom:14px}h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding-block:clamp(28px,4vw,64px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:#fff}
+.top .lead{font-size:18px;color:#cfd6ea;margin-top:14px;max-width:62ch}
+.top .lead b{color:#fff}
+nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-size:15px}
+nav a{color:#fff;text-decoration:underline;text-decoration-color:#ffffff55;text-underline-offset:4px}
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px;margin-top:30px}
+.scr{background:#0e1630;border-radius:14px;padding:10px;box-shadow:0 18px 40px #0006}
+.scr .cap{color:#cfd6ea;font-size:14px;margin:8px 4px 2px}
+.desk{position:relative;border-radius:8px;aspect-ratio:16/10;overflow:hidden;background:linear-gradient(160deg,#5b7fd6,#a6c2f0)}
+.menubar{height:14px;background:#ffffffaa}
+.call{position:absolute;left:14%;right:14%;top:30%;bottom:8%;background:#1c2238;border-radius:6px;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+.call div{background:linear-gradient(#6f5a4c,#3d332d);border-radius:4px}
+.cl{position:absolute;left:50%;transform:translateX(-50%);top:8%;width:62%;background:#151821ee;border:1px solid #ffffff22;border-radius:10px;color:#e8e8ee;font-size:clamp(8px,1.25vw,11px);padding:7px 8px 5px}
+.cl .q{background:#2a2e3a;border-radius:6px;padding:4px 6px;color:#9aa0b2}
+.cl .me{margin:6px 0 4px auto;width:max-content;background:#3a3f4f;border-radius:8px;padding:2px 7px}
+.cl .a{margin:2px 0 6px}
+.cl .bar{display:flex;gap:6px;align-items:center;color:#9aa0b2;border-top:1px solid #ffffff18;padding-top:4px}
+.cl .bar i{width:9px;height:9px;border-radius:3px;background:#555b6e;display:inline-block}
+.cl .bar span{margin-left:auto}
+.strip{position:absolute;left:0;right:0;top:14px;background:#000000d9;color:#fff;font-size:clamp(9px,1.4vw,13px);padding:6px 10px 8px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:10px}
+.strip .now{color:#fff}.strip .next{color:#ffffff70}
+.strip .done{color:#ffffff90}
+.strip .card{background:#1d2a52;border-radius:7px;padding:5px 8px;font-size:.92em}
+.strip ol{margin:2px 0 0;padding-left:1.3em}
+.strip .tag{color:#ff8fb5}
+.find{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.find div{background:var(--panel);border-radius:10px;padding:16px 18px}
+.find b{display:block;font-family:"Red Hat Display",sans-serif;font-size:20px;margin-bottom:4px}
+.find .hot b{color:var(--acc)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--rule)}
+th{font-family:"Red Hat Display",sans-serif;font-size:16px}
+td:first-child{font-weight:600;white-space:nowrap}
+td.e{color:var(--soft);font-size:14px}
+.w-c{color:var(--ok);font-weight:600}.w-l{color:var(--acc);font-weight:600}
+.alt{background:var(--panel)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:28px}
+ol.flow{margin:0;padding-left:1.3em}ol.flow li{margin-bottom:8px}
+.recs{display:grid;gap:12px}
+.rec{display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:14px;align-items:start;background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:14px 16px}
+.rec .n{font-family:"Red Hat Display",sans-serif;font-size:28px;color:var(--acc);line-height:1}
+.rec h3{margin-bottom:4px}.rec p{margin:0;color:var(--soft)}
+.eff{font-size:13px;border-radius:99px;padding:3px 10px;background:var(--panel);white-space:nowrap}
+ul{margin:0;padding-left:1.2em}li{margin-bottom:6px}
+.note{color:var(--soft);font-size:14px}
+a{color:inherit}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}.rec{grid-template-columns:2em minmax(0,1fr)}.rec .eff{grid-column:2;justify-self:start}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top"><div class="in">
+<h1>Cueline already does Cluely's core. The gap is everything around the answer.</h1>
+<p class="lead">Both put an AI answer on a window that screen share can't see. Cluely wraps that in <b>always-on listening, one-tap prompts, a typed follow-up box, screen reading and notes after the call</b>. Cueline wins on <b>price, privacy, your own assistant and chat history, and the teleprompter</b>. The six changes at the bottom would close most of the gap.</p>
+<nav class="scroll"><a href="#windows">The windows</a><a href="#table">Side by side</a><a href="#flow">A session</a><a href="#closer">Getting closer</a><a href="#keep">Don't copy</a><a href="#sources">Sources</a></nav>
+
+<div class="screens" id="windows">
+ <div class="scr">
+  <div class="desk"><div class="menubar"></div><div class="call"><div></div><div></div></div>
+   <div class="cl"><div class="q">Ask a follow-up about the meeting</div><div class="me">What should I say?</div><div class="a">They asked how long setup takes. Say two weeks: one call to connect tools, live by next sprint.</div><div class="bar"><i></i><i></i><i></i><i></i><span>New chat ⌘R · History</span></div></div>
+  </div>
+  <div class="cap"><b>Cluely.</b> A dark floating card, top centre, that you can drag. It has a question box, your prompt as a bubble, the answer, and a toolbar for screenshot, visibility, recording timer and history. Drawn from its site, not a screenshot.</div>
+ </div>
+ <div class="scr">
+  <div class="desk"><div class="menubar"></div><div class="call"><div></div><div></div></div>
+   <div class="strip"><div><div class="done">we cut setup from a month</div><div class="now">to two weeks for most teams.</div><div class="next">Next, the rollout plan…</div></div>
+   <div class="card"><span class="tag">Ask ·</span> Steps to check access on a resource group<ol><li>Open the group in the portal</li><li>Go to Access control (IAM)</li><li>Check access for the user</li></ol></div></div>
+  </div>
+  <div class="cap"><b>Cueline.</b> A full-width strip across the top of the screen. Your script runs on the left. An Ask answer appears as a card beside it, as short sentences or numbered steps. There is no typing box, and it never shows in a share.</div>
+ </div>
+</div>
+</div></header>
+
+<section class="band"><div class="in">
+<h2>Where each one wins</h2>
+<div class="find">
+ <div><b>Cueline wins</b>Free, with no account. It uses your own Claude Code, Codex or Antigravity login and picks up your existing chat history. Speech is turned into words on the Mac, and nothing is stored by default. It's always hidden from share, a built-in teleprompter, and the plugin lets your agents write to the strip.</div>
+ <div class="hot"><b>Cluely wins</b>Always listening, with a live transcript. One-tap prompts and auto suggestions. A typed follow-up box. Reads your screen. Notes, action items and history after the call. Pre-call briefs from the calendar. CRM integrations. Ask on Windows and iPhone.</div>
+ <div><b>Roughly even</b>Both stay hidden from screen share, answer in a few seconds, scroll long answers and use hotkeys. Both run on Mac and Windows, but Cueline's Ask is Mac only.</div>
+</div>
+</div></section>
+
+<section class="band alt" id="table"><div class="in">
+<h2>Side by side</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Area</th><th>Cluely</th><th>Cueline</th><th>Edge</th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<p class="note" style="margin-top:12px">Cluely facts are from its site, docs and changelog, and from reviews, on 13 Dec 2026. Cueline facts are from the current build on feat/presenter. Cluely's docs and site disagree in places; those cases say so.</p>
+</div></section>
+
+<section class="band" id="flow"><div class="in">
+<h2>One call, start to finish</h2>
+<div class="two">
+ <div><h3>Cluely</h3><ol class="flow">
+  <li>Sign in, grant mic, screen and system audio, and connect Google Calendar.</li>
+  <li>Before the meeting, an alert and a brief on who you're meeting.</li>
+  <li>Press Join or Start. The bar appears, listening starts, and you turn on invisibility.</li>
+  <li>The transcript builds and suggestions appear. Tap a chip, press Tab, type with ⌘Enter, or answer from the screen with ⌘⇧Enter.</li>
+  <li>It ends at the calendar end time, or when you press End.</li>
+  <li>Notes, next steps and transcript appear in the dashboard. Share a link, draft a follow-up email, or resume.</li>
+ </ol></div>
+ <div><h3>Cueline</h3><ol class="flow">
+  <li>Load a script. The strip shows it across the top of the screen.</li>
+  <li>Present: the script moves at your pace or follows your voice.</li>
+  <li>A question comes up. Press Ctrl-Opt-A, the caller speaks, and you press it again.</li>
+  <li>Your own assistant answers on the strip, using nearby script lines and your picked chat.</li>
+  <li>Scroll the answer with Ctrl-Opt-Up/Down. Follow-up Asks remember the last 5 questions.</li>
+  <li>After the call: nothing is kept, unless you chose to save it, in which case it's one chat in your assistant's own history.</li>
+ </ol></div>
+</div>
+</div></section>
+
+<section class="band alt" id="closer"><div class="in">
+<h2>Six changes that close most of the gap</h2>
+<p>Ranked by value for the effort. Each one builds on code Cueline already has.</p>
+<div class="recs" id="recs"></div>
+</div></section>
+
+<section class="band" id="keep"><div class="in">
+<div class="two">
+ <div><h2>Don't copy</h2><ul>
+  <li><b>Hiding from the Dock and Activity Monitor.</b> Cluely sells this as "undetectable". For a presenter tool it adds legal and trust risk and no value. Hiding from screen share is enough.</li>
+  <li><b>Interview-cheating positioning.</b> Detection vendors now target Cluely by name, and its reviews and trust took the hit.</li>
+  <li><b>Sending audio and screenshots to your own servers.</b> On-device speech plus the user's own login is Cueline's clearest advantage.</li>
+  <li><b>Charging extra to stay hidden from share.</b> Cluely's hidden tier costs about three times Pro. Cueline gives it free.</li>
+ </ul></div>
+ <div><h2>Worth knowing</h2><ul>
+  <li><b>Speed.</b> Cluely advertises about 300 ms, but reviewers measured 5–10 s. Cueline with Codex answered in about 5.5 s, and with Antigravity in 7–16 s.</li>
+  <li><b>Hiding caveats.</b> Cluely's own docs say it isn't hidden in some full-screen shares on Windows 10, Windows 11 Home and Macs from before 2020.</li>
+  <li><b>Calendar.</b> Google only. Outlook isn't supported.</li>
+  <li><b>Reviews.</b> About 1.8 of 5 on Trustpilot, mostly over billing and refunds (according to a third party).</li>
+ </ul></div>
+</div>
+</div></section>
+
+<footer class="band alt" id="sources"><div class="in">
+<h2>Sources</h2>
+<p class="note">Cluely: <a href="https://cluely.com/">cluely.com</a>, <a href="https://cluely.com/pricing">pricing</a>, <a href="https://docs.cluely.com/">docs</a> (live insights, settings, post-call, limitations, undetectability, changelog), <a href="https://en.wikipedia.org/wiki/Cluely">Wikipedia</a>, <a href="https://tldv.io/blog/cluely-review/">tl;dv review</a> (a competitor), <a href="https://www.cascadeinsights.com/a-market-researchers-review-cluely/">Cascade Insights review</a>. Public pages only. Nothing was installed or signed up for, so Cluely's window is drawn from its site's mock-ups, not from a real screenshot. Cueline: mac/README.md and the code on feat/presenter.</p>
+</div></footer>
+
+<script>
+{
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rows=[
+ ["What it is","An AI meeting and interview copilot that answers live and writes notes","A teleprompter for presenting on calls, with Ask for questions","—"],
+ ["Platforms","Mac (macOS 10.15+, Intel and Apple silicon), Windows 11, iPhone notes app","Mac (Apple silicon, macOS 14+; Ask needs macOS 26) and Windows (no Ask)","Cluely"],
+ ["Price","Free tier of about 5 answers a day. Pro, and a hidden-from-share tier at about 3× Pro. The price shown changes with region and sale: on 13 Dec it ranged from $7.99 to $79.99 a month","Free. Answers use your existing Claude, ChatGPT or Google plan","Cueline"],
+ ["Account","A Cluely account is needed, and data goes to Cluely's servers","No account. It runs on your own assistant's login","Cueline"],
+ ["Window","A draggable dark card at top centre: a command bar (drag handle, audio, End timer, eye, hide) above an answer card","A full-width strip at the top, with the script on the left and an answer card beside it. Text size, theme and opacity can be changed","Even"],
+ ["Hidden from share","Yes, but only on the most expensive tier and opt-in. Its docs list gaps on Windows 10, Windows 11 Home and Macs from before 2020","Always on Mac, at no cost. Settings and its menus are hidden too","Cueline"],
+ ["Dock and Activity Monitor","Its site says it's hidden from both in undetectable mode, but its docs say it still shows","No Dock icon (it's a menu bar app). It shows in Activity Monitor","—"],
+ ["Listening","All session: system audio and mic, with a live transcript","Only while you Ask: press once to listen, again to answer. Choose caller only, or caller and you","Cluely"],
+ ["Speech to text","In the cloud (vendor not stated). It claims 95% accuracy and 21 languages","On the Mac (Apple speech). Audio never leaves the Mac","Cueline"],
+ ["How you ask","⌘Enter to type or ask; ⌘⇧Enter to answer from the screen; Tab for the top suggestion; buttons for set prompts","Ctrl-Opt-A twice, by voice. No typing","Cluely"],
+ ["Ready-made prompts","What should I say next, Follow-up questions, Fact check, Who am I talking to, Recap","None","Cluely"],
+ ["Auto suggestions","Questions and keywords picked from the transcript appear as you talk","None","Cluely"],
+ ["Answer layout","Chat-style answers with code and math formatting. It scrolls, and shows reasoning","Up to 3 spoken sentences, or up to 8 numbered steps when asked. It scrolls with hotkeys","Even"],
+ ["Reads the screen","Yes, from a screenshot","No. It uses your script lines instead","Cluely"],
+ ["Context and knowledge","Custom instructions, uploaded files (3 on the free tier) and modes","Your script, the last 5 Asks, and any Claude Code, Codex or Antigravity chat, in a copy or in the chat itself","Cueline"],
+ ["After the call","Notes, next steps, transcript, share link, follow-up email, Resume","Nothing, unless saved, in which case it's one chat in your assistant's history with a reopen command","Cluely"],
+ ["Calendar and briefs","Google Calendar alerts and research on who you're meeting","None","Cluely"],
+ ["Integrations","CRM and hiring tools (via Merge), Slack, team admin and coaching","MCP plugin: Claude Code, Codex and Antigravity can show text or load a script on the strip","Different"],
+ ["Assistant choice","Its own picked models (it has used GPT-5 and Claude)","Claude Code (Faster or Smarter), Codex or Antigravity","Cueline"],
+ ["Speed","Claims about 300 ms. Reviewers measured 5–10 s","Codex about 5.5 s whole; Antigravity 7–16 s; Claude Code streams word by word","Even"],
+ ["Teleprompter","None","Steady pace or follows your voice word by word","Cueline"],
+ ["Data kept","Transcripts and notes on its servers, with no stated retention period","Nothing by default. Chats only if you choose to save them","Cueline"]
+];
+const cls=e=>e==="Cueline"?"w-c":e==="Cluely"?"w-l":"";
+document.getElementById('rows').innerHTML=rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td class="e ${cls(r[3])}">${esc(r[3])}</td></tr>`).join('');
+const recs=[
+ ["One-tap prompts on the strip","Add buttons beside Ask: What should I say?, Follow-up questions, Recap and Fact check. Each is Ask with a ready-made instruction, so it fits the existing prompt and steps code.","Small"],
+ ["A typed follow-up box","After an answer, let the user type a follow-up into the card (hidden from share like the strip). It continues the same chat, which the chat code already supports.","Medium"],
+ ["Recap when the call ends","When a saved call ends, one more Ask writes a summary and action items into the same chat, and optionally to a Markdown file. This covers most of Cluely's notes without a server.","Medium"],
+ ["Keep-listening mode","Optional: keep on-device speech running all call and hold a rolling transcript, so Ask answers in one press and can offer suggestions. Opt-in, with the purple dot showing.","Large"],
+ ["Ask about my screen","A key that sends a screenshot of the main display with the question. Codex and Claude Code accept images; Antigravity needs checking. Off by default, with a clear note on what is sent.","Medium"],
+ ["Modes and an Ask history","Presets for sales, demo or interview, with your own instructions in Settings, plus a small History list of this call's Asks and answers to page back through.","Small"]
+];
+document.getElementById('recs').innerHTML=recs.map((r,i)=>`<div class="rec"><div class="n">${i+1}</div><div><h3>${esc(r[0])}</h3><p>${esc(r[1])}</p></div><span class="eff">${esc(r[2])}</span></div>`).join('');
+}
+</script>
+</body>
+</html>

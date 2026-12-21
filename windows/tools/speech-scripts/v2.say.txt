@@ -1,0 +1,6 @@
+# The Mac's line-end case (tests/presenter-lineend.test.js): "We shipped it as v2." said as "version two".
+# The strip should move on at "as", before "Our" starts.
+Last spring we rebuilt the editor from scratch.
+We shipped it as version two.
+Our users love it, and they tell us every week.
+Next we bring the same care to the mobile app.

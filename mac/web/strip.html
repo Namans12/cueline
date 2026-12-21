@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cueline</title>
+<link rel="stylesheet" href="strip.css">
+</head>
+<body>
+<div id="card"><div id="strip"></div><div class="grip"></div><div class="drop">Drop to load</div></div>
+<script>
+(function () {
+  var root = document.documentElement, el = document.getElementById('strip');
+  var c = null;
+
+  // The native side: WebKit's message handler on Mac, WebView2's on Windows. Returns false in a plain browser.
+  function send(m) {
+    var w = window.chrome && window.chrome.webview;
+    if (w) { w.postMessage(m); return true; }
+    var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.presenter;
+    if (h) { h.postMessage(m); return true; }
+    return false;
+  }
+
+  // Script errors go to the native log (bundle file names only, never a path).
+  function log(text) {
+    try { if (!send({ type: 'log', text: String(text) })) console.log(String(text)); } catch (e) {}
+  }
+  function why(e) { return e ? (e.name || 'Error') + ': ' + (e.message || String(e)) : 'unknown'; }
+  function base(src) { return String(src || '').split('/').pop(); }
+  window.onerror = function (msg, src, line, col, err) { log('page error: ' + msg + ' at ' + base(src) + ':' + line + ':' + col + (err ? ' ' + why(err) : '')); };
+  window.addEventListener('unhandledrejection', function (e) { log('unhandled rejection: ' + why(e.reason)); });
+
+  // Drops: WebKit must never navigate to a dropped file, so every dragover and drop is taken. The page only checks
+  // the name; Swift reads the file from the drag pasteboard (the web process cannot read the dropped bytes).
+  var hideTimer = 0;
+  function hint(on) { root.classList.toggle('dragging', on); }
+  document.addEventListener('dragenter', function (e) { e.preventDefault(); hint(true); });
+  document.addEventListener('dragover', function (e) {
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    hint(true);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { hint(false); }, 400);
+  });
+  document.addEventListener('dragleave', function (e) { if (!e.relatedTarget) hint(false); });
+  document.addEventListener('drop', function (e) {
+    e.preventDefault();
+    hint(false);
+    try {
+      var files = e.dataTransfer && e.dataTransfer.files;
+      var f = files && files[0];
+      if (c) c.requestDrop(f ? f.name : '');
+    } catch (x) { log('drop handler failed: ' + why(x)); }
+  });
+
+  // Never cut the current line: hide what comes before it while it does not fit, hide following lines that
+  // would show only in part, and if it is still too tall on its own, step its size down (not below 60%).
+  function fit() {
+    var P = window.Presenter, box = el.querySelector('.lines');
+    if (P && window.PresenterAsk) window.PresenterAsk.fitCard(el, P.FIT_SCALES);
+    if (!box || !P) return;
+    var cur = box.querySelector('.l.cur'), kids = Array.prototype.slice.call(box.children), i;
+    if (!cur) return;
+    var at = kids.indexOf(cur), plan;
+    for (var k = 0; k < P.FIT_SCALES.length; k++) {
+      cur.style.setProperty('--cur-scale', P.FIT_SCALES[k]);
+      var before = [];
+      for (i = 0; i < at; i++) before.push(kids[i + 1].offsetTop - kids[i].offsetTop);
+      plan = P.fitPlan({
+        avail: box.clientHeight,
+        before: before,
+        curBottom: cur.offsetTop + cur.offsetHeight,
+        after: kids.slice(at + 1).map(function (n) { return n.offsetTop + n.offsetHeight; }),
+      });
+      if (!plan.shrink) break;
+    }
+    for (i = 0; i < plan.hide; i++) kids[i].classList.add('hide');
+    plan.clip.forEach(function (j) { kids[at + 1 + j].classList.add('clip'); });
+  }
+  window.addEventListener('resize', function () { if (c) c.configure({}); });
+
+  // The follow-up field (only drawn while the app has made the strip key for typing): it takes the focus as soon as it
+  // is drawn, and the app is told where it is, so a click in it places the caret. Its keys go to the controller:
+  // Return sends, Escape closes, the rest only count as activity. Keys while an input method is composing are its own:
+  // WebKit sends the Return that picks a conversion after compositionend, with isComposing false but keyCode 229.
+  function typingField() {
+    var f = document.getElementById('askin');
+    if (f && document.activeElement !== f) f.focus({ preventScroll: true });
+    if (c) c.askBox(f ? f.getBoundingClientRect() : null);
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!c || !e.target || e.target.id !== 'askin') return;
+    if (c.askKey(e.key, e.target.value, e.isComposing || e.keyCode === 229)) e.preventDefault();
+  });
+  // An input method's conversion and a paste or cut with the mouse change the field without a key the page handles.
+  ['input', 'compositionupdate'].forEach(function (type) {
+    document.addEventListener(type, function (e) { if (c && e.target && e.target.id === 'askin') c.askActivity(); });
+  });
+
+  // Load parse.js next to this page (app bundle) or from the repo, then the strip scripts, in order.
+  function add(src) {
+    return new Promise(function (ok, fail) {
+      var s = document.createElement('script');
+      s.src = src; s.onload = ok; s.onerror = function () { fail(new Error('Could not load ' + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function start() {
+    var P = window.Presenter;
+    var post = function (m) { if (!send(m)) console.log(JSON.stringify(m)); };
+    c = P.createController({
+      render: function (html) { P.paint(el, html, fit); typingField(); },   // in place, so transitions can run
+      post: post,
+      now: function () { return performance.now() / 1000; },
+      hit: function (x, y) { return document.elementFromPoint(x, y); },
+      scroll: function (dir) { return !!window.PresenterAsk && window.PresenterAsk.scrollCard(el, dir); },
+      style: function (v) {
+        if (v.textSize != null) root.style.setProperty('--font', v.textSize + 'px');
+        Object.keys(v.vars || {}).forEach(function (k) { root.style.setProperty(k, v.vars[k]); });
+        if (v.theme) root.setAttribute('data-theme', v.theme);
+        root.classList.toggle('halo', !!v.halo);
+      },
+    });
+    window.presenter = c;
+    (function loop() { c.tick(); requestAnimationFrame(loop); })();
+    // A preview in a browser may ask for a look, its opacity and a line, e.g. #theme=glass&opacity=0.3&line=2&play (the app never sets a hash),
+    // or for the voice mode and what was heard, e.g. #voice&heard=your%20script%20floats%20here.
+    var q = new URLSearchParams(location.hash.slice(1));
+    fetch('sample.md').then(function (r) { if (!r.ok) throw 0; return r.text(); })
+      .catch(function () { return P.SAMPLE; })
+      .then(function (text) {
+        c.load('sample.md', text);
+        if (q.get('theme')) c.configure({ theme: q.get('theme') });
+        if (q.get('opacity')) c.configure({ opacity: Number(q.get('opacity')), paperOpacity: Number(q.get('opacity')) });
+        if (q.get('line')) c.restore({ line: Number(q.get('line')) });
+        if (q.has('play')) c.play();
+        if (q.has('voice')) c.setMode('voice');
+        if (q.get('heard')) c.speech(q.get('heard'));
+      });
+  }
+
+  add('parse.js')
+    .catch(function () {})
+    .then(function () { return window.Cueline ? null : add('../../src/parse.js'); })
+    .then(function () { return add('script.js'); })
+    .then(function () { return add('steady.js'); })
+    .then(function () { return add('numbers.js'); })
+    .then(function () { return add('follow.js'); })
+    .then(function () { return add('ask.js'); })
+    .then(function () { return add('strip-ask.js'); })
+    .then(function () { return add('strip.js'); })
+    .then(function () { return add('paint.js'); })
+    .then(start)
+    .catch(function (e) { el.textContent = e.message; });
+})();
+</script>
+</body>
+</html>
