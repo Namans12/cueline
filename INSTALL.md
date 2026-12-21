@@ -2,7 +2,7 @@
 
 A step-by-step guide for your own Mac and for anyone else's Mac or Windows PC. Cueline is a teleprompter strip at the top of the screen. It is hidden from screen shares and recordings. On a Mac (macOS 26), Ask answers questions during a call through your own Claude Code, Codex or Antigravity.
 
-Downloads: https://github.com/Namans12/cueline/releases/latest. Full details: [mac/README.md](mac/README.md) and [windows/README.md](windows/README.md). Known issues: [fixes.md](fixes.md).
+Downloads: https://github.com/Namans12/cueline/releases/latest. Full details: [mac/README.md](mac/README.md) and [windows/README.md](windows/README.md). Known issues: [fixes.md](fixes.md). A 4-page version to send with the app: [docs/Cueline-Quick-Start.pdf](docs/Cueline-Quick-Start.pdf).
 
 | Computer | File | Needs |
 |---|---|---|

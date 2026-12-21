@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cueline Presenter 0.2.1 Quick Start</title>
+<style>
+@font-face { font-family: Inter; font-weight: 100 900; font-style: normal; src: url(InterVariable.woff2) format("woff2"); }
+@font-face { font-family: Fraunces; font-weight: 100 900; font-style: italic; src: url(Fraunces-Italic.ttf) format("truetype"); }
+@page { size: A4; margin: 0; }
+:root { --bg: #FAF7F2; --border: #E7E0D3; --ink: #1B1F2A; --unread: #8C919B; --note: #6A6F7C; --word: #B4472A;
+  --bright: #E36B47; --pill: #F3EEE4; --pill-ink: #4A4F5C; --track: #EDE6DA; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--bg); }
+body { font: 500 10.5pt/1.4 Inter, system-ui, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+.page { width: 210mm; height: 297mm; padding: 13mm 14mm 11mm; position: relative; overflow: hidden; page-break-after: always; break-after: page; }
+.page:last-child { page-break-after: auto; break-after: auto; }
+a { color: inherit; text-decoration: none; }
+
+/* Header on inner pages */
+.head { display: flex; align-items: center; gap: 9px; padding-bottom: 7px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+.head img { width: 22px; height: 22px; border-radius: 6px; }
+.wm { font: italic 900 17pt/1 Fraunces, Georgia, serif; font-variation-settings: "SOFT" 100, "WONK" 1, "opsz" 144; letter-spacing: -.02em; color: var(--word); }
+.head .wm { font-size: 14pt; }
+.head .pg { margin-left: auto; font: 600 8.5pt/1 Inter, sans-serif; color: var(--note); }
+h1 { font: 800 21pt/1.1 Inter, sans-serif; letter-spacing: -.02em; margin-bottom: 10px; }
+h2 { font: 700 13pt/1.2 Inter, sans-serif; letter-spacing: -.01em; margin: 18px 0 8px; display: flex; align-items: center; gap: 8px; }
+h2 .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--bright); color: #fff; font: 700 9.5pt/1 Inter, sans-serif; }
+h3 { font: 700 10.5pt/1.2 Inter, sans-serif; margin: 10px 0 5px; }
+.sub { font: 600 8.5pt/1.3 Inter, sans-serif; color: var(--note); letter-spacing: .1em; text-transform: uppercase; margin: 12px 0 6px; }
+h2 + .sub { margin-top: 0; }
+
+/* Pills and pointers */
+.pill { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--pill); border: 1px solid var(--border); color: var(--pill-ink); font: 600 8.5pt/1.5 Inter, sans-serif; white-space: nowrap; }
+.pill.hot { border-color: var(--bright); color: var(--ink); }
+ul.pts { list-style: none; display: grid; gap: 6px; }
+ul.pts li { position: relative; padding-left: 18px; }
+ul.pts li::before { content: ""; position: absolute; left: 2px; top: .42em; width: 9px; height: 9px; background: var(--bright);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+ol.steps { list-style: none; counter-reset: s; display: grid; gap: 6px; }
+ol.steps > li { counter-increment: s; position: relative; padding-left: 24px; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: 1.5px; width: 17px; height: 17px; border-radius: 50%;
+  background: var(--ink); color: var(--bg); font: 700 8pt/17px Inter, sans-serif; text-align: center; }
+
+/* Tables */
+table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #fff; }
+th { text-align: left; font: 700 8pt/1.2 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--note); background: var(--pill); padding: 6px 10px; }
+td { padding: 6px 10px; border-top: 1px solid var(--border); vertical-align: top; font-size: 9.5pt; }
+td.k { font-weight: 700; white-space: nowrap; }
+
+/* Command boxes: real text, monospace with no ligatures, one line each */
+code, .cmd { font-family: Menlo, Monaco, "Courier New", monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+code { font-size: 8.6pt; background: var(--pill); border: 1px solid var(--border); border-radius: 5px; padding: 0 4px; white-space: nowrap; }
+.cmd { display: block; user-select: text; white-space: pre; font-size: 9pt; line-height: 1.55; color: #F4F1EA; background: var(--ink); border-radius: 8px;
+  padding: 6px 11px; margin: 5px 0; border-left: 3px solid var(--bright); overflow: hidden; }
+.cmd.sm { font-size: 8pt; line-height: 1.4; padding: 4px 11px; margin: 4px 0; }
+ol.steps .cmd { margin: 6px 0 2px; }
+.got { padding: 12px 14px 12px; border-color: var(--bright); }
+h2.first { margin-top: 0; }
+.guide { margin: 8px 0 0 24px; font: 500 8.5pt/1.3 Inter, sans-serif; color: var(--note); }
+.guide a { color: var(--word); }
+.lead { font: 500 8.5pt/1.35 Inter, sans-serif; color: var(--note); margin: -2px 0 8px; }
+.after { font: 500 8.5pt/1.35 Inter, sans-serif; color: var(--note); margin: 6px 0 0; }
+.cmds { gap: 0 10px; }
+.page .sub:first-of-type { }
+
+/* Cover */
+.cover-top { display: flex; align-items: center; gap: 18px; margin: 4mm 0 9mm; }
+.cover-top img { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 6px 18px rgba(27,31,42,.18); }
+.cover-top .wm { font-size: 44pt; display: block; padding-right: .1em; }
+.cover-top .tag { font: 600 12pt/1.3 Inter, sans-serif; color: var(--pill-ink); margin-top: 6px; }
+.cover-top .ver { margin-left: auto; align-self: flex-start; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 11px 13px; }
+.big ul.pts { gap: 9px; }
+.big ul.pts li { font-size: 12pt; font-weight: 600; }
+.link { font: 600 10pt/1.3 Inter, sans-serif; color: var(--word); border-bottom: 1px solid var(--bright); }
+.foot { position: absolute; left: 14mm; right: 14mm; bottom: 8mm; display: flex; justify-content: space-between; font: 600 8pt/1 Inter, sans-serif; color: var(--note);
+  border-top: 1px solid var(--border); padding-top: 6px; }
+
+/* Annotated figures */
+svg.fig { display: block; width: 100%; height: auto; }
+svg.fig text { font: 600 12px Inter, sans-serif; fill: var(--ink); }
+svg.fig rect.frame { fill: none; stroke: #E7E0D3; stroke-width: 1; }
+.fignote { font: 500 8.5pt/1.3 Inter, sans-serif; color: var(--note); margin: 8px 0 0; }
+svg.fig text.dim { fill: var(--note); font-weight: 500; }
+svg.fig line, svg.fig polyline { stroke: var(--bright); stroke-width: 1.1; fill: none; }
+svg.fig circle.dot { fill: var(--bright); }
+.keys td.kk { font: 600 8.6pt/1.4 Menlo, monospace; white-space: nowrap; }
+.two { display: grid; grid-template-columns: 1.08fr 1fr; gap: 14px; align-items: start; }
+.na { color: var(--note); vertical-align: middle; font-size: 9pt; border-left: 1px solid var(--border); }
+.mini { font-size: 8.5pt; color: var(--note); margin-top: 5px; }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: what it is -->
+<section class="page">
+  <div class="cover-top">
+    <img src="icon.png" alt="Cueline icon">
+    <div>
+      <span class="wm">Cueline</span>
+      <div class="tag">Presenter quick start</div>
+    </div>
+    <span class="pill hot ver">Version 0.2.1</span>
+  </div>
+
+  <h1>Your script, at the top of the screen.<br><span style="color:var(--note)">Read it while you present.</span></h1>
+
+  <div class="box big" style="margin:14px 0 6px">
+    <ul class="pts">
+      <li>A teleprompter strip at the top of your screen</li>
+      <li>Hidden from screen shares and recordings</li>
+      <li>Lives in the menu bar (Mac) or the tray (Windows)</li>
+      <li>Ask (Mac, macOS 26): answers questions during a call through your own Claude Code, Codex or Antigravity</li>
+    </ul>
+  </div>
+
+  <div class="sub">Downloads</div>
+  <table>
+    <tr><th style="width:15%">Computer</th><th style="width:43%">File</th><th>Needs</th></tr>
+    <tr><td class="k">Mac</td><td><code>Cueline-0.2.1-mac.dmg</code><br><span class="mini">or <code>Cueline-0.2.1-mac.zip</code></span></td>
+      <td>macOS 14 or later<br>Apple silicon (M1 or later)<br>Ask needs macOS 26</td></tr>
+    <tr><td class="k">Windows</td><td><code>Cueline-0.2.1-windows-x64-setup.exe</code><br><span class="mini">or portable <code>Cueline-0.2.1-windows-x64.zip</code></span></td>
+      <td>Windows 10 version 2004 or later, or Windows 11<br>64-bit x64<br>No Ask yet</td></tr>
+  </table>
+  <p style="margin-top:9px">Release page: <a class="link" href="https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.1">github.com/Namans12/cueline/releases/tag/presenter-v0.2.1</a></p>
+
+  <div class="sub" style="margin-top:16px">First run</div>
+  <div class="grid2">
+    <div class="box">
+      <h3 style="margin-top:0">Load a script</h3>
+      <ul class="pts">
+        <li>Drop it on the strip</li>
+        <li>Or menu: <span class="pill">Open Script</span></li>
+        <li><code>.md</code> <code>.txt</code> <code>.docx</code> <code>.rtf</code> <code>.srt</code> <code>.vtt</code> <code>.json</code></li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3 style="margin-top:0">Where it lives</h3>
+      <ul class="pts">
+        <li>Mac: menu bar, top right. No Dock icon</li>
+        <li>Windows: tray, right end of the taskbar (maybe under <b>^</b>)</li>
+        <li>Keys and controls: page 2</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot"><span>Cueline Presenter 0.2.1</span><span>github.com/Namans12/cueline</span><span>1 / 4</span></div>
+</section>
+
+<!-- PAGE 2: the strip -->
+<section class="page">
+  <div class="head"><img src="icon.png" alt=""><span class="wm">Cueline</span><span class="pg">The strip</span></div>
+  <h1>The strip, up close</h1>
+
+  <svg class="fig" viewBox="-14 -100 790 334" xmlns="http://www.w3.org/2000/svg">
+<image href="strip.png" x="0" y="0" width="760" height="196"/>
+<circle class="dot" cx="33.0" cy="9.5" r="2.8"/>
+<polyline points="33.0,9.5 33.0,-20.0 39.0,-20.0"/>
+<text x="42.0" y="-16.0" text-anchor="start">Open Settings</text>
+<circle class="dot" cx="487.3" cy="8.8" r="2.8"/>
+<polyline points="487.3,8.8 487.3,-20.0 481.3,-20.0"/>
+<text x="478.3" y="-16.0" text-anchor="end">Pause or resume</text>
+<circle class="dot" cx="567.1" cy="8.8" r="2.8"/>
+<polyline points="567.1,8.8 567.1,-37.0 561.1,-37.0"/>
+<text x="558.1" y="-33.0" text-anchor="end">Paper or Glass look</text>
+<circle class="dot" cx="603.9" cy="8.5" r="2.8"/>
+<polyline points="603.9,8.5 603.9,-54.0 597.9,-54.0"/>
+<text x="594.9" y="-50.0" text-anchor="end">Who Ask hears</text>
+<circle class="dot" cx="654.9" cy="8.8" r="2.8"/>
+<polyline points="654.9,8.8 654.9,-71.0 648.9,-71.0"/>
+<text x="645.9" y="-67.0" text-anchor="end">Ask: press, then again</text>
+<circle class="dot" cx="714.5" cy="8.8" r="2.8"/>
+<polyline points="714.5,8.8 714.5,-88.0 708.5,-88.0"/>
+<text x="705.5" y="-84.0" text-anchor="end">Line 2 of 4</text>
+<circle class="dot" cx="17.0" cy="108.1" r="2.8"/>
+<polyline points="17.0,108.1 -8.0,108.1 -8.0,214.0"/>
+<text x="-11.0" y="226.0" text-anchor="start">Line to read now</text>
+<circle class="dot" cx="380.0" cy="180.5" r="2.8"/>
+<polyline points="380.0,180.5 380.0,214.0"/>
+<text x="380.0" y="226.0" text-anchor="middle">Progress through the script</text>
+<circle class="dot" cx="745.5" cy="191.5" r="2.8"/>
+<polyline points="745.5,191.5 745.5,214.0"/>
+<text x="759.5" y="226.0" text-anchor="end">Drag to resize</text>
+</svg>
+
+  <p class="fignote">Drag the strip to move it. Drag its left or right edge to change its width.</p>
+
+  <h2>An Ask answer <span class="pill">Mac, macOS 26</span></h2>
+  <svg class="fig" viewBox="-14 -21 790 239" xmlns="http://www.w3.org/2000/svg">
+<defs><clipPath id="round"><rect x="0" y="26" width="760" height="158" rx="14"/></clipPath><clipPath id="crop"><rect x="0" y="37" width="760" height="139"/></clipPath></defs>
+<rect x="0" y="26" width="760" height="158" rx="14" fill="#FAF7F2"/>
+<g clip-path="url(#round)"><image href="answer.png" x="0" y="0" width="760" height="196" clip-path="url(#crop)"/></g>
+<rect class="frame" x="0.5" y="26.5" width="759" height="157" rx="14"/>
+<circle class="dot" cx="147.1" cy="39.0" r="2.8"/>
+<polyline points="147.1,39.0 147.1,8.0 141.1,8.0"/>
+<text x="138.1" y="12.0" text-anchor="end">The question</text>
+<circle class="dot" cx="697.2" cy="38.0" r="2.8"/>
+<polyline points="697.2,38.0 697.2,8.0 691.2,8.0"/>
+<text x="688.2" y="12.0" text-anchor="end">Earlier or later answers</text>
+<circle class="dot" cx="727.2" cy="38.0" r="2.8"/>
+<polyline points="727.2,38.0 727.2,-9.0 721.2,-9.0"/>
+<text x="718.2" y="-5.0" text-anchor="end">Close the answer</text>
+<circle class="dot" cx="45.8" cy="175.0" r="2.8"/>
+<polyline points="45.8,175.0 45.8,198.0"/>
+<text x="19.8" y="210.0" text-anchor="start">Type a follow-up</text>
+<circle class="dot" cx="245.7" cy="175.0" r="2.8"/>
+<polyline points="245.7,175.0 245.7,198.0"/>
+<text x="245.7" y="210.0" text-anchor="middle">Four one-tap prompts</text>
+<circle class="dot" cx="640.0" cy="79.5" r="2.8"/>
+<polyline points="640.0,79.5 640.0,198.0"/>
+<text x="640.0" y="210.0" text-anchor="middle">The answer</text>
+</svg>
+
+  <p class="fignote">Up / Down steps through the answer. ⌃⌥ Space closes it, back to your script.</p>
+
+  <h3 style="margin-top:14px">Default keys <span class="mini" style="font-weight:500">⌃⌥ = Control-Option. Change any key in Settings, Keys.</span></h3>
+  <table class="keys">
+    <tr><th style="width:42%">Does</th><th style="width:25%">Mac</th><th>Windows</th></tr>
+    <tr><td>Pause or resume (closes an answer)</td><td class="kk">⌃⌥ Space</td><td class="kk">Ctrl+Alt+Space</td></tr>
+    <tr><td>Previous or next line</td><td class="kk">⌃⌥ Up / Down</td><td class="kk">Ctrl+Alt+Up / Down</td></tr>
+    <tr><td>Slower or faster</td><td class="kk">⌃⌥ Left / Right</td><td class="kk">Ctrl+Alt+Left / Right</td></tr>
+    <tr><td>Show or hide the strip</td><td class="kk">⌃⌥ H</td><td class="kk">Ctrl+Alt+H</td></tr>
+    <tr><td>Ask: press, then press again (hold to cancel)</td><td class="kk">⌃⌥ A</td><td class="na" rowspan="4">No Ask on Windows yet</td></tr>
+    <tr><td>Show the last answer</td><td class="kk">⌃⌥ R</td></tr>
+    <tr><td>Type a follow-up</td><td class="kk">⌃⌥ T</td></tr>
+    <tr><td>Ask about my screen (when on)</td><td class="kk">⌃⌥ S</td></tr>
+  </table>
+
+  <div class="foot"><span>Cueline Presenter 0.2.1</span><span>github.com/Namans12/cueline</span><span>2 / 4</span></div>
+</section>
+
+<!-- PAGE 3: install on Mac -->
+<section class="page">
+  <div class="head"><img src="icon.png" alt=""><span class="wm">Cueline</span><span class="pg">Install on Mac</span></div>
+  <h1>Install on Mac</h1>
+
+  <div class="box got">
+    <h2 class="first">Got the file from someone?</h2>
+    <ol class="steps">
+      <li>Open <code>Cueline-0.2.1-mac.dmg</code></li>
+      <li>Drag Cueline onto Applications</li>
+      <li>Open Cueline from Applications. If macOS says "damaged" or "Move to Bin", run this in Terminal, then open it again:
+<div class="cmd">xattr -dr com.apple.quarantine /Applications/Cueline.app</div></li>
+      <li>If it says Apple cannot check it: System Settings, Privacy &amp; Security, <span class="pill hot">Open Anyway</span></li>
+    </ol>
+  </div>
+
+  <h2>No file? Install with one line</h2>
+  <ol class="steps">
+    <li>Open Terminal (Applications, Utilities), paste this line, press Return:
+<div class="cmd">curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/main/mac/install.sh | bash</div></li>
+    <li>It downloads the latest release, puts Cueline in Applications and opens it. No "damaged" warning</li>
+  </ol>
+  <p class="guide">Full guide: <a href="https://github.com/Namans12/cueline/blob/main/INSTALL.md">https://github.com/Namans12/cueline/blob/main/INSTALL.md</a></p>
+
+  <h2>Permissions</h2>
+  <p class="lead">macOS asks the first time a feature needs one. Click Allow. Missed it? System Settings, Privacy &amp; Security.</p>
+  <table>
+    <tr><th style="width:42%">Permission</th><th>Needed for</th></tr>
+    <tr><td class="k">Microphone</td><td>Follow my voice; Ask with the mic icon</td></tr>
+    <tr><td class="k">Speech Recognition</td><td>Follow my voice; Ask</td></tr>
+    <tr><td class="k">Screen &amp; System Audio Recording</td><td>Ask hearing the caller; Ask about my screen</td></tr>
+  </table>
+  <p class="after">Switch on but still refused? Remove Cueline from the list (minus), add it again (plus), reopen Cueline.</p>
+
+  <h2>Set up Ask <span class="pill">macOS 26</span></h2>
+  <ol class="steps">
+    <li>Sign in to one assistant. Claude Code: <code>claude</code>, then <code>/login</code>. Codex: <code>codex login</code>. Antigravity: <code>agy</code>, sign in with Google</li>
+    <li>Settings, Ask: pick the Assistant, press <span class="pill">Check connection</span>. It should say <code>Connected (...)</code></li>
+    <li>On a call: press <span class="pill">Ask</span> (or ⌃⌥ A) when a question comes up, again when it is finished</li>
+    <li>Nothing leaves the Mac until you press Ask, a chip or End Call. Audio never does. No API key</li>
+  </ol>
+
+  <div class="foot"><span>Cueline Presenter 0.2.1</span><span>github.com/Namans12/cueline</span><span>3 / 4</span></div>
+</section>
+
+<!-- PAGE 4: Windows, problems, removal -->
+<section class="page">
+  <div class="head"><img src="icon.png" alt=""><span class="wm">Cueline</span><span class="pg">Windows, problems, removal</span></div>
+  <h1>Windows</h1>
+  <ol class="steps">
+    <li>Download <code>Cueline-0.2.1-windows-x64-setup.exe</code>, run it</li>
+    <li>"Windows protected your PC"? <span class="pill hot">More info</span> then <span class="pill hot">Run anyway</span>. Browser asks? Keep</li>
+    <li>No admin rights needed. Optional: tick <b>Start Cueline when Windows starts</b></li>
+    <li>Find it in the tray (maybe under <b>^</b>). Drop a script on the strip, or Open Script</li>
+    <li>Screen turns sideways on Ctrl+Alt+arrows? Pick other keys in Settings, Keys</li>
+  </ol>
+  <p class="after">Portable zip: right-click, Properties, tick Unblock, unzip, run <code>Cueline\Cueline.exe</code>. No strip and "WebView2 is missing"? Install the Microsoft Edge WebView2 Runtime.</p>
+
+  <h2>Problems</h2>
+  <table>
+    <tr><th style="width:38%">What you see</th><th>What to do</th></tr>
+    <tr><td>Mac: "Cueline is damaged" or "Move to Bin"</td><td><code>xattr -dr com.apple.quarantine /Applications/Cueline.app</code><br>or the one-line install</td></tr>
+    <tr><td>Mac: no strip, no menu bar icon</td><td>Open Cueline from Applications; check the menu bar is not full (hidden by the notch)</td></tr>
+    <tr><td>Mac: Ask says not signed in</td><td><code>claude</code> then <code>/login</code> (or <code>codex login</code>, or sign in to <code>agy</code>), then Check connection</td></tr>
+    <tr><td>Mac: Ask hears only you</td><td>Allow Screen &amp; System Audio Recording, reopen Cueline</td></tr>
+    <tr><td>Mac: Ask not offered</td><td>Needs macOS 26</td></tr>
+    <tr><td>Windows: SmartScreen blocks it</td><td>More info, Run anyway</td></tr>
+    <tr><td>A key does nothing</td><td>Another app has it: pick another in Settings, Keys</td></tr>
+  </table>
+
+  <h2>Remove Cueline</h2>
+  <div class="sub">Mac: quit Cueline, then run each line (safe if the path is not there)</div>
+<div class="cmd sm">rm -rf /Applications/Cueline.app</div>
+<div class="cmd sm">defaults delete app.cueline.presenter</div>
+<div class="cmd sm">rm -rf ~/Library/Application\ Support/Cueline</div>
+<div class="cmd sm">rm -rf ~/Library/Caches/app.cueline.presenter</div>
+<div class="cmd sm">rm -rf ~/Library/WebKit/app.cueline.presenter</div>
+<div class="cmd sm">tccutil reset All app.cueline.presenter</div>
+  <div class="sub">If you added the plugin</div>
+  <div class="grid2 cmds">
+    <div>
+<div class="cmd sm">claude plugin uninstall cueline@cueline</div>
+<div class="cmd sm">claude plugin marketplace remove cueline</div>
+    </div>
+    <div>
+<div class="cmd sm">codex mcp remove cueline</div>
+<div class="cmd sm">agy mcp remove cueline</div>
+    </div>
+  </div>
+  <div class="sub">Windows</div>
+  <p>Settings, Apps, Installed apps, Cueline, Uninstall. Then delete <code>%APPDATA%\Cueline</code> and <code>%LOCALAPPDATA%\Cueline</code></p>
+
+  <div class="foot"><span>Cueline Presenter 0.2.1</span><span>github.com/Namans12/cueline</span><span>4 / 4</span></div>
+</section>
+</body>
+</html>

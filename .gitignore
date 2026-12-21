@@ -12,3 +12,7 @@ windows/dist/
 windows/**/bin/
 windows/**/obj/
 windows/models/
+
+# Quick-start PDF source: the two fonts are copied in locally to rebuild it, not kept in git
+docs/quick-start/*.ttf
+docs/quick-start/*.woff2
