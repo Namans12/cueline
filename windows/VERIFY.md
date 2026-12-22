@@ -4,20 +4,23 @@
 
 Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
 
-- **Checks:** 220 logic checks pass. The tools' descriptions and the marketplace are compared with the Mac's source.
+- **Checks:** 221 logic checks pass. The tools' descriptions and the marketplace are compared with the Mac's source.
 - **The helper and the app** (`--windows-check --only plugin`): the real `cueline-mcp.exe`, spoken to as Claude Code does, with a strip off the screen. All three tools, every refusal (too long, wrong file type, no lines, Ask busy, over 1 MB, Cueline not open), and accents and HTML shown as plain text. Only this user may open the pipe, not over the network. Half a request is given up after 5 s, a second program cannot take the pipe's name, eight calls at once all get an answer, and the helper ends when Claude Code closes it. A new helper takes the place of one that is running.
 - **Real Claude Code 2.1.296** called `strip_status` and `show_on_strip` in the open Cueline, once through a scratch `mcp.json` and once through a scratch copy of the plugin. The app's log shows all four calls.
 - **Install** (`--only plugin-install`) worked in a scratch `CLAUDE_CONFIG_DIR`, from the repo on GitHub, and a second Install did no harm. Nothing was installed in the user's own Claude Code.
 
-**The plugin on `main` does not connect on Windows yet:** its `.mcp.json` names the Mac's folder. A copy with a small launcher (`bin/cueline-mcp` for the Mac, `bin/cueline-mcp.cmd` for Windows) installs and connects here, also from a folder with spaces and `&` in its name. The Mac half was only run with a stand-in helper in Git Bash, not on a Mac.
+- **The shared plugin files** now start a launcher (`bin/cueline-mcp` on the Mac, `bin/cueline-mcp.cmd` on Windows; plugin version 0.1.1). Two fresh clones of the branch, with and without Windows line endings, installed and connected in scratch profiles, and a real session called `strip_status`. A copy in a folder with spaces and `&` in its name works too.
+
+**On `main` the plugin does not connect on Windows until this branch is merged:** there its `.mcp.json` still names the Mac's folder. The Mac's launcher was only run with a stand-in helper in Git Bash, not on a Mac.
 
 Not checked: another Windows account trying the pipe (only its rights were read), Cueline or Claude Code run as administrator, and the changed uninstaller line that removes the helper.
 
 ### By hand
 
 1. Settings, Ask: the Claude plugin row says "Not installed" or "Installed".
-2. Once the shared plugin is changed on `main`: press **Install**, start a new Claude Code session, run `/mcp` (`cueline` is connected), and ask "what is on my Cueline strip".
+2. Once this branch is merged to `main`: press **Install**, start a new Claude Code session, run `/mcp` (`cueline` is connected), and ask "what is on my Cueline strip".
 3. Ask Claude Code to write a short script and put it on the strip.
+4. On a Mac, before merging: with Cueline open, run `claude --plugin-dir claude-plugin` in this branch. `/mcp` should show `cueline` as connected.
 
 ## Ask, the basic part (22 Dec 2026, not released)
 
