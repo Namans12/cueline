@@ -100,7 +100,7 @@ import PresenterCore
         Task {
             let locale = await Self.languages(stored: stored).current
             guard on else { return }
-            await speech.start(locale: locale)
+            await speech.start(locale: locale, paused: pageVoice && !pagePlaying)
         }
     }
 

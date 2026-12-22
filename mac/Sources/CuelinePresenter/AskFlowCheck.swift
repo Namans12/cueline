@@ -177,6 +177,43 @@ import PresenterCore
         expect(prompts.count == 2 && prompts[1].contains("Earlier in this call:\nQ: When does it launch?\nA: The Nimbus Kettle launches")
                && first.contains("answer=\"The Nimbus"), "the second prompt carries the first question and answer")
 
+        print("== 9b. A script loaded while an Ask is answered: the card shows the answer, and the new call holds none of it")
+        ask.scriptLoaded()
+        prompts = []
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "Old client question")
+        ask.handle(["type": "askPress"])
+        ask.scriptLoaded()   // before the answer arrives
+        await answered()
+        expect(prompts.count == 1 && page.lastAsk.contains("answer=\"The Nimbus"), "the answer still shows on the card")
+        expect(ask.memory.exchanges.isEmpty && ask.callLog.isEmpty && ask.history.count == 0 && !ask.streaming && !ask.canEndCall,
+               "memory, the recap's log and history of the new call are empty")
+        page.click("askClose")
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "New client question")
+        ask.handle(["type": "askPress"])
+        await answered()
+        expect(prompts.count == 2 && !prompts[1].contains("Old client") && !prompts[1].contains("Earlier in this call:"),
+               "the new call's first Ask carries nothing of the old call")
+        expect(ask.memory.exchanges.map(\.question) == ["New client question"], "and it is remembered as ever")
+        page.click("askClose")
+
+        print("== 9c. The assistant chosen sets how long an Ask waits")
+        settings.askAssistant = .antigravity
+        ask.handle(["type": "askPress"])
+        await settle()
+        ears.hear(.them, "A slow one")
+        ask.handle(["type": "askPress"])
+        ask.event(.tick(ask.now() + 59))
+        expect(page.lastAsk == "thinking", "Antigravity is still waited for after 59 s")
+        ask.event(.tick(ask.now() + 61))
+        expect(page.lastAsk.hasPrefix("error note=\"No answer in 60 s\""), "and given up after 60 s")
+        page.click("askClose")
+        settings.askAssistant = .claude
+        await settle()
+
         print("== 10. A partial answer that stops is kept, marked as cut off, and remembered so")
         ask.scriptLoaded()
         prompts = []

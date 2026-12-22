@@ -195,7 +195,7 @@ extension AskFlowCheck {
         hear("Can you send the contract today?")
         ask.handle(["type": "askPress"])
         expect(page.lastAsk == "thinking (live)", "one press: thinking")
-        ask.event(.tick(ask.now() + AskFlow.answerLimit + 1))   // as if no answer came in 30 s
+        ask.event(.tick(ask.now() + ask.flow.answerLimit + 1))   // as if no answer came in 30 s
         await settle()
         expect(page.lastAsk.hasPrefix("error note=\"No answer in 30 s\""), "the Ask failed (no answer in 30 s)")
         page.click("askClose")

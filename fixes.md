@@ -14,7 +14,7 @@ How to use it:
 - Hand steps are named like this: "TESTING 13 step 5" means `docs/TESTING.md`, section 13, step 5.
 
 Automated checks, as they stood at the last commit (`9a3070e`). Run them before and after any change:
-- `cd mac && swift run PresenterChecks`: 285 ok.
+- `cd mac && swift run PresenterChecks`: 287 ok.
 - `node --test tests/*.test.js`: 23 files pass.
 - `./mac/build.sh`: builds and signs.
 - The flow check: `CUELINE_CLAUDE=<stand-in script> mac/build/Cueline.app/Contents/MacOS/CuelinePresenter --ask-flow-check` must print "ask-flow-check: all ok". The stand-in script is a few lines of shell. Save it as an executable file anywhere:

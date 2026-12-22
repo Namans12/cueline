@@ -17,12 +17,13 @@
     selected: -1,         // selected cue index, for "start from the selected line"
     timer: { running: false, t: 0, perf0: 0, rate: 1 },
     takes: [], takeN: 0,
-    history: [],          // earlier script texts, for undo after timeline and tap edits
+    history: [],          // earlier scripts, { source, files }, for undo (S.files is replaced, never changed in place)
+    future: [],           // undone scripts, for redo
     picks: {},            // line text -> take n chosen by hand for the final track (0 = none)
     settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false, theme: 'system', keys: true }, store.get('settings', {})),
   };
   let project = null;            // { id, name, named } of the open project; null if the browser cannot save
-  let saveTimer = 0, opening = false, tl = null, paceLive = null, paceShown = '';
+  let saveTimer = 0, pendingSave = null, opening = false, tl = null, paceLive = null, paceShown = '';
   const rec = new C.Recorder();
   const video = $('video');
 
@@ -38,8 +39,18 @@
     scheduleFinal();
   }
 
-  function combineFiles() {
-    useScript(S.files.map(f => f.text).join('\n\n'), { keepFiles: true });
+  /** The user put another script in place of this one (pasted, opened, the example): undo brings this one back. */
+  function replaceScript(text) {
+    if (S.source && text !== S.source) remember();
+    useScript(text);
+  }
+
+  /** Make the script from these files, in this order. */
+  function combineFiles(files) {
+    const text = files.map(f => f.text).join('\n\n');
+    if (S.source && text !== S.source) remember();   // before the list changes: undo brings back both
+    S.files = files;
+    useScript(text, { keepFiles: true });
     renderFiles();
   }
 
@@ -60,7 +71,7 @@
       try { scripts.push({ name: f.name, text: await P.fileToCueline(f) }); }
       catch (e) { errors.push(e.message || String(e)); }
     }
-    if (scripts.length) { S.files = S.files.concat(scripts); combineFiles(); }
+    if (scripts.length) combineFiles(S.files.concat(scripts));
     if (skipped.length) errors.push(`Skipped ${skipped.join(', ')}: not a video or a script.`);
     if (errors.length) status(errors.join(' '), true);
   }
@@ -73,7 +84,7 @@
     video.src = S.video.url;
     $('videoName').textContent = file.name; $('rmVideo').hidden = false;
     document.body.classList.remove('no-video');
-    video.addEventListener('loadedmetadata', () => { renderScript(); }, { once: true });
+    video.addEventListener('loadedmetadata', () => { renderScript(); scheduleFinal(); }, { once: true });
   }
 
   const duration = () => {
@@ -133,9 +144,11 @@
       li.querySelector('span').textContent = f.name;
       const [up, down, rm] = li.querySelectorAll('button');
       up.setAttribute('aria-label', `Move ${f.name} up`); down.setAttribute('aria-label', `Move ${f.name} down`); rm.setAttribute('aria-label', `Remove ${f.name}`);
-      up.onclick = () => { if (i) { [S.files[i - 1], S.files[i]] = [S.files[i], S.files[i - 1]]; combineFiles(); } };
-      down.onclick = () => { if (i < S.files.length - 1) { [S.files[i + 1], S.files[i]] = [S.files[i], S.files[i + 1]]; combineFiles(); } };
-      rm.onclick = () => { S.files.splice(i, 1); S.files.length ? combineFiles() : useScript(''); };
+      const without = () => S.files.filter(x => x !== f);
+      const move = to => { if (to >= 0 && to < S.files.length) { const list = without(); list.splice(to, 0, f); combineFiles(list); } };
+      up.onclick = () => move(i - 1);
+      down.onclick = () => move(i + 1);
+      rm.onclick = () => { const list = without(); list.length ? combineFiles(list) : replaceScript(''); };
       ol.appendChild(li);
     });
   }
@@ -599,7 +612,7 @@
   function describeTakes(choice) {
     let unused = 0;
     for (const tk of S.takes) {
-      const cov = S.cues.map((c, i) => (C.comp.covers(tk, c) ? i : -1)).filter(i => i >= 0);
+      const cov = S.cues.map((c, i) => (C.comp.covers(tk, c, duration()) ? i : -1)).filter(i => i >= 0);
       const span = `${P.fmtTime(tk.from, 0)} to ${P.fmtTime(tk.until, 0)}`;
       tk.el.querySelector('.cover').textContent = !cov.length ? span
         : cov.length === S.cues.length ? `Whole script, ${span}`
@@ -626,11 +639,11 @@
   let finalTimer = 0, finalUrl = null, finalPcm = null, finalRate = 48000;
   const scheduleFinal = () => { clearTimeout(finalTimer); finalTimer = setTimeout(renderFinal, 50); };
   function finalChoice() {
-    const auto = C.comp.defaultChoice(S.cues, S.takes);
+    const auto = C.comp.defaultChoice(S.cues, S.takes, duration());
     return S.cues.map((c, i) => {
       const pick = S.picks[c.text];
       if (pick === 0) return null;                                    // "none" chosen on purpose
-      return pick && S.takes.some(t => t.n === pick && C.comp.covers(t, c)) ? pick : auto[i];
+      return pick && S.takes.some(t => t.n === pick && C.comp.covers(t, c, duration())) ? pick : auto[i];
     });
   }
   function renderFinal() {
@@ -658,7 +671,7 @@
       li.querySelector('.pt').textContent = c.say || c.text;
       const sel = li.querySelector('select');
       sel.setAttribute('aria-label', `Take for line ${i + 1}`);
-      const opts = takes.filter(t => C.comp.covers(t, c)).sort((a, b) => b.n - a.n);
+      const opts = takes.filter(t => C.comp.covers(t, c, duration())).sort((a, b) => b.n - a.n);
       sel.innerHTML = opts.map(t => `<option value="${t.n}">Take ${t.n}</option>`).join('') + '<option value="0">None</option>';
       sel.value = String(choice[i] == null ? 0 : choice[i]);
       sel.onchange = () => { S.picks[c.text] = +sel.value; savePicks(); scheduleFinal(); };
@@ -785,7 +798,7 @@
     $('editText').value = S.source || store.get('source', '') || '';
     $('dlgEdit').showModal();
   }
-  $('dlgEdit').addEventListener('close', () => { if ($('dlgEdit').returnValue === 'apply') useScript($('editText').value); });
+  $('dlgEdit').addEventListener('close', () => { if ($('dlgEdit').returnValue === 'apply') replaceScript($('editText').value); });
 
   // Two prompts: "project" for a coding agent inside the repo (the default), "chat" for a chat AI.
   const AGENT_FIELDS = ['video', 'length', 'file', 'audience', 'tone', 'notes'];   // ids aVideo, aLength, ...
@@ -881,7 +894,7 @@
   $('btnEdit').onclick = $('btnEdit2').onclick = openEditor;
   $('btnAgent').onclick = $('btnAgent2').onclick = openAgent;
   $('btnSettings').onclick = openSettings;
-  $('btnExample').onclick = () => useScript(C.EXAMPLE);
+  $('btnExample').onclick = () => replaceScript(C.EXAMPLE);
   $('btnMic').onclick = openMic;
   $('rmVideo').onclick = () => {
     if (S.mode !== 'idle') return;
@@ -965,7 +978,7 @@
 
   addEventListener('keydown', e => {
     if (document.body.classList.contains('welcoming') || (e.target.closest && e.target.closest('input, textarea, select, dialog, [role=combobox]'))) return;
-    if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) undo();
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) e.shiftKey ? redo() : undo();
     else if (e.metaKey || e.ctrlKey || e.altKey) return;
     else if (S.mode === 'timing' && e.key === ' ') { if (!e.repeat) tap(); }
     else if (S.mode === 'timing' && e.key === 'Backspace') untap();
@@ -978,7 +991,7 @@
     else return;
     e.preventDefault();
   });
-  // ---------- timeline under the video, and undo for edits made there or by tapping ----------
+  // ---------- timeline under the video, and undo and redo for the script ----------
   /** Show line i as selected without the side effects of clicking it. */
   function markSelected(i) {
     S.selected = i;
@@ -986,15 +999,25 @@
     tl.selected(i);
     setButtons();
   }
-  function remember() { S.history.push(S.source); if (S.history.length > 50) S.history.shift(); }
-  function undo() {
-    if (S.mode !== 'idle' || !S.history.length) return;
-    const keep = S.selected;
-    useScript(S.history.pop());
-    if (keep >= 0 && keep < S.cues.length) markSelected(keep);
-    status('Undone.');
-  }
   let lastKeyEdit = { i: -1, t: 0 };
+  function remember() {
+    S.history.push({ source: S.source, files: S.files }); if (S.history.length > 50) S.history.shift();
+    S.future = [];
+    lastKeyEdit = { i: -1, t: 0 };   // the next key press on the timeline is a step of its own
+  }
+  function step(from, to, done) {
+    if (S.mode !== 'idle' || !from.length) return;
+    const keep = S.selected;
+    to.push({ source: S.source, files: S.files });
+    lastKeyEdit = { i: -1, t: 0 };
+    const was = from.pop();
+    S.files = was.files;
+    useScript(was.source, { keepFiles: true });
+    renderFiles();
+    if (keep >= 0 && keep < S.cues.length) markSelected(keep);
+    status(done);
+  }
+  const undo = () => step(S.history, S.future, 'Undone.'), redo = () => step(S.future, S.history, 'Redone.');
   tl = C.timeline.mount($('tl'), {
     cues: () => S.cues, duration, now: currentTime, busy: () => S.mode !== 'idle',
     selectedIndex: () => S.selected,
@@ -1072,13 +1095,24 @@
   }
   function saveProject() {
     if (!project || opening) return;
+    if (pendingSave && pendingSave.pid !== project.id) flushSave();
     clearTimeout(saveTimer);
-    const pid = project.id;
-    saveTimer = setTimeout(() => C.db.patchProject(pid, { source: S.source, files: S.files, name: projectName(), named: !!project.named, lines: S.cues.length }).catch(saveFailed), 300);
+    // What to save is taken now, not when the timer runs: another project may be open by then.
+    pendingSave = { pid: project.id, fields: { source: S.source, files: [...S.files], name: projectName(), named: !!project.named, lines: S.cues.length } };
+    saveTimer = setTimeout(flushSave, 300);
   }
+  /** Save a waiting edit at once: before another project opens, and when the page closes. */
+  function flushSave() {
+    clearTimeout(saveTimer);
+    const p = pendingSave;
+    pendingSave = null;
+    return p ? C.db.patchProject(p.pid, p.fields).catch(saveFailed) : Promise.resolve();
+  }
+  addEventListener('pagehide', flushSave);
 
   async function openProject(pid) {
     if (S.mode !== 'idle') await stop();
+    await flushSave();   // an edit made just before the switch belongs to the project it was made in
     const p = await C.db.getProject(pid);
     if (!p) return false;
     project = { id: p.id, name: p.name || '', named: !!p.named };
@@ -1086,6 +1120,7 @@
     $('takes').innerHTML = ''; S.takes = []; S.takeN = 0; $('takesPanel').hidden = true;
     clearVideo();
     if (p.video) setVideo(p.video instanceof File ? p.video : new File([p.video], p.videoName || 'video.mp4', { type: p.video.type }), { restore: true });
+    S.history = []; S.future = [];   // undo stays within one project
     S.files = p.files || [];
     S.picks = p.picks || {};
     opening = true;
@@ -1127,6 +1162,7 @@
         const commit = async () => {
           if (saved) return; saved = true;
           const name = inp.value.trim();
+          await flushSave();   // a waiting save still has the old name
           await C.db.patchProject(p.id, { name, named: !!name });
           if (project && p.id === project.id) { project.name = name; project.named = !!name; renderScript(); }
           renderProjects();

@@ -112,6 +112,16 @@ func askChecks() {
         precondition(i.handle(.pillClick(2), playbackWasRunning: true) == [.stopListening, .send], "heardAnything is sendable")
     }
 
+    check("each assistant gets its own time limit") {
+        for a in Assistant.allCases {
+            var f = thinking(since: 5)
+            f.answerLimit = Double(a.timeoutSeconds)
+            precondition(f.handle(.tick(4.9 + f.answerLimit), playbackWasRunning: true) == [] && f.state == .thinking(since: 5))
+            precondition(f.handle(.tick(5 + f.answerLimit), playbackWasRunning: true) == [.cancelAnswer])
+            precondition(f.state == .error("No answer in \(a.timeoutSeconds) s"))
+        }
+    }
+
     check("30 s from the send is an error") {
         var f = thinking(since: 5)
         precondition(f.handle(.tick(34.9), playbackWasRunning: true) == [])

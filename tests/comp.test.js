@@ -13,6 +13,17 @@ t('the newest covering take wins; uncovered lines get none', () => {
   assert.deepStrictEqual(defaultChoice(cues, [{ n: 1, from: 0, until: 4.1 }]), [1, null, null]);   // stopped too early for line 2
 });
 
+t('a line that ends with the video is covered by a take that reached the end', () => {
+  const last = [{ start: 1, end: 4 }, { start: 55, end: 60 }];
+  const full = { n: 1, from: 0, until: 60 }, redo = { n: 2, from: 54, until: 59.98 };
+  assert.deepStrictEqual(defaultChoice(last, [full], 60), [1, 1]);
+  assert.deepStrictEqual(defaultChoice(last, [full, redo], 60), [1, 2]);
+  assert.deepStrictEqual(defaultChoice(last, [{ n: 1, from: 0, until: 59.96 }], 59.96), [1, 1]);   // the script rounds the end up
+  assert.deepStrictEqual(defaultChoice(last, [{ n: 1, from: 0, until: 59.5 }], 60), [1, null]);    // stopped mid-line
+  assert.deepStrictEqual(defaultChoice(last, [full], 90), [1, null]);                              // the video goes on: the margin counts
+  assert.deepStrictEqual(defaultChoice([{ start: 58, end: 64 }], [full], 60), [null]);             // the line runs past the video
+});
+
 t('line stretches split halfway through each gap', () => {
   assert.deepStrictEqual(bounds(cues, 7), [0, 2.5, 4.5, 7]);
 });
