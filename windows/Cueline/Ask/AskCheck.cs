@@ -3,35 +3,93 @@ using Cueline.Core;
 
 namespace Cueline.Ask;
 
-/// <summary>`Cueline.exe --ask-check "question" [--model sonnet] [file]`: asks the user's own Claude Code one question,
-/// as Ask would, and prints where it is, its version, the answer and the times. Exits 0 when it answered.</summary>
+/// <summary>`Cueline.exe --ask-check "question" [file] [--model sonnet] [--assistant claude|codex|antigravity] [--save]
+/// [--twice] [--second "question"] [--chat id] [--in-place]`: asks the user's own assistant one question, or two as one
+/// call, as Ask would, and prints the plan, the chat, the answer and the times. Exits 0 when all were answered.</summary>
 static class AskCheck
 {
-    public static int Run(string question, string model, string? outFile)
+    public static int Run(string question, string[] args, string? outFile)
     {
-        var lines = new List<string> { "Cueline ask check (the question goes to Claude through your own Claude Code)" };
-        if (ClaudeCode.Find() is not { } command)
+        string? Value(string flag) => Array.IndexOf(args, flag) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
+        var name = Value("--assistant");
+        var lines = new List<string>();
+        int Report(bool ok) { SelfCheck.Report(lines, outFile); return ok ? 0 : 1; }
+        if ((name is null ? Assistant.Claude : Assistants.Parse(name)) is not { } a)
         {
-            lines.Add("FAIL " + AskFailure.NotInstalled);
-            SelfCheck.Report(lines, outFile);
-            return 1;
+            lines.Add("FAIL --assistant is claude, codex or antigravity");
+            return Report(false);
         }
-        lines.Add("ok   Claude Code: " + string.Join(" ", command));
-        lines.Add("ok   version: " + (ClaudeCode.Version(command) ?? "not given"));
+        lines.Add($"Cueline ask check (the question goes through your own {a.ShortName()})");
+        if (AssistantCli.Find(a) is not { } what)
+        {
+            lines.Add("FAIL " + AskFailure.NotInstalled(a));
+            return Report(false);
+        }
+        lines.Add($"ok   {a.ShortName()}: " + string.Join(" ", what.Command));
+        lines.Add("ok   version: " + (AssistantCli.Version(what) ?? "not given"));
+
+        var settings = new PresenterSettings
+        {
+            AskAssistant = a, AskSaveChats = args.Contains("--save"), AskChatInPlace = args.Contains("--in-place"),
+            AskModel = Value("--model") == ClaudeLaunch.Smarter ? ClaudeLaunch.Smarter : ClaudeLaunch.Faster,
+        };
+        if (Value("--chat") is { } chat) settings.AskChats[a] = new(chat, "", DateTimeOffset.Now, a == Assistant.Claude ? ChatFiles.Folder(chat) : null);
+        var chats = new AskChats(() => settings, Directory.Exists);
+        var memory = new AskMemory();
+        var all = true;
+        string[] questions = args.Contains("--twice") || args.Contains("--second") ? [question, Value("--second") ?? question] : [question];
+        foreach (var q in questions) all &= One(q, settings, chats, memory, lines);
+        if (chats.Current is { } kept) lines.Add("     open later: " + kept.OpenLater(AssistantCli.Folder));
+        return Report(all);
+    }
+
+    static bool One(string question, PresenterSettings settings, AskChats chats, AskMemory memory, List<string> lines)
+    {
+        var plan = chats.Begin();
+        string? excerpt = null;
+        var about = plan.ContinueId is { } id ? (plan.Fork ? "copy of " : "continue ") + id : "new chat";
+        if (plan.ExcerptOf is { } picked)
+        {
+            (var there, excerpt) = ChatFiles.Excerpt(picked);
+            about = $"copy of {picked} as text ({(excerpt is not null ? excerpt.Length + " characters" : there ? "no conversation" : "chat not found")})";
+        }
+        lines.Add($"     plan: {about}, {(plan.Save ? "saved" : "not saved")}{(plan.Name is { } n ? $", named \"{n}\"" : "")}{(plan.Folder is { } f ? ", in " + f : "")}");
         var clock = Stopwatch.StartNew();
         double? first = null;
         var answer = new AskAnswer();
-        var id = answer.Begin();
+        var ask = answer.Begin();
         AskOutcome last = default;
-        ClaudeCode.Run(AskPrompt.User("Them: " + question, ScriptContext.None), model, AskPrompt.Rules, _ => { }, e =>
+        ChildProcess? child = null;
+        var prompt = AskPrompt.User("Them: " + question, ScriptContext.None, plan.IncludeEarlier ? memory.Exchanges : [], excerpt);
+        AssistantCli.Run(new(chats.Assistant, prompt, settings.AskModel, plan, AskPrompt.Rules), c => child = c, e =>
         {
             if (e is ClaudeEvent.Text) first ??= clock.Elapsed.TotalSeconds;
-            if (answer.Take(e, id) is { Kind: not AskOutcomeKind.Ignore } o) last = o;
-        }, ClaudeLaunch.TimeoutSeconds);
+            if (e is ClaudeEvent.Session s) { chats.Reported(s.Id); lines.Add("     chat: " + s.Id); }
+            if (answer.Take(e, ask, chats.Assistant) is not { Kind: not AskOutcomeKind.Ignore } o) return;
+            last = o;
+            if (answer.StoppedToolCall) child?.Kill();
+        });
+        memory.Record(question, last);
+        chats.Finished(last);
         var ok = last.Kind == AskOutcomeKind.Done;
-        lines.Add($"{(ok ? "ok  " : "FAIL")} {(model == ClaudeLaunch.Smarter ? "Smarter" : "Faster")} ({model}): {last.Text}");
-        lines.Add($"     first word {(first is { } f ? $"{f:0.0} s" : "never")}, all of it {clock.Elapsed.TotalSeconds:0.0} s");
+        lines.Add($"{(ok ? "ok  " : "FAIL")} {(settings.AskModel == ClaudeLaunch.Smarter ? "Smarter" : "Faster")}: {last.Text}{(answer.StoppedToolCall ? " (tool call stopped)" : "")}");
+        lines.Add($"     first word {(first is { } t ? $"{t:0.0} s" : "never")}, all of it {clock.Elapsed.TotalSeconds:0.0} s");
+        return ok;
+    }
+
+    /// <summary>`--chat-list-check [file]`: how many chats each assistant lists for Settings. Counts, never titles.</summary>
+    public static int Chats(string? outFile)
+    {
+        var lines = new List<string> { "Cueline chat list check (reads only)" };
+        foreach (var a in Assistants.All)
+        {
+            var clock = Stopwatch.StartNew();
+            var list = ChatFiles.Recent(a);
+            var sorted = list.Zip(list.Skip(1)).All(p => p.First.Updated >= p.Second.Updated);
+            lines.Add($"{a.Name()}: {list.Count} chats, {list.Count(c => c.Folder is not null)} with a folder, {list.Count(c => c.Title == "Untitled chat")} untitled, "
+                + $"newest first {sorted}, {clock.ElapsedMilliseconds} ms");
+        }
         SelfCheck.Report(lines, outFile);
-        return ok ? 0 : 1;
+        return 0;
     }
 }

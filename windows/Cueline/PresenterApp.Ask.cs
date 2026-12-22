@@ -24,6 +24,11 @@ public sealed partial class PresenterApp : IAskHost
     void IAskHost.Resume() => Send("play");
     void IAskHost.EndedByRestart(AskRunningMode was) => voice.AskEndedByRestart(was);
 
+    void IAskHost.ChatChanged() => Changed?.Invoke();
+
+    /// <summary>The file can be up to 4 MB of text, so it is read off the UI thread.</summary>
+    async void IAskHost.ReadChat(string id, Action<string?> then) => then(await Task.Run(() => Cueline.Ask.ChatFiles.Excerpt(id).Text));
+
     IDisposable IAskHost.After(double seconds, Action action)
     {
         var t = new System.Windows.Forms.Timer { Interval = Math.Max(1, (int)(seconds * 1000)) };

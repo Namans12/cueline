@@ -3,32 +3,52 @@ using Cueline.Core;
 
 namespace Cueline;
 
-/// <summary>The Ask section of the Settings window (SettingsAsk.swift): whether Claude Code is there and signed in, what
-/// Ask hears, how smart the answers are, and what is sent. Hearing goes the same way as the strip's hear pill and the
-/// tray, so all three stay in step.</summary>
+/// <summary>The Ask section of the Settings window (SettingsAsk.swift): which assistant answers, whether it is there and
+/// signed in, what Ask hears, how smart the answers are, and what is sent. Hearing goes the same way as the strip's hear
+/// pill and the tray, so all three stay in step.</summary>
 sealed partial class SettingsWindow
 {
-    readonly Label askStatus = new() { AutoSize = true, MaximumSize = new Size(340, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 4, 3, 6), UseMnemonic = false };
+    readonly ComboBox assistant = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 220 };
+    readonly Label askStatus = Status(), sentNote = Status();
     readonly RadioButton hearCaller = new() { AutoSize = true, Text = "Caller only", Margin = new Padding(3, 4, 14, 4) };
     readonly RadioButton hearBoth = new() { AutoSize = true, Text = "Caller and me", Margin = new Padding(3, 4, 3, 4) };
     readonly RadioButton answerFaster = new() { AutoSize = true, Text = "Faster", Margin = new Padding(3, 4, 14, 4) };
     readonly RadioButton answerSmarter = new() { AutoSize = true, Text = "Smarter", Margin = new Padding(3, 4, 3, 4) };
     Button? connect;
-    bool lookedForClaude;
+    /// <summary>Which look-up or connection check the status line waits for: an older one's answer is not shown.</summary>
+    int asking;
+    ChildProcess? checking;
+    /// <summary>The assistant the page shows, and the ones already found.</summary>
+    Assistant shownAssistant;
+    readonly HashSet<Assistant> foundAssistants = [];
+
+    /// <summary>A line of grey text that changes.</summary>
+    static Label Status() => new() { AutoSize = true, MaximumSize = new Size(340, 0), ForeColor = SystemColors.GrayText, Margin = new Padding(3, 4, 3, 6), UseMnemonic = false };
+
+    /// <summary>What is sent, in the chosen assistant's name.</summary>
+    static string SentNote(Assistant a) => "When you press Ask, the words heard and the nearby lines of your script are sent to " + a switch
+    {
+        Assistant.Codex => "Codex, through your own ChatGPT login",
+        Assistant.Antigravity => "Antigravity, through your own Google login",
+        _ => "Claude, through your own Claude Code",
+    } + ". Audio never leaves this PC.";
 
     void BuildAsk()
     {
         Section("Ask");
+        assistant.Items.AddRange([.. Assistants.All.Select(a => a.DisplayName())]);
+        assistant.SelectedIndexChanged += AssistantChosen;
+        Row("Assistant", assistant);
         connect = MakeButton("Check connection", CheckConnection);
-        Row("Claude Code", connect);
-        askStatus.Text = "Looking for Claude Code...";
+        Row("", connect);
         Row("", askStatus);
         foreach (var b in new[] { hearCaller, hearBoth }) b.CheckedChanged += HearingChosen;
         foreach (var b in new[] { answerFaster, answerSmarter }) b.CheckedChanged += AnswersChosen;
         Row("Hears", Line(hearCaller, hearBoth));
         Note("With the mic icon, Bluetooth earbuds switch to call quality while Ask listens.");
         Row("Answers", Line(answerFaster, answerSmarter));
-        Note("When you press Ask, the words heard and the nearby lines of your script are sent to Claude, through your own Claude Code. Audio never leaves this PC.");
+        Row("", sentNote);
+        ShowAssistant();
     }
 
     void SyncAsk()
@@ -36,6 +56,28 @@ sealed partial class SettingsWindow
         var s = app.Settings;
         (s.AskHearing == Hearing.Caller ? hearCaller : hearBoth).Checked = true;
         (s.AskModel == ClaudeLaunch.Smarter ? answerSmarter : answerFaster).Checked = true;
+        SyncChats();
+    }
+
+    void ShowAssistant()
+    {
+        shownAssistant = app.Settings.AskAssistant;
+        assistant.SelectedIndex = Assistants.All.ToList().IndexOf(shownAssistant);
+        askStatus.Text = $"Looking for {shownAssistant.ShortName()}...";
+        sentNote.Text = SentNote(shownAssistant);
+    }
+
+    void AssistantChosen(object? sender, EventArgs e)
+    {
+        if (syncing || assistant.SelectedIndex < 0 || Assistants.All[assistant.SelectedIndex] is var a && a == app.Settings.AskAssistant) return;
+        StopCheck();
+        foundAssistants.Clear();
+        var s = app.Settings.Clone();
+        s.AskAssistant = Assistants.All[assistant.SelectedIndex];
+        app.Apply(s);
+        ShowAssistant();
+        LookForAssistant();
+        LoadChats();
     }
 
     void HearingChosen(object? sender, EventArgs e)
@@ -51,34 +93,51 @@ sealed partial class SettingsWindow
         app.Apply(s);
     }
 
-    /// <summary>Says whether Claude Code is installed, without sending anything. Each time Settings opens, until it is.</summary>
-    async void LookForClaude()
+    /// <summary>Says whether the assistant is installed, without sending anything. Each time Settings opens, until it is.</summary>
+    async void LookForAssistant()
     {
-        if (lookedForClaude || connect is not { Enabled: true }) return;
-        lookedForClaude = true;
-        var (found, version) = await Task.Run(() => ClaudeCode.Find(again: true) is { } c ? (true, ClaudeCode.Version(c)) : (false, null));
-        if (!found) lookedForClaude = false;
-        if (IsDisposed || !connect.Enabled) return;   // a connection check has started meanwhile
-        askStatus.Text = found ? $"{Named(version)} found. Press Check connection to check it." : AskFailure.NotInstalled;
+        var a = app.Settings.AskAssistant;
+        if (foundAssistants.Contains(a) || connect is not { Enabled: true }) return;
+        var mine = ++asking;
+        var (found, version) = await Task.Run(() => AssistantCli.Find(a, again: true) is { } f ? (true, AssistantCli.Version(f)) : (false, null));
+        if (IsDisposed || mine != asking) return;   // another assistant, or a connection check, has started meanwhile
+        if (found) foundAssistants.Add(a);
+        askStatus.Text = found ? $"{Named(a, version)} found. Press Check connection to check it." : AskFailure.NotInstalled(a);
     }
 
-    static string Named(string? version) => version is null ? "Claude Code" : "Claude Code " + version;
+    static string Named(Assistant a, string? version) => version is null ? a.ShortName() : a.ShortName() + " " + version;
 
     /// <summary>One tiny question with the Faster model, in a run of its own, so a live Ask is never stopped by it.</summary>
     async void CheckConnection()
     {
+        var a = app.Settings.AskAssistant;
+        var mine = ++asking;
         connect!.Enabled = false;
         askStatus.Text = "Checking...";
         var text = await Task.Run(() =>
         {
             string? failure = null;
-            ClaudeCode.Find(again: true);
-            ClaudeCode.Run("Reply with the single word OK", ClaudeLaunch.Faster, AskPrompt.Rules, _ => { },
-                e => { if (e is ClaudeEvent.Failed f) failure = f.Message; }, ClaudeLaunch.TimeoutSeconds);
-            return failure ?? $"Connected ({Named(ClaudeCode.Find() is { } c ? ClaudeCode.Version(c) : null)})";
+            AssistantCli.Find(a, again: true);
+            AssistantCli.Run(AssistantCli.Test(a), c => { checking = c; if (mine != asking) c.Kill(); },
+                e => { if (e is ClaudeEvent.Failed f) failure = f.Message; });
+            if (failure is not null || mine != asking) return failure ?? "";
+            return $"Connected ({Named(a, AssistantCli.Find(a) is { } f ? AssistantCli.Version(f) : null)})"
+                + (a == Assistant.Antigravity ? ". The check made a short chat in Antigravity." : "");   // it keeps every chat
         });
-        if (IsDisposed) return;
+        if (IsDisposed || mine != asking) return;
+        checking = null;
         askStatus.Text = text;
         connect.Enabled = true;
+    }
+
+    /// <summary>Settings closes, or another assistant is chosen: a check still running is ended, not left to finish unseen.</summary>
+    void StopCheck()
+    {
+        asking++;
+        if (connect is not { Enabled: false }) return;
+        checking?.Kill();
+        checking = null;
+        connect.Enabled = true;
+        askStatus.Text = "The check was stopped.";
     }
 }

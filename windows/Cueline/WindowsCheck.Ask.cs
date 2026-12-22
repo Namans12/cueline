@@ -21,7 +21,7 @@ static partial class WindowsCheck
         public void SetHearing(Hearing h) { }
         public AskTranscript Stop() { Listening = false; return heard; }
         public void Hear(string them) { heard.Update(Speaker.Them, them, 1); Updated?.Invoke(heard); }
-        public void Ask(string user, string model, string rules, Action<ClaudeEvent> events) => (Prompt, Answer) = (user, events);
+        public void Ask(AssistantAsk ask, Action<ClaudeEvent> events) => (Prompt, Answer) = (ask.User, events);
         public void Cancel() => Answer = null;
     }
 

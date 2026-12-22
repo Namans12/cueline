@@ -42,8 +42,8 @@ static partial class SelfCheck
         items.Add(new("settings: reset keys to defaults", YesNo(reset), reset));
     }
 
-    /// <summary>`Cueline.exe --settings-snapshot file.png`: draws the Settings window's two pages (never shown) into file.png and file.ask.png, with
-    /// the stored settings, which are never written.</summary>
+    /// <summary>`Cueline.exe --settings-snapshot file.png`: draws the Settings window's pages (never shown) into file.png,
+    /// file.ask.png and file.plugins.png, with the stored settings, which are never written.</summary>
     public static int SettingsSnapshot(string file)
     {
         var parts = PresenterParts.Default with { HotKeys = _ => new NoHotKeys() };
@@ -51,11 +51,11 @@ static partial class SelfCheck
         using var w = new SettingsWindow(app) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-32000, -32000) };
         w.Show();   // off every screen and not activated, so its controls exist to be drawn
         var lines = new List<string>();
-        foreach (var ask in new[] { false, true })
+        foreach (var (page, part) in new[] { (SettingsWindow.StripPage, ""), (SettingsWindow.AskPage, ".ask"), (SettingsWindow.PluginsPage, ".plugins") })
         {
-            w.ShowPage(ask);
+            w.ShowPage(page);
             Application.DoEvents();
-            var to = ask ? Path.ChangeExtension(file, ".ask" + Path.GetExtension(file)) : file;
+            var to = part.Length > 0 ? Path.ChangeExtension(file, part + Path.GetExtension(file)) : file;
             using var bmp = new Bitmap(w.Width, w.Height);
             w.DrawToBitmap(bmp, new Rectangle(Point.Empty, w.Size));
             bmp.Save(to, System.Drawing.Imaging.ImageFormat.Png);

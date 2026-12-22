@@ -84,7 +84,7 @@ public sealed record PresenterParts(
         app => new SettingsWindow(app),
         fire => new HotKeys(fire),
         () => new Ask.AskListener(),
-        () => new Ask.ClaudeRunner(SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()));
+        () => new Ask.AssistantRunner(SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()));
 }
 
 /// <summary>Until speech is built: Follow my voice says so in the pill and the strip stays in steady pace.</summary>

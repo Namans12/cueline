@@ -24,8 +24,8 @@ static class Program
         CaptureGuard.ShowInCapture = args.Contains("--show-in-capture");
         ErrorReporting.OptOut();   // first: every mode loads the settings, which hold the script
 
-        var with = Array.IndexOf(args, "--with");   // the checks only: a stand-in for Claude Code
-        if (with >= 0 && with + 1 < args.Length && args.Any(a => a is "--ask-check" or "--windows-check")) Ask.ClaudeCode.Instead = args[with + 1];
+        var with = Array.IndexOf(args, "--with");   // the checks only: a stand-in for the assistant
+        if (with >= 0 && with + 1 < args.Length && args.Any(a => a is "--ask-check" or "--windows-check")) Ask.AssistantCli.Instead = args[with + 1];
 
         var snap = Array.IndexOf(args, "--settings-snapshot");
         if (snap >= 0 && snap + 1 < args.Length) return RunLoop(() => Task.FromResult(SelfCheck.SettingsSnapshot(args[snap + 1])));
@@ -41,11 +41,8 @@ static class Program
             return RunLoop(() => WindowsCheck.RunAsync(windows + 1 < args.Length && !args[windows + 1].StartsWith("--") ? args[windows + 1] : null, args));
         var ask = Array.IndexOf(args, "--ask-check");
         if (ask >= 0 && ask + 1 < args.Length)
-        {
-            var model = Array.IndexOf(args, "--model");
-            return Ask.AskCheck.Run(args[ask + 1], model >= 0 && model + 1 < args.Length && args[model + 1] == ClaudeLaunch.Smarter ? ClaudeLaunch.Smarter : ClaudeLaunch.Faster,
-                ask + 2 < args.Length && !args[ask + 2].StartsWith("--") ? args[ask + 2] : null);
-        }
+            return Ask.AskCheck.Run(args[ask + 1], args, ask + 2 < args.Length && !args[ask + 2].StartsWith("--") ? args[ask + 2] : null);
+        if (args.Contains("--chat-list-check")) return Ask.AskCheck.Chats(args.SkipWhile(a => a != "--chat-list-check").Skip(1).FirstOrDefault(a => !a.StartsWith("--")));
         var hear = Array.IndexOf(args, "--hear-check");
         if (hear >= 0)
             return RunLoop(() => Ask.HearCheck.RunAsync(hear + 1 < args.Length && !args[hear + 1].StartsWith("--") ? args[hear + 1] : null, args));
