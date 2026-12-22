@@ -1,0 +1,62 @@
+using Cueline.Core;
+using Microsoft.Web.WebView2.Core;
+
+namespace Cueline;
+
+/// <summary>The windows check's choices items, in the real page: a script chosen while the page is starting or
+/// restarting is the one that shows, and a click on the strip's look pill switches the look, in the page, the
+/// settings and the open Settings window. Off every screen, settings never written.</summary>
+static partial class WindowsCheck
+{
+    const string Chosen = "# Chosen\nThe chosen script.\nIts second line.\n";
+
+    static async Task CheckChoices(List<Item> items)
+    {
+        using var s = await TestStrip.Start();
+        s.App.Load("chosen at start.md", Chosen);   // the page has not even loaded its sample yet
+        items.Add(new("a script chosen while the strip starts is the one that shows", await Shown(s, "chosen at start.md", "Chosen"), Ok(s, "chosen at start.md")));
+
+        s.Kill(CoreWebView2ProcessKind.Renderer);
+        await Until(() => s.App.Session.Phase == PagePhase.WaitingForSample, 5000);
+        s.App.Load("first.md", "# First\nNot this one.\n");
+        s.App.Load("chosen at restart.md", Chosen);
+        items.Add(new("a script chosen while the strip restarts is the one that shows, the newest if there are two",
+            await Shown(s, "chosen at restart.md", "Chosen"), Ok(s, "chosen at restart.md")));
+
+        var generation = s.App.Session.Generation;
+        s.App.Load("a.md", "# A\nFirst.\n");
+        s.App.Load("b.md", Chosen);
+        var both = await Shown(s, "b.md", "Chosen");
+        await Pump(500);
+        items.Add(new("two scripts chosen at once: the second one shows, without a restart", both,
+            Ok(s, "b.md") && s.App.Session.Generation == generation));
+
+        using var window = new SettingsWindow(s.App) { Quiet = true };
+        window.CreateControl();
+        var results = new List<string>();
+        var ok = true;
+        foreach (var want in new[] { "glass", "paper" })
+        {
+            await Page(s, "(()=>{const r=document.querySelector('[data-act=look]').getBoundingClientRect();presenter.clickAt(r.x+r.width/2,r.y+r.height/2)})()");
+            await Until(() => s.App.Settings.Theme == want, 3000);
+            await Pump(200);
+            var page = await Page(s, "document.documentElement.dataset.theme");
+            results.Add($"settings={s.App.Settings.Theme} page={page} Settings window={window.LookShown}");
+            ok &= s.App.Settings.Theme == want && page == $"\"{want}\"" && window.LookShown == (want == "glass" ? "Glass 85%" : "Paper 97%");
+        }
+        items.Add(new("a click on the strip's look pill switches Paper and Glass, and Settings follows", string.Join("; ", results), ok));
+    }
+
+    static bool Ok(TestStrip s, string name) =>
+        s.App.Settings.LastScript?.Name == name && s.App.Settings.Recents.FirstOrDefault()?.Name == name && s.App.StripUsable;
+
+    /// <summary>Waits until the script is recorded, then gives what the page shows.</summary>
+    static async Task<string> Shown(TestStrip s, string name, string title)
+    {
+        await Until(() => Ok(s, name), 30000);
+        await Pump(300);
+        return $"recorded={s.App.Settings.LastScript?.Name}, the page shows {await Page(s, "document.getElementById('strip').innerText.replace(/\\s+/g,' ').slice(0,90)")} ({title})";
+    }
+
+    static Task<string> Page(TestStrip s, string js) => s.App.Web.Core!.ExecuteScriptAsync(js);
+}

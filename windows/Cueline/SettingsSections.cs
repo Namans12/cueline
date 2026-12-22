@@ -123,10 +123,11 @@ sealed partial class SettingsWindow
     {
         var s = app.Settings;
         Section("Look");
-        look.Items.AddRange(["Cueline paper", "Glass"]);
+        look.Items.AddRange(["Paper", "Glass"]);
         look.SelectedIndex = s.Theme == "glass" ? 1 : 0;
         look.SelectedIndexChanged += (_, _) =>
         {
+            if (syncing) return;
             var cur = app.Settings.Clone();
             cur.Theme = look.SelectedIndex == 1 ? "glass" : "paper";
             app.Apply(cur);
@@ -139,6 +140,16 @@ sealed partial class SettingsWindow
         Row("Text size", Slider("size", (int)PresenterSettings.TextSizeMin, (int)PresenterSettings.TextSizeMax,
             (int)Math.Round(s.TextSize), v => $"{v} pt", (v, st) => st.TextSize = v));
     }
+
+    /// <summary>The strip's look pill switches the look too: show the one in use and its opacity.</summary>
+    void SyncLook()
+    {
+        look.SelectedIndex = app.Settings.Theme == "glass" ? 1 : 0;
+        SetSlider("opacity", (int)Math.Round(app.Settings.LookOpacity * 100));
+    }
+
+    /// <summary>The look and opacity on show (for the windows check).</summary>
+    internal string LookShown => $"{look.SelectedItem} {sliders["opacity"].Value.Text}";
 
     /// <summary>A slider with its value beside it. Moving it applies the change at once, through PresenterApp.Apply
     /// (which clamps and saves).</summary>
@@ -166,9 +177,10 @@ sealed partial class SettingsWindow
     void SetSlider(string id, int value)
     {
         var (bar, label, format) = sliders[id];
+        var was = syncing;   // SyncState may be under way
         syncing = true;
         try { bar.Value = Math.Clamp(value, bar.Minimum, bar.Maximum); }
-        finally { syncing = false; }
+        finally { syncing = was; }
         label.Text = format(bar.Value);
     }
 

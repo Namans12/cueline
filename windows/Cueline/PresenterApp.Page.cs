@@ -16,6 +16,7 @@ public sealed partial class PresenterApp
                 case PageCommand.Configure:
                     ApplyLook();
                     ConfigurePage();
+                    ShowEarlyStatus();
                     break;
                 case PageCommand.VoicePageStarted:
                     voice.PageStarted();
@@ -44,6 +45,11 @@ public sealed partial class PresenterApp
                     break;
                 case PageCommand.OpenSettings:
                     OpenSettings();   // a click on the strip's logo or wordmark
+                    break;
+                case PageCommand.SwitchLook:
+                    var look = settings.Clone();   // a click on the strip's look pill; Settings follows through Changed
+                    look.SwitchLook();
+                    Apply(look);
                     break;
                 case PageCommand.ReadDrop d:
                     ReadDrop(d.Name);

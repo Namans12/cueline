@@ -10,6 +10,8 @@ static class PageChecks
 {
     static PageSession Session(PresenterSettings s) => new(() => s);
 
+    const string Loaded = """{"type":"loaded"}""";
+
     public static void Run()
     {
         Check("the page's first load is its sample, then the stored script comes back and is restored", () =>
@@ -125,6 +127,96 @@ static class PageChecks
             Equal<C[]>([new C.Reload()], page.Died(110).ToArray());
             Equal<C[]>([new C.Reload()], page.Died(120).ToArray());
             Equal<C[]>([new C.GiveUp("its web content stopped 3 times within a minute")], page.Died(130).ToArray());
+        });
+
+        Check("a script chosen before the page is ready is loaded instead of the stored one", () =>
+        {
+            var s = new PresenterSettings { LastScript = new LastScript("old.md", "old", 4) };
+            var page = Session(s);
+            page.Load("first.md", "first");
+            page.Load("new.md", "new");
+            Equal(new C.LoadScript("new.md", "new"), page.Message(Loaded).OfType<C.LoadScript>().SingleOrDefault());
+            Expect(page.Message(Loaded).Contains(new C.Save()), "and recorded");
+            Equal(new LastScript("new.md", "new", 0), s.LastScript);
+            Expect(page.TrustPositions);
+        });
+
+        Check("a script chosen while the stored one is coming back wins", () =>
+        {
+            var s = new PresenterSettings { LastScript = new LastScript("old.md", "old", 4) };
+            var page = Session(s);
+            page.Message(Loaded);
+            var sent = page.Load("new.md", "new").Concat(page.Message(Loaded)).ToArray();
+            Equal(1, sent.Count(c => c is C.LoadScript { Name: "new.md" }));
+            Equal(0, sent.Count(c => c is C.Restore), "the old line is not restored into the new script");
+            page.Message(Loaded);
+            Equal("new.md", s.LastScript!.Name);
+            Expect(page.Phase == PagePhase.Live && page.TrustPositions);
+        });
+
+        Check("a script chosen just before or after the page stops is loaded once it is back", () =>
+        {
+            foreach (var before in new[] { true, false })
+            {
+                var s = new PresenterSettings { LastScript = new LastScript("old.md", "old", 4) };
+                var page = Session(s);
+                page.Message(Loaded);
+                page.Message(Loaded);
+                page.RestoreDone(page.Generation);
+                if (before) page.Load("new.md", "new");
+                page.Died(1);
+                if (!before) page.Load("new.md", "new");
+                Equal(new C.LoadScript("new.md", "new"), page.Message(Loaded).OfType<C.LoadScript>().Single(), $"before: {before}");
+                page.Message(Loaded);
+                Equal("new.md", s.LastScript!.Name);
+            }
+        });
+
+        Check("two scripts chosen one after the other: the second one wins, and the page is not started again", () =>
+        {
+            var s = new PresenterSettings();
+            var page = Session(s);
+            page.Message(Loaded);
+            var gen = page.Generation;
+            var sent = page.Load("a.md", "a").Concat(page.Load("b.md", "b")).ToList();
+            for (var i = 0; i < sent.Count(c => c is C.LoadScript) && i < 5; i++) sent.AddRange(page.Message(Loaded));
+            Equal("b.md", sent.OfType<C.LoadScript>().Last().Name);
+            Equal("b.md", s.LastScript!.Name);
+            Equal(gen, page.Generation, "not taken for a page that started again");
+        });
+
+        Check("a script chosen at start that cannot be used says why, and the stored one comes back", () =>
+        {
+            var s = new PresenterSettings { LastScript = new LastScript("old.md", "old", 4) };
+            var page = Session(s);
+            page.Load("bad.md", "bad");
+            page.Message(Loaded);
+            Equal<C[]>([new C.LoadScript("old.md", "old"), new C.SetStatus("Bad.")],
+                       page.Message("""{"type":"error","message":"Bad."}""").ToArray());
+            Equal<C[]>([new C.Restore(4, 1, page.Generation)], page.Message(Loaded).ToArray());
+            var early = Session(s);
+            early.Load("new.md", "new");
+            Equal<C[]>([new C.SetStatus("Bad.")], early.Message("""{"type":"error","message":"Bad."}""").ToArray(), "before the page is ready");
+            Equal(PagePhase.WaitingForSample, early.Phase);
+        });
+
+        Check("a script that stops the page is tried once more, then the stored one comes back", () =>
+        {
+            var s = new PresenterSettings { LastScript = new LastScript("old.md", "old", 4) };
+            var page = Session(s);
+            page.Load("bad.md", "bad");
+            Equal("bad.md", page.Message(Loaded).OfType<C.LoadScript>().Single().Name);
+            page.Died(1);
+            Equal("bad.md", page.Message(Loaded).OfType<C.LoadScript>().Single().Name);
+            page.Died(2);
+            Equal("old.md", page.Message(Loaded).OfType<C.LoadScript>().Single().Name);
+        });
+
+        Check("a click on the strip's look pill reaches the app", () =>
+        {
+            var page = Session(new PresenterSettings());
+            page.Message(Loaded);
+            Equal<C[]>([new C.SwitchLook()], page.Message("""{"type":"switchLook"}""").ToArray());
         });
 
         Check("errors, drops, settings and logs from the page", () =>
