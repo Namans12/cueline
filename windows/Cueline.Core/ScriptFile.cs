@@ -24,10 +24,10 @@ public static class ScriptFile
     public const string UnreadableMessage = "That file could not be read. Try saving it as .docx or .txt.";
     public const string NotTextMessage = "That file could not be read as text.";
     public const string OpenFailedMessage = "That file could not be opened.";
-    public const string InUseMessage = "Another app has that file locked. Close it there (for example in Word), then open it again.";
-    public const string TooBigMessage = "That file is too big for a script. Cueline opens scripts of up to 1 million characters.";
+    // The strip cuts a message at its width, about 60 characters at the usual size: the ones below fit.
+    public const string InUseMessage = "That file is locked. Close it in Word, then try again.";
+    public const string TooBigMessage = "Too big for a script. The limit is 1 million characters.";
 
-    public const string PasteTooBigMessage = "That text is too long for a script. Cueline takes scripts of up to 1 million characters.";
 
     /// <summary>The longest script, about 18 hours of speech. The page takes about a quarter of a second to load
     /// this much, but 7 seconds for 5 million.</summary>

@@ -9,7 +9,7 @@ public static class SettingsFile
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Cueline", "settings.json");
 
     /// <summary>For the user, when the file was there but could not be used.</summary>
-    public const string NotReadMessage = "Your saved settings could not be read, so Cueline started fresh. The old file is kept.";
+    public const string NotReadMessage = "Settings could not be read. The old file is kept.";
 
     /// <summary>Files that were there but could not be used: the first Save keeps the old one as .bad.</summary>
     static readonly HashSet<string> unusable = [];

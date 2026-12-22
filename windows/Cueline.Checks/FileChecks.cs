@@ -143,8 +143,10 @@ static class FileChecks
 
         Check("script file messages are plain", () =>
         {
-            foreach (var m in new[] { ScriptFile.TypesMessage, ScriptFile.UnreadableMessage, ScriptFile.NotTextMessage, ScriptFile.DocMessage, ScriptFile.DropUnreadableMessage, ScriptFile.OpenFailedMessage, ScriptFile.InUseMessage, ScriptFile.TooBigMessage, ScriptFile.PasteTooBigMessage, SettingsFile.NotReadMessage })
+            foreach (var m in new[] { ScriptFile.TypesMessage, ScriptFile.UnreadableMessage, ScriptFile.NotTextMessage, ScriptFile.DocMessage, ScriptFile.DropUnreadableMessage, ScriptFile.OpenFailedMessage, ScriptFile.InUseMessage, ScriptFile.TooBigMessage, SettingsFile.NotReadMessage })
                 NoDashes(m);
+            foreach (var m in new[] { ScriptFile.InUseMessage, ScriptFile.TooBigMessage, SettingsFile.NotReadMessage, VoiceStatus.SpeechMissing.Message })
+                Expect(m.Length <= 60, $"the strip would cut \"{m}\"");
         });
     }
 }

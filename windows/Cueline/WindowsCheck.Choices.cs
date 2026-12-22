@@ -4,7 +4,7 @@ using Microsoft.Web.WebView2.Core;
 namespace Cueline;
 
 /// <summary>The windows check's choices items, in the real page: a script chosen while the page is starting or
-/// restarting is the one that shows, and a click on the strip's look pill switches the look, in the page, the
+/// restarting is the one that shows, a locked file says so, and a click on the strip's look pill switches the look, in the page, the
 /// settings and the open Settings window. Off every screen, settings never written.</summary>
 static partial class WindowsCheck
 {
@@ -30,6 +30,19 @@ static partial class WindowsCheck
         await Pump(500);
         items.Add(new("two scripts chosen at once: the second one shows, without a restart", both,
             Ok(s, "b.md") && s.App.Session.Generation == generation));
+
+        var path = Path.Combine(Path.GetTempPath(), $"cueline-check-{Environment.ProcessId}.txt");
+        try
+        {
+            using var locked = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            var w = s.App.Window;
+            w.SetFrame(new Rectangle(-32000, -32000, (int)(Geometry.DefaultWidth * w.DpiScale), (int)(200 * w.DpiScale)));
+            s.App.LoadFile(path);   // as a drop does (the Open dialog refuses such a file itself)
+            await Pump(300);
+            var pill = await Page(s, "(e=>e.scrollWidth<=e.clientWidth?e.innerText:'cut: '+e.innerText)(document.querySelector('[data-act=toggle]'))");
+            items.Add(new("a file another app has locked: the strip says to close it, and the message fits", pill, pill == $"\"{ScriptFile.InUseMessage}\""));
+        }
+        finally { File.Delete(path); }
 
         using var window = new SettingsWindow(s.App) { Quiet = true };
         window.CreateControl();

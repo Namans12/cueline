@@ -1,5 +1,39 @@
 # Cueline for Windows: verification
 
+## 0.2.3 (22 Dec 2026)
+
+Branch `fix/windows-0.2.3`, on the same PC as below: Windows 11 Home build 26320, WebView2 Runtime 160.0.4443.27, .NET 8 SDK 8.0.319, two monitors (250% and 150%), built-in Realtek microphone array. The 0.1.0 results further down still stand except where this section says otherwise; they were not all run again.
+
+Automated: all 24 Node test files pass; `build.ps1` gives 0 warnings, `checks: 137 ok, 0 failed, 0 skipped` and `self-check: all required items ok`; `--windows-check` passes in every part, including the new `choices` part.
+
+Each bug was confirmed before it was fixed:
+
+| Bug | How it was confirmed | How the fix was checked |
+|---|---|---|
+| A script open in Word did not load (`.docx`, `.txt`, `.rtf`) | Real Word, a document with unsaved edits: "used by another process" | The app loaded that document while Word had it open. A file locked completely says to close it (`--windows-check`); in the Open dialog Windows itself says "This file is in use" |
+| Windows-1252 text lost curly quotes and dashes | Failing check | Check, and a 1252 `.txt` on the strip shows them |
+| A speech model that cannot be loaded ended Cueline | Vosk returns an empty object without an error; using it stops the process. Same for a path outside the ANSI code page and for a damaged graph file | `--speech-check` in a folder named in Cyrillic and Japanese loads the model; with `final.mdl` or `HCLr.fst` damaged it gives the message |
+| Deeply nested RTF overflowed the stack | The check program itself crashed | Refused over 100 levels; 60 levels read as before |
+| A locked or damaged `settings.json` was replaced by defaults | Failing checks | Checks: tried again while locked, kept as `settings.json.bad`, flushed to disk. With a damaged file the strip says so and the old file is kept |
+| A script chosen while the page starts or restarts was dropped | Failing checks | Checks, and `--windows-check` in the real page. Two scripts chosen quickly no longer restart the page |
+| The strip's size ignored a new display scale | Read in code | Checks, and a frame saved as 800 x 250 at 100% opened as 2000 x 625 on the 250% monitor |
+| Tracked moves appeared twice | A move made by real Word has the text in `w:moveFrom` and `w:moveTo` | Check with the same XML |
+| No size limit on scripts | Failing checks | 1 million characters, also for a `.docx` that unpacks to 300 MB and for pasted text (paste read in code only) |
+| Uninstall, then No, still closed Cueline | A throwaway installer with the old code | The same installer with the new code: No leaves it running, Yes closes it. The real installer was not run |
+| The look pill did nothing | Failing check | `--windows-check`: a click switches Paper and Glass in the page, the settings and the open Settings window |
+
+Also found and fixed: half a surrogate pair in `settings.json` stopped Cueline from starting.
+
+The Mac changes in Part 1 of `windows_prompt.md`:
+
+- `984aa01` (Settings drop-downs hidden from capture): Windows already did this. `--windows-check --only capture` shows 0x11 on every window at first show, drop-down lists, menus and tooltips included.
+- `182971d` (look pill, "Paper", drop-downs open downward): the pill works, Settings follows it and says Paper. Windows drop-downs already open below their box when there is room.
+- `b8d7466` (Glass fades evenly): the formula is ported and checked, but Windows draws no blur behind Glass, so only the page's own tint applies. Not compared by eye.
+
+On screen, with the published app: a recording of the strip's area (Desktop Duplication, as screen recorders use) shows only the plain window behind it; with `--show-in-capture` the strip is there. A `.docx` and a `.txt` were loaded through Settings, Open Script. Follow my voice went from line 1 to line 3 while the PC's own voice read the first two lines through the speakers. The speech harness (`--engine app`) was run again on all three scripts: no wrong jumps; the next line came up +0.13 s to +0.20 s after the last word (median), worst +0.32 s.
+
+## 0.1.0 (1 Dec 2026)
+
 Checked on 1 Dec 2026 on one PC: Windows 11 Home, build 26320 (version 26H2), x64, WebView2 Runtime 159.0.4402.13, .NET 8 SDK 8.0.319, two monitors (250% and 150% scaling), built-in Realtek microphone array. Branch `feat/presenter-windows`.
 
 Result for each check from section 5 of `windows_handoff.md`: **pass**, **fail**, **partly** (some of it checked, the rest listed for a hand check) or **not run**. Nothing below failed.
@@ -198,6 +232,17 @@ No Arm64 build: the Vosk package has no Windows Arm64 library.
 - **Settings file** is `%APPDATA%\Cueline\settings.json` with the Mac's field names; key strings are Windows ones (`ctrl+alt+space`), and the frame is in Windows screen coordinates, so a Mac file does not carry over keys or position.
 
 ## Still to check by hand
+
+New in 0.2.3:
+
+- **Word.** Open a script in Word, type something, leave it open, then drop the file on the strip. It should load as last saved.
+- **Look pill.** Click the half-filled circle on the strip, with Settings open and closed. The strip should switch between Paper and Glass at each one's own opacity, and not pause or play.
+- **Glass.** In Settings, move Glass from 85% down to 10%. The screen behind should show more and more, evenly.
+- **Display scaling.** Quit Cueline, change Windows display scaling (for example 150% to 200%), open Cueline: the strip should look the same size against other apps.
+- **Uninstall.** Install 0.2.3 with its installer, open Cueline, then uninstall from Settings, Apps. Answer No: Cueline should still be running. Uninstall again and answer Yes: it should close and be removed.
+- **Upgrade.** Install 0.2.3 over 0.2.1. Your script, line, look and keys should still be there.
+
+Everything from 0.1.0 not yet done by a person:
 
 1. **Teams.** Start a Teams meeting with a second person (or a test call). Show the strip, open the tray menu and Settings, and share your whole screen. Ask the other person whether they see any of it. They should see only your desktop and slides.
 2. **Screenshots.** Press Win+Shift+S and take a full-screen snip, then press PrintScreen and paste into Paint. Neither should show the strip, Settings or the tray menu.
