@@ -29,12 +29,15 @@
 
   // ---------- script ----------
   function useScript(text, { keepFiles = false } = {}) {
+    const tapsDropped = S.tap && text !== S.source;
+    if (tapsDropped) dropTaps();   // the taps so far were for the old script's lines
     S.source = text;
     if (!keepFiles) S.files = [];
     const r = P.parseCueline(text, { wpm: S.settings.wpm });
     S.title = r.title; S.cues = r.cues; S.warnings = r.warnings; S.selected = -1;
     store.set('source', text);
     renderScript();
+    if (tapsDropped) status('The script changed, so tapping stopped and its times were dropped. Press T to tap this one.', true);
     saveProject();
     scheduleFinal();
   }
@@ -256,11 +259,12 @@
   }
 
   (function loop() {
+    requestAnimationFrame(loop);   // first, so an error in one frame can never stop the ones after it
     if (S.mode === 'rehearse' || S.mode === 'record' || S.mode === 'playback' || S.mode === 'timing' || (S.video && !video.paused)) {
       const t = currentTime();
       paint(t);
       if (!S.video && t >= duration() && S.mode !== 'idle' && S.mode !== 'timing') stop();
-      if (S.mode === 'record' && take && take.only >= 0 && t > S.cues[take.only].end + 1) stop();   // "Stop after that line"
+      if (S.mode === 'record' && take && t > take.stopAt) stop();   // "Stop after that line"
     }
     if (paceLive && (S.mode === 'rehearse' || S.mode === 'record') && rec.ready) showPace(paceLive(currentTime(), rec.rms()));
     else if (paceLive && S.mode === 'idle') { paceLive = null; $('pace').hidden = true; }
@@ -269,7 +273,6 @@
       $('meter').style.width = Math.min(100, pk * 140) + '%';
       $('meter').style.background = pk > 0.8 ? 'var(--accent)' : 'var(--pass)';
     }
-    requestAnimationFrame(loop);
   })();
 
   // ---------- pacing: a live hint while you read, from when you are speaking ----------
@@ -357,6 +360,7 @@
     }
     S.mode = 'countdown'; setButtons();
     const from = startAt(), only = $('fromLine').checked && $('onlyLine').checked && S.selected >= 0 ? S.selected : -1;
+    const stopAt = only >= 0 ? S.cues[only].end + 1 : Infinity;   // taken now: the script may be replaced before the line ends
     seekTo(from);
     if (!(await countdown())) return;
     S.mode = 'record'; setButtons();
@@ -364,7 +368,7 @@
     startPace();
     take = null;
     const run = starting = { cancelled: false };
-    const err = await begin(run, from, only);
+    const err = await begin(run, from, only, stopAt);
     if (starting === run) starting = null;
     if (run.cancelled) return;
     if (err) { failStart(err); return; }
@@ -381,7 +385,7 @@
    * Resolves with null once the take is running (or was cancelled), or with the error that stopped it.
    * Every step has a time limit, so a stalled microphone or video can never leave it waiting.
    */
-  async function begin(run, from, only) {
+  async function begin(run, from, only, stopAt) {
     try {
       try {
         await rec.start(START_WAIT);           // microphone samples are flowing before the video starts
@@ -399,7 +403,7 @@
       if (S.video) { const zeroP = zeroOnScreen(); await played; zero = await zeroP; }
       else { await played; zero = await zeroOnScreen(); }
       if (run.cancelled) return null;
-      take = { from, zero, only };
+      take = { from, zero, only, stopAt };
       return null;
     } catch (e) {
       if (!run.cancelled) console.warn(e);
@@ -510,6 +514,14 @@
     const c = S.cues[T.k];
     $('scene').textContent = c ? c.scene || '' : '';
     updateClock(t);
+  }
+  /** Another script is taking this one's place: stop tapping, or its countdown, and keep none of the times. */
+  function dropTaps() {
+    S.tap = null;
+    document.body.classList.remove('timing');
+    if (cancelCount) cancelCount();
+    pauseClock();
+    S.mode = 'idle';
   }
   function finishTaps() {
     const T = S.tap; S.tap = null;

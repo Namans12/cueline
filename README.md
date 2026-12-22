@@ -52,7 +52,7 @@ Under the video, every line is a block on a timeline (dark: timed, grey: timed f
 
 ## Timing a script by tapping
 
-Have a script with no times, or with times that are off? Click **Tap to time** (or press **T**). The video plays (at the rehearsal speed, if you set a slower one) and you press **Space**, or click the script, as each line should start. **Backspace** undoes the last tap and rewinds a little. Press **Esc** to finish. Tapped lines get their start times; each one's end comes from its word count and never runs into the next line. Lines you did not reach keep what they had. Download the timed script to keep the result. To redo one part, click a line, tick **Start from the selected line**, and tap from there.
+Have a script with no times, or with times that are off? Click **Tap to time** (or press **T**). The video plays (at the rehearsal speed, if you set a slower one) and you press **Space**, or click the script, as each line should start. **Backspace** undoes the last tap and rewinds a little. Press **Esc** to finish. If you change the script while tapping, tapping stops and those times are dropped. Tapped lines get their start times; each one's end comes from its word count and never runs into the next line. Lines you did not reach keep what they had. Download the timed script to keep the result. To redo one part, click a line, tick **Start from the selected line**, and tap from there.
 
 ## Script format
 
