@@ -1,12 +1,12 @@
-# Install and set up Cueline Presenter (Mac 0.2.2, Windows 0.2.1)
+# Install and set up Cueline Presenter (Mac 0.2.3, Windows 0.2.1)
 
 A step-by-step guide for your own Mac and for anyone else's Mac or Windows PC. Cueline is a teleprompter strip at the top of the screen. It is hidden from screen shares and recordings. On a Mac (macOS 26), Ask answers questions during a call through your own Claude Code, Codex or Antigravity.
 
-Downloads: https://github.com/Namans12/cueline/releases/latest for Mac, https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.1 for Windows (0.2.2 changed only the Mac app). Full details: [mac/README.md](mac/README.md) and [windows/README.md](windows/README.md). Known issues: [fixes.md](fixes.md). A 4-page version to send with the app: [docs/Cueline-Quick-Start.pdf](docs/Cueline-Quick-Start.pdf).
+Downloads: https://github.com/Namans12/cueline/releases/latest for Mac, https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.1 for Windows (0.2.2 and 0.2.3 changed only the Mac app). Full details: [mac/README.md](mac/README.md) and [windows/README.md](windows/README.md). Known issues: [fixes.md](fixes.md). A 4-page version to send with the app: [docs/Cueline-Quick-Start.pdf](docs/Cueline-Quick-Start.pdf).
 
 | Computer | File | Needs |
 |---|---|---|
-| Mac | `Cueline-0.2.2-mac.dmg` (or `.zip`) | macOS 14 or later, Apple silicon (M1 or later). Ask needs macOS 26. |
+| Mac | `Cueline-0.2.3-mac.dmg` (or `.zip`) | macOS 14 or later, Apple silicon (M1 or later). Ask needs macOS 26. |
 | Windows | `Cueline-0.2.1-windows-x64-setup.exe` (or the portable `.zip`) | Windows 10 version 2004 or later, or Windows 11, 64-bit x64. No Ask yet. |
 
 ## Mac
@@ -24,7 +24,7 @@ curl -fsSL https://raw.githubusercontent.com/Namans12/cueline/main/mac/install.s
 It downloads the latest release, puts Cueline in Applications and opens it.
 
 **B. The disk image.**
-1. Download `Cueline-0.2.2-mac.dmg` from the release page and open it.
+1. Download `Cueline-0.2.3-mac.dmg` from the release page and open it.
 2. Drag Cueline onto Applications.
 3. Open Cueline from Applications. If macOS says it is "damaged" or offers only "Move to Bin", nothing is wrong: the app is not signed by an Apple developer. Run this in Terminal, then open it again:
 
