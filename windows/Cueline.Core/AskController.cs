@@ -56,6 +56,7 @@ public sealed class AskController
     IDisposable? ticker, contextTimeout;
     AskTranscript heard = new();
     string note = "", question = "", sentHeard = "", lastShown = "";
+    string? pluginCard;                  // the text of a plugin card, while one shows
     bool heardCallSent;
     int? waitingForContext;              // the question waiting for the page's script lines
     int call, askedCall;                 // which call this is, and the one the Ask being answered was sent in
@@ -78,6 +79,16 @@ public sealed class AskController
     public void Press() => Event(new AskEvent.PillClick(host.Now));
     public void Cancel() => Event(new AskEvent.Cancel());
     public void Close() => Event(new AskEvent.Close());
+    /// <summary>The plugin's card: plain text with no question, in place of any card. Null when it shows, else why not.</summary>
+    public string? ShowCard(string text)
+    {
+        if (flow.State is AskState.Listening or AskState.Thinking) return PluginTool.Busy;
+        EndAnswer();   // an answer still streaming in must not write over it
+        pluginCard = text;
+        Event(new AskEvent.Show());
+        return null;
+    }
+
     public void HearSwitch() => SetHearing(host.Settings.AskHearing == Hearing.Caller ? Hearing.CallerAndMe : Hearing.Caller);
 
     /// <summary>The page's position messages: what the strip is doing.</summary>
@@ -137,6 +148,7 @@ public sealed class AskController
                 case AskEffect.CancelAnswer: EndAnswer(); break;
                 case AskEffect.Note n: Show(n.Text); break;
             }
+        if (flow.State is not AskState.Answer) pluginCard = null;
         if (flow.State is AskState.Idle)
         {
             playback.End();
@@ -245,6 +257,7 @@ public sealed class AskController
         {
             AskState.Listening => new { state = "listening", note },
             AskState.Thinking => new { state = "thinking" },
+            AskState.Answer when pluginCard is not null => new { state = "answer", question = "", answer = pluginCard },
             AskState.Answer => new { state = "answer", question, answer = answer.Shown },
             AskState.Error e => new { state = "error", note = e.Message },
             _ => new { state = "idle" },

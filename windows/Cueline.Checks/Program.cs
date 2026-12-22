@@ -20,5 +20,6 @@ AskSessionChecks.Run();
 AskTextChecks.Run();
 ClaudeChecks.Run();
 AskControllerChecks.Run();
+PluginChecks.Run();
 
 return Checks.Summary();

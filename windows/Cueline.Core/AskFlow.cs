@@ -23,6 +23,8 @@ public abstract record AskEvent
     public sealed record Failed(string Message) : AskEvent;
     public sealed record Close : AskEvent;
     public sealed record Cancel : AskEvent;
+    /// <summary>A card from the plugin.</summary>
+    public sealed record Show : AskEvent;
     public sealed record PageRestarted : AskEvent;
 }
 
@@ -40,7 +42,7 @@ public abstract record AskEffect
 /// <summary>
 /// The Ask state machine (AskFlow.swift): pure, so every rule is checked. The app feeds it events and carries out the
 /// effects. A press is decided when the key comes up, so a hold of 0.8 s or more can cancel instead. The Mac's events
-/// for chips, typed questions, plugin cards, screen pictures and keep listening are not here yet.
+/// for chips, typed questions, screen pictures and keep listening are not here yet.
 /// </summary>
 public sealed class AskFlow
 {
@@ -87,6 +89,11 @@ public sealed class AskFlow
                 return resume;
             case AskEvent.Cancel:
                 return Cancel(resume);
+            case AskEvent.Show when State is AskState.Idle or AskState.Answer or AskState.Error:
+                // Like an Ask: what runs pauses, and a close resumes it. It replaces a card.
+                var idle = State is AskState.Idle;
+                State = new AskState.Answer();
+                return idle ? [new AskEffect.PausePlayback()] : [];
             case AskEvent.PageRestarted:
                 return Cancel([]);
             default:

@@ -252,6 +252,34 @@ static class AskControllerChecks
             Expect(w2.Log.Contains("claude cancel"));
         });
 
+        Check("a plugin card: shows with no question, stops a streaming answer, is never remembered, and is refused while Ask is busy", () =>
+        {
+            var (w, c) = New();
+            Equal(null, c.ShowCard("Hello from Claude"));
+            Equal("presenter.ask({\"state\":\"answer\",\"question\":\"\",\"answer\":\"Hello from Claude\"})", w.Card);
+            Expect(w.Log.Contains("pause"));
+            c.Close();
+            Expect(w.Card.Contains("idle") && w.Log.Contains("resume"));
+            c.Press();
+            Equal(PluginTool.Busy, c.ShowCard("no"));
+            w.Hear(Speaker.Them, "when is the launch");
+            c.Press();
+            Equal(PluginTool.Busy, c.ShowCard("no"));
+            c.Context(Lines);
+            var answer = w.Answer!;
+            answer(Text("In Ju"));
+            Equal(null, c.ShowCard("From the plugin"));
+            answer(Text("ne."));
+            Expect(w.Card.Contains("From the plugin") && w.Log.Contains("claude cancel"), "the old answer must not write over it");
+            c.Press();
+            w.Hear(Speaker.Them, "and the price");
+            c.Press();
+            c.Context(Lines);
+            Expect(!w.Prompt.Contains("From the plugin") && !w.Prompt.Contains("Earlier in this call"));
+            w.Answer!(Text("Five."));
+            Expect(w.Card.Contains("\"answer\":\"Five.\""), "the next answer shows, not the card");
+        });
+
         Check("Smarter uses the smarter model", () =>
         {
             var (w, c) = New();
