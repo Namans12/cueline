@@ -18,6 +18,8 @@ static partial class WindowsCheck
     {
         public readonly PresenterApp App;
         public int? Line;   // the line of the page's latest position message
+        /// <summary>How visible the page was (CSS opacity) while it still showed its own sample; "0" is right.</summary>
+        public Task<string>? SampleOpacity;
 
         TestStrip(PresenterApp app)
         {
@@ -35,8 +37,11 @@ static partial class WindowsCheck
             return s;
         }
 
+        public const string Opacity = "getComputedStyle(document.documentElement).opacity";
+
         void Note(string json)
         {
+            SampleOpacity ??= App.Web.Core!.ExecuteScriptAsync(Opacity);   // the first message is the sample's "loaded"
             using var d = JsonDocument.Parse(json);
             if (d.RootElement.ValueKind == JsonValueKind.Object && d.RootElement.TryGetProperty("type", out var t) &&
                 t.GetString() == "position" && d.RootElement.TryGetProperty("line", out var l)) Line = l.GetInt32();

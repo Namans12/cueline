@@ -89,6 +89,20 @@ static class GeometryChecks
             Equal(new RectD(100, 40, 720, 304), Geometry.InitialFrame([100, 40, 300, 90], screens, Screen, 28, scale: 2));
         });
 
+        Check("a change in display scaling between runs keeps the strip's size in DIPs, its top edge and its centre", () =>
+        {
+            var work = new RectD(0, 0, 2880, 1700);
+            RectD At(double scale, double? was) => Geometry.InitialFrame([1040, 16, 800, 400], [work], work, 28, scale, was);
+            Equal(new RectD(840, 16, 1200, 600), At(1.5, 1), "saved at 100%, now 150%: still 800 x 400 DIPs");
+            Equal(new RectD(1040, 16, 800, 400), At(1.5, 1.5), "no change");
+            Equal(new RectD(1040, 16, 800, 400), At(1.5, null), "a file from before 0.2.3 does not say: left as it is");
+            Equal(new RectD(1240, 16, 400, 200), At(1, 2), "and smaller again");
+            Equal(new RectD(1260, 16, 360, 152), At(1, 3), "never below the minimum, still centred");
+            var full = Geometry.InitialFrame([0, 0, 2880, 1700], [work], work, 28, 2, 1);
+            Equal(new RectD(0, 0, 2880, 1700), full, "never larger than the work area");
+            foreach (var odd in new[] { 0, -1, double.NaN }) Equal(800.0, At(1, odd).Width, $"a scale of {odd} is ignored");
+        });
+
         Check("a larger text size grows the strip downward, the top edge fixed", () =>
         {
             var f = new RectD(100, 40, 700, 160);

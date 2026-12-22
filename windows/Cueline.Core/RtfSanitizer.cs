@@ -8,17 +8,35 @@ namespace Cueline.Core;
 /// another file (INCLUDEPICTURE, INCLUDETEXT, LINK, IMPORT, DDE, DDEAUTO). A field keeps its result text
 /// ({\fldrslt ...}), an object keeps its result ({\result ...}) without pictures, and everything else is left as
 /// it is. Works on the file's bytes read as Latin-1 (one char per byte), so \bin data and 8-bit text pass through.
+/// Groups nested more than MaxDepth deep (real documents have under 20) are refused with InvalidDataException: each
+/// level is a call here and in the reader after it, so a crafted file could otherwise overflow the stack.
 /// </summary>
 public static class RtfSanitizer
 {
     static readonly string[] Dropped = ["pict", "objdata"];
     static readonly string[] Fetching = ["INCLUDEPICTURE", "INCLUDETEXT", "LINK", "IMPORT", "DDE", "DDEAUTO"];
 
+    public const int MaxDepth = 100;
+
     public static string Strip(string rtf)
     {
+        if (TooDeep(rtf)) throw new InvalidDataException("RTF groups nested too deep");
         var sb = new StringBuilder(rtf.Length);
         Copy(rtf, 0, rtf.Length, sb);
         return sb.ToString();
+    }
+
+    static bool TooDeep(string s)
+    {
+        var depth = 0;
+        for (var i = 0; i < s.Length;)
+        {
+            if (s[i] == '\\') { i = ControlEnd(s, i, s.Length, out _, out _); continue; }
+            if (s[i] == '{' && ++depth > MaxDepth) return true;
+            if (s[i] == '}' && depth > 0) depth--;
+            i++;
+        }
+        return false;
     }
 
     /// <summary>Copies s[from..to) with every group in it cleaned.</summary>

@@ -44,6 +44,16 @@ static class RtfChecks
             Equal(rtf, RtfSanitizer.Strip(rtf));
         });
 
+        Check("RTF nested far deeper than any real document is refused, not a crash", () =>
+        {
+            var deep = "{\\rtf1 " + string.Concat(Enumerable.Repeat("{\\b ", 200_000)) + "x" + new string('}', 200_001);
+            var refused = false;
+            try { RtfSanitizer.Strip(deep); } catch (InvalidDataException) { refused = true; }
+            Expect(refused);
+            var fine = "{\\rtf1 " + string.Concat(Enumerable.Repeat("{\\b ", 60)) + "x" + new string('}', 61);
+            Equal(fine, RtfSanitizer.Strip(fine), "60 levels are read");
+        });
+
         Check("broken RTF does not throw and still loses its objects", () =>
         {
             Equal("{\\rtf1 a ", RtfSanitizer.Strip("{\\rtf1 a {\\object{\\*\\objdata 01"));

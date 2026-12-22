@@ -26,6 +26,14 @@ sealed class StripWeb : IDisposable
         "--disable-features=msSmartScreenProtection,msEdgeShoppingAssistant,msEdgeCollections,AutofillServerCommunication," +
         "OptimizationHints,MediaRouter,Translate,InterestFeedContentSuggestions";
 
+    /// <summary>Runs before the page's own code: the page starts with its sample in Paper, so it stays see-through until
+    /// the app has put the user's look and script in (Reveal), or for 4 seconds at most. Done here because the page
+    /// is shared with the Mac.</summary>
+    const string HiddenAtStart =
+        "(()=>{const s=new CSSStyleSheet();s.replaceSync('html{opacity:0!important}');document.adoptedStyleSheets=[s];" +
+        "window.cuelineReveal=()=>{document.adoptedStyleSheets=[]};setTimeout(window.cuelineReveal,4000)})()";
+    public const string Reveal = "window.cuelineReveal&&window.cuelineReveal()";
+
     readonly StripWindow window;
     CoreWebView2Environment? env;
     CoreWebView2CompositionController? comp;
@@ -143,6 +151,7 @@ sealed class StripWeb : IDisposable
         core.WebMessageReceived += (_, e) => { if (e.Source.StartsWith(Origin, StringComparison.Ordinal)) Message?.Invoke(e.WebMessageAsJson); };
         core.NavigationCompleted += (_, e) => Navigated?.Invoke(e.IsSuccess);
         core.ProcessFailed += OnProcessFailed;
+        await core.AddScriptToExecuteOnDocumentCreatedAsync(HiddenAtStart);
         core.Navigate(PageUrl);
     }
 

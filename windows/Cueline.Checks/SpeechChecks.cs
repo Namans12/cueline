@@ -11,7 +11,7 @@ static class SpeechChecks
         Check("the Windows-only voice statuses say plainly what to do", () =>
         {
             Equal("No microphone found. Plug one in, then choose Follow my voice again.", VoiceStatus.NoMicrophone.Message);
-            Equal("Speech files are missing from the Cueline folder. Download Cueline again.", VoiceStatus.SpeechMissing.Message);
+            Equal("Speech files are missing or damaged. Install Cueline again.", VoiceStatus.SpeechMissing.Message);
             Expect(VoiceStatus.NoMicrophone.IsFailure && VoiceStatus.SpeechMissing.IsFailure);
             Expect(VoiceStatus.All("x").Contains(VoiceStatus.NoMicrophone) && VoiceStatus.All("x").Contains(VoiceStatus.SpeechMissing));
         });

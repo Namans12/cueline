@@ -69,7 +69,7 @@ If Windows blocks the microphone, the strip says so and Steady pace still works.
 - **Old Word `.doc` files** are not read. Save them as `.docx`.
 - **One speech language:** English (US), from the bundled model. The Mac uses the languages macOS can recognise on device.
 - **Keys** use Ctrl+Alt where the Mac uses Control-Option.
-- **Settings** are in `%APPDATA%\Cueline\settings.json` (the Mac keeps them in its preferences), and the strip's browser data and the log are in `%LOCALAPPDATA%\Cueline`.
+- **Settings** are in `%APPDATA%\Cueline\settings.json` (the Mac keeps them in its preferences; a damaged file is kept there as `settings.json.bad`), and the strip's browser data and the log are in `%LOCALAPPDATA%\Cueline`.
 - **The menu** is in the tray at the right of the taskbar, not in a menu bar.
 
 ## Checks from the command line

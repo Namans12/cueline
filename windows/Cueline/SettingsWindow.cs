@@ -149,13 +149,13 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         SyncState();
     }
 
-    /// <summary>Shows the current script, recents, mode, pace, pause state and strip state. Runs whenever any of
+    /// <summary>Shows the current script, recents, mode, pace, pause state, strip state and look. Runs whenever any of
     /// them changes (the tray, a global key, the strip's pill, a script load).</summary>
     void SyncState()
     {
         var st = app.State;
         syncing = true;
-        try { SyncScript(st); SyncPlayback(st); }
+        try { SyncScript(st); SyncPlayback(st); SyncLook(); }
         finally { syncing = false; }
     }
 

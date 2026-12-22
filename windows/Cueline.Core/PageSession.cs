@@ -29,6 +29,8 @@ public abstract record PageCommand
     /// <summary>Bring the Settings window and the tray menu up to date.</summary>
     public sealed record Refresh : PageCommand;
     public sealed record OpenSettings : PageCommand;
+    /// <summary>A click on the strip's look pill: Paper or Glass, each at its own opacity.</summary>
+    public sealed record SwitchLook : PageCommand;
     /// <summary>A file was dropped on the page: read it (ScriptFile.Read) and load it through PageSession.Load.</summary>
     public sealed record ReadDrop(string? Name) : PageCommand;
     public sealed record Log(string Text) : PageCommand;
@@ -42,30 +44,58 @@ public abstract record PageCommand
 /// The app's side of the page's life: the message handling, start-up order and restarts of AppDelegate.swift
 /// without the UI, so the order is the Mac's and can be checked. At start and after every restart: wait for the
 /// page's own sample to load, then configure it, then load the stored script, then restore its line and pace.
-/// Positions the page posts are saved only once they belong to that script at its restored line.
+/// Positions the page posts are saved only once they belong to that script at its restored line. The page loads one
+/// script at a time, and the user's newest choice wins: one made while the page is starting, restarting or loading
+/// another waits, and is loaded next.
 /// </summary>
 public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget? restarts = null)
 {
     const string DefaultError = "Something went wrong with that script.";
     readonly RestartBudget restarts = restarts ?? new RestartBudget();
+    /// <summary>The script the page is loading: its next "loaded" or "error" is about this one.</summary>
     LastScript? pending;
+    /// <summary>The user's newest choice, waiting until the page can take it.</summary>
+    LastScript? wanted;
+    /// <summary>The script that was loading when the page last stopped: tried once more, then dropped, so a script
+    /// that stops the page cannot take the strip down with it.</summary>
+    LastScript? stoppedOn;
+    /// <summary>The page refused the stored script since it last started: it is not sent again.</summary>
+    bool storedFailed;
 
     public PagePhase Phase { get; private set; } = PagePhase.WaitingForSample;
     /// <summary>Counts page starts, so a restore's completion from before a restart cannot trust the new page.</summary>
     public int Generation { get; private set; }
     /// <summary>Positions are saved: not the built-in sample's, and not between loading and restoring a script.</summary>
     public bool TrustPositions { get; private set; }
+    /// <summary>The page shows what it should: the user's script at its line, or the sample when there is none (or it
+    /// could not be used). Until then the strip is kept see-through, so the sample never flashes up.</summary>
+    public bool Settled => Phase == PagePhase.Live && pending is null && (TrustPositions || storedFailed);
     /// <summary>The page's latest playback state (every position message, trusted or not), for the Settings panel.</summary>
     public bool PagePlaying { get; private set; }
     public double PageFactor { get; private set; } = settings().Factor;
     /// <summary>Moves and resizes of the strip are saved once the page is past its start-up sample.</summary>
     public bool SavesFrame => Phase != PagePhase.WaitingForSample;
 
-    /// <summary>The app asks for a script (Open, Paste, a drop, a recent). It is recorded when the page has it.</summary>
+    /// <summary>Settings saved before 0.2.3 can hold a longer script than ScriptFile accepts now.</summary>
+    static bool TooBig(string text) => text.Length > ScriptFile.MaxTextChars;
+
+    /// <summary>The app asks for a script (Open, Paste, a drop, a recent). It is recorded when the page has it. One
+    /// over the size limit is refused, and what the strip shows stays.</summary>
     public IReadOnlyList<PageCommand> Load(string name, string text)
     {
-        pending = new LastScript(name, text, 0);
-        return [new PageCommand.LoadScript(name, text)];
+        if (TooBig(text)) return [new PageCommand.SetStatus(ScriptFile.TooBigMessage)];
+        wanted = new LastScript(name, text, 0);
+        return Phase == PagePhase.Live && pending is null ? LoadWanted() : [];
+    }
+
+    /// <summary>Sends the waiting choice, if any. The page is live from here on, with that script on its way.</summary>
+    List<PageCommand> LoadWanted()
+    {
+        if (wanted is not { } w) return [];
+        Phase = PagePhase.Live;
+        pending = w;
+        wanted = null;
+        return [new PageCommand.LoadScript(w.Name, w.Text)];
     }
 
     /// <summary>The restore call sent for `generation` has run in the page.</summary>
@@ -107,11 +137,13 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                     case LoadedStep.FinishRestore:
                         Phase = PagePhase.Live;
                         pending = null;
+                        if (wanted is not null) return LoadWanted();
                         return s.LastScript is { } last ? [new PageCommand.Restore(last.Line, s.Factor, Generation)] : [];
                     default:
                         List<PageCommand> record = [new PageCommand.VoiceScriptLoaded()];
                         if (pending is not { } p) return record;
                         pending = null;
+                        if (wanted is not null) return LoadWanted();   // already replaced by a newer choice
                         s.LastScript = p;
                         s.Recents = s.AddingRecent(p);
                         TrustPositions = true;
@@ -120,6 +152,8 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 }
             case "openSettings":
                 return [new PageCommand.OpenSettings()];
+            case "switchLook":
+                return [new PageCommand.SwitchLook()];
             case "dropRequest":
                 return [new PageCommand.ReadDrop(Str(m, "name"))];
             case "position":
@@ -127,9 +161,14 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
             case "log":
                 return [new PageCommand.Log(Str(m, "text") ?? "")];
             case "error":
-                if (Phase == PagePhase.Restoring) Phase = PagePhase.Live;   // the stored script failed: no restore
+                var status = new PageCommand.SetStatus(Str(m, "message") ?? DefaultError);
+                if (Phase == PagePhase.WaitingForSample) return [status];
+                storedFailed |= Phase == PagePhase.Restoring;   // the stored script failed: no restore
+                Phase = PagePhase.Live;
                 pending = null;
-                return [new PageCommand.SetStatus(Str(m, "message") ?? DefaultError)];
+                if (wanted is not null) return LoadWanted();
+                // A choice made at start failed, so the page still shows its sample: bring the stored script back.
+                return !TrustPositions && !storedFailed && s.LastScript is { } stored ? [.. Restoring(stored), status] : [status];
             default:
                 return [];
         }
@@ -157,12 +196,8 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
     {
         // The page's first "loaded" is the built-in sample; the stored script comes after it.
         List<PageCommand> cmds = [new PageCommand.Configure(RedrawLook: true), new PageCommand.VoicePageStarted()];
-        if (settings().LastScript is { } s)
-        {
-            Phase = PagePhase.Restoring;
-            pending = s;
-            cmds.Add(new PageCommand.LoadScript(s.Name, s.Text));
-        }
+        if (wanted is not null) cmds.AddRange(LoadWanted());
+        else if (settings().LastScript is { } s) cmds.AddRange(Restoring(s));
         else
         {
             Phase = PagePhase.Live;
@@ -171,11 +206,31 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
         return cmds;
     }
 
-    /// <summary>Back to waiting for the page's sample: nothing it posts is saved until the stored script is restored.</summary>
+    List<PageCommand> Restoring(LastScript stored)
+    {
+        if (TooBig(stored.Text))
+        {
+            Phase = PagePhase.Live;   // the sample stays; the script stays in the settings
+            storedFailed = true;
+            return [new PageCommand.SetStatus(ScriptFile.TooBigMessage)];
+        }
+        Phase = PagePhase.Restoring;
+        pending = stored;
+        return [new PageCommand.LoadScript(stored.Name, stored.Text)];
+    }
+
+    /// <summary>Back to waiting for the page's sample: nothing it posts is saved until the stored script is restored.
+    /// A choice the page had not finished loading waits for it (unless there is a newer one).</summary>
     void StartOver()
     {
+        if (Phase == PagePhase.Live && pending is not null)
+        {
+            if (pending != stoppedOn) wanted ??= pending;
+            stoppedOn = pending;
+        }
         Phase = PagePhase.WaitingForSample;
         TrustPositions = false;
+        storedFailed = false;
         pending = null;
         Generation++;
     }

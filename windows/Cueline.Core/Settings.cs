@@ -12,11 +12,11 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
 {
     /// <summary>No longer used (the strip's height is set by dragging); kept so old settings still decode.</summary>
     public int Visible { get; set; } = 3;
-    /// <summary>The strip's look: "paper" (Cueline paper, the default) or "glass".</summary>
+    /// <summary>The strip's look: "paper" (Paper, the default) or "glass".</summary>
     public string Theme { get; set; } = "paper";
     public static IReadOnlyList<string> Themes { get; } = ["paper", "glass"];
     public double TextSize { get; set; } = 28;
-    /// <summary>Each look's background opacity, 10% to 100%: Glass uses Opacity, Cueline paper PaperOpacity.</summary>
+    /// <summary>Each look's background opacity, 10% to 100%: Glass uses Opacity, Paper PaperOpacity.</summary>
     public double Opacity { get; set; } = 0.85;
     public double PaperOpacity { get; set; } = 0.97;
     public int DefaultWpm { get; set; } = 150;
@@ -26,6 +26,9 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public string? SpeechLocale { get; set; }
     /// <summary>The strip's frame: x, y, width, height in Windows screen coordinates (y down).</summary>
     public double[]? Frame { get; set; }
+    /// <summary>The display scale (1.5 for 150%) of the monitor when Frame was saved; null in files from before 0.2.3.
+    /// Windows only: the Mac's frame is in points.</summary>
+    public double? FrameScale { get; set; }
     public LastScript? LastScript { get; set; }
     public List<LastScript> Recents { get; set; } = [];
 
@@ -71,6 +74,9 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public List<LastScript> AddingRecent(LastScript script) =>
         new[] { script }.Concat(Recents.Where(r => r.Name != script.Name)).Take(MaxRecents).ToList();
 
+    /// <summary>The strip's look pill: Paper becomes Glass and Glass becomes Paper (each keeps its own opacity).</summary>
+    public void SwitchLook() => Theme = Theme == "glass" ? "paper" : "glass";
+
     /// <summary>The opacity of the look in use; setting it changes only that look's value.</summary>
     public double LookOpacity
     {
@@ -82,9 +88,10 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// redrawn.</summary>
     public bool LookDiffers(PresenterSettings o) => Theme != o.Theme || Opacity != o.Opacity || PaperOpacity != o.PaperOpacity;
 
-    /// <summary>Glass's real blur behind the page: full at the default opacity (0.85) and above, fading in
-    /// proportion below it, so a see-through Glass strip shows the screen behind.</summary>
-    public double GlassBlurAlpha => Math.Min(1, Math.Max(0, Opacity) / 0.85);
+    /// <summary>Glass's real blur behind the page (the Mac's; Windows draws none, see PresenterApp.ApplyLook): full at
+    /// the default opacity (0.85) and above. Below it the blur fades just enough that what shows through both it and
+    /// the page's tint, (1 - blur) x (1 - opacity), grows evenly: 1.2 x (0.85 - opacity), 90% at 10%.</summary>
+    public double GlassBlurAlpha => Opacity < 0.85 ? Math.Clamp(1 - 1.2 * (0.85 - Opacity) / (1 - Opacity), 0, 1) : 1;
 
     /// <summary>The combo for an action; an unparseable stored string falls back to the default.</summary>
     public KeyCombo Combo(KeyAction action) =>
@@ -112,7 +119,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) &&
+        SpeechLocale == o.SpeechLocale && (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
         LastScript == o.LastScript && Recents.SequenceEqual(o.Recents);
 
     public override bool Equals(object? obj) => Equals(obj as PresenterSettings);

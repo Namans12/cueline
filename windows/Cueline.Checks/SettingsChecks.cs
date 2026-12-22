@@ -34,7 +34,7 @@ static class SettingsChecks
         {
             var s = new PresenterSettings
             {
-                Visible = 4, TextSize = 32, SpeechLocale = "en-GB", Frame = [10, 20, 760, 200],
+                Visible = 4, TextSize = 32, SpeechLocale = "en-GB", Frame = [10, 20, 760, 200], FrameScale = 1.5,
                 LastScript = new LastScript("a.md", "hello\n\u2028\"quoted\" caf\u00E9", 3),
             };
             s.Keys[KeyAction.Faster] = "ctrl+shift+f";
@@ -54,7 +54,7 @@ static class SettingsChecks
             Equal(new[] { "name", "text", "line" }, last.EnumerateObject().Select(p => p.Name).ToArray());
             Equal("ctrl+alt+space", doc.RootElement.GetProperty("keys").GetProperty("toggle").GetString());
             var plain = JsonDocument.Parse(new PresenterSettings().ToJson()).RootElement;
-            Expect(!plain.TryGetProperty("frame", out _) && !plain.TryGetProperty("lastScript", out _), "empty optionals are left out");
+            Expect(!plain.TryGetProperty("frame", out _) && !plain.TryGetProperty("frameScale", out _) && !plain.TryGetProperty("lastScript", out _), "empty optionals are left out");
         });
 
         Check("settings clamp", () =>
@@ -156,6 +156,44 @@ static class SettingsChecks
             SettingsFile.Save(new PresenterSettings { TextSize = 20 }, path);
             Equal(20.0, SettingsFile.Load(path).TextSize);
             Equal(new[] { "settings.json" }, Directory.GetFiles(dir).Select(Path.GetFileName).ToArray(), "no temporary file left");
+        });
+
+        Check("a damaged settings file is kept as .bad, not written over", () =>
+        {
+            foreach (var junk in new[] { "{\"textSize\":40,\"lastScript\":{\"name\":\"talk.md\",\"te", "\0\0\0\0", "[1,2]" })
+            {
+                var path = TempFile("settings.json", System.Text.Encoding.UTF8.GetBytes(junk));
+                var s = SettingsFile.Load(path);
+                Equal(new PresenterSettings(), s);
+                SettingsFile.Save(s, path);
+                Expect(File.Exists(path + ".bad"), "the damaged file is kept: " + junk);
+                Equal(junk, File.ReadAllText(path + ".bad"));
+                Equal(new PresenterSettings(), SettingsFile.Load(path), "the new file is good");
+            }
+        });
+
+        Check("a settings file that is locked for a moment is still read", () =>
+        {
+            var path = TempFile("settings.json", System.Text.Encoding.UTF8.GetBytes(new PresenterSettings { TextSize = 40 }.ToJson()));
+            var held = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var release = Task.Run(async () => { await Task.Delay(250); held.Dispose(); });
+            Equal(40.0, SettingsFile.Load(path).TextSize);
+            release.Wait();
+        });
+
+        Check("a settings file that could not be read at all is kept when settings are saved", () =>
+        {
+            var path = TempFile("settings.json", System.Text.Encoding.UTF8.GetBytes(new PresenterSettings { TextSize = 40 }.ToJson()));
+            PresenterSettings s;
+            using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) s = SettingsFile.Load(path);
+            SettingsFile.Save(s, path);
+            Equal(40.0, SettingsFile.Load(path + ".bad").TextSize);
+        });
+
+        Check("a broken character in the settings file loses only its own field", () =>
+        {
+            var s = PresenterSettings.Load("""{"textSize":40,"theme":"\ud800","lastScript":{"name":"\udc00","text":"a","line":0}}""");
+            Expect(s.TextSize == 40 && s.Theme == "paper" && s.LastScript is null);
         });
 
         Check("the settings file lives in AppData\\Cueline", () =>

@@ -90,8 +90,8 @@ public sealed partial class PresenterApp
         string? text = null;
         try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); }
         catch (System.Runtime.InteropServices.ExternalException) { }
-        if (!string.IsNullOrWhiteSpace(text)) Load("Pasted script.md", text);
-        else SetStatus("The clipboard has no text to use as a script.");
+        if (string.IsNullOrWhiteSpace(text)) SetStatus("The clipboard has no text to use as a script.");
+        else Load("Pasted script.md", text);
     }
 
     /// <summary>Copies the AI prompt and says so on the strip for about 3 seconds.</summary>

@@ -7,7 +7,7 @@
 ; app's data (%LOCALAPPDATA%\Cueline: the log and the strip's WebView2 data) where they are.
 
 #ifndef AppVersion
-  #define AppVersion "0.2.1"
+  #define AppVersion "0.2.3"
 #endif
 #ifndef AppSource
   #define AppSource "..\build\Cueline"
@@ -119,7 +119,7 @@ begin
       if Pos(Prefix, Path) = 1 then
       begin
         if (Result = 0) and not Silent then
-          MsgBox('Cueline is open. It will be closed now so it can be updated or removed.', mbInformation, MB_OK);
+          MsgBox('Cueline is open. It will be closed now so it can be updated.', mbInformation, MB_OK);
         Result := Result + 1;
         P.Terminate();
       end;
@@ -136,16 +136,14 @@ begin
   Result := '';
 end;
 
-function InitializeUninstall(): Boolean;
-begin
-  EndCueline(ExpandConstant('{app}'), UninstallSilent);
-  Result := True;
-end;
-
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Value: String;
 begin
+  { Only now has the user said yes to removing it (InitializeUninstall runs before that question). They have just
+    agreed, so there is no second message. }
+  if CurUninstallStep = usUninstall then
+    EndCueline(ExpandConstant('{app}'), True);
   { The Run value goes even if it was added by a different install of this app (uninsdeletevalue only knows the last one). }
   if CurUninstallStep = usPostUninstall then
     if RegQueryStringValue(HKCU, RunKey, 'Cueline', Value) then

@@ -95,6 +95,11 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         web.Died += () => Run(session.Died(Environment.TickCount64 / 1000.0));
         web.Unusable += (problem, why) => GiveUp(why, problem);
 
+        if (SettingsFile.Unusable())
+        {
+            Log.Write("the settings file could not be read; it is kept as settings.json.bad at the next save");
+            SetStatus(SettingsFile.NotReadMessage, 12);
+        }
         RefusedKeys = hotKeys.Register(settings.Combos());
         ApplyLook();
         if (show) tray.Show();
@@ -109,7 +114,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         var primary = Screen.PrimaryScreen ?? Screen.AllScreens[0];
         var valid = Geometry.ValidFrame(settings.Frame, areas);
         var scale = Win32.ScaleAt(valid is { } v ? FromRect(v) : primary.Bounds);
-        return FromRect(Geometry.InitialFrame(settings.Frame, areas, ToRect(primary.WorkingArea), settings.TextSize, scale));
+        return FromRect(Geometry.InitialFrame(settings.Frame, areas, ToRect(primary.WorkingArea), settings.TextSize, scale, settings.FrameScale));
     }
 
     // ---- actions ----
@@ -201,9 +206,20 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     public void Send(string fn, params object?[] args) => _ = web.Run(Bridge.Call(fn, args));
 
+    /// <summary>A message from while the page was starting, shown once it is ready.</summary>
+    (string Text, double? ClearAfter)? early;
+
+    void ShowEarlyStatus()
+    {
+        if (early is not { } e) return;
+        early = null;
+        SetStatus(e.Text, e.ClearAfter);
+    }
+
     public void SetStatus(string text, double? clearAfter = null)
     {
         statusClear.Stop();
+        if (session.Phase == PagePhase.WaitingForSample) early = (text, clearAfter);   // the page cannot show it yet
         Send("setStatus", text);
         if (clearAfter is not { } t) return;
         statusClear.Interval = Math.Max(1, (int)(t * 1000));
@@ -235,6 +251,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     {
         if (!session.SavesFrame) return;
         settings.Frame = Geometry.Store(ToRect(window.Bounds));
+        settings.FrameScale = window.DpiScale;
         Save();
     }
 
