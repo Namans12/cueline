@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "cueline": {
-      "command": "${HOME}/Library/Application Support/Cueline/cueline-mcp"
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/cueline-mcp"
     }
   }
 }

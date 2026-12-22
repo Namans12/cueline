@@ -136,6 +136,15 @@ static class PluginChecks
             Expect(RepoFiles.Read("mac/Sources/PresenterCore/PluginInstall.swift").Contains($"marketplaceSource = \"{PluginInstall.MarketplaceSource}\""));
         });
 
+        Check("plugin: the shared files start the helper on both the Mac and Windows", () =>
+        {
+            var start = Json(RepoFiles.Read("claude-plugin/.mcp.json")).GetProperty("mcpServers").GetProperty("cueline").GetProperty("command").GetString();
+            Equal("${CLAUDE_PLUGIN_ROOT}/bin/cueline-mcp", start);   // Windows finds the .cmd beside it
+            Equal("@\"%LOCALAPPDATA%\\Cueline\\" + PluginWire.HelperName + "\" %*\n", RepoFiles.Read("claude-plugin/bin/cueline-mcp.cmd"));
+            var mac = RepoFiles.Read("claude-plugin/bin/cueline-mcp");
+            Expect(mac.StartsWith("#!/bin/sh\n") && mac.EndsWith("exec \"$HOME/Library/Application Support/Cueline/cueline-mcp\" \"$@\"\n"), mac);
+        });
+
         Check("plugin install: an existing install is found in the list", () =>
         {
             Expect(PluginInstall.IsInstalled("""[{"id":"code-review@claude-plugins-official","enabled":true},{"id":"cueline@cueline","enabled":true}]"""));

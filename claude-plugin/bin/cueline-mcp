@@ -1,0 +1,3 @@
+#!/bin/sh
+# Starts the helper Cueline keeps on this Mac. On Windows, cueline-mcp.cmd beside this file is used instead.
+exec "$HOME/Library/Application Support/Cueline/cueline-mcp" "$@"
