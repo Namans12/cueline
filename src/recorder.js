@@ -236,6 +236,36 @@
     return { pcm: out, offset };
   }
 
+  /**
+   * The same sound at another sample rate (windowed sinc), so takes from two microphones fit in one track.
+   * Exact zeros stay exact zeros: the final track reads them as "not recorded yet".
+   */
+  function resample(pcm, from, to) {
+    if (from === to) return pcm;
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a), g = gcd(from, to), up = to / g, down = from / g;
+    const cut = Math.min(1, to / from) * 0.95, half = Math.ceil(16 / cut), taps = half * 2;
+    const table = new Float32Array(up * taps);      // one filter for each position between two input samples
+    for (let p = 0; p < up; p++) {
+      let sum = 0;
+      for (let k = 0; k < taps; k++) {
+        const x = k - half + 1 - p / up, a = Math.PI * x * cut;
+        const w = Math.abs(x) >= half ? 0 : 0.42 + 0.5 * Math.cos(Math.PI * x / half) + 0.08 * Math.cos(2 * Math.PI * x / half);
+        sum += (table[p * taps + k] = (a === 0 ? 1 : Math.sin(a) / a) * w);
+      }
+      for (let k = 0; k < taps; k++) table[p * taps + k] /= sum;
+    }
+    const out = new Float32Array(Math.round(pcm.length * to / from));
+    for (let i = 0, at = 0, p = 0; i < out.length; i++) {
+      const row = p * taps, first = at - half + 1;
+      let s = 0;
+      for (let k = Math.max(0, -first), end = Math.min(taps, pcm.length - first); k < end; k++) s += pcm[first + k] * table[row + k];
+      out[i] = s;
+      p += down;
+      while (p >= up) { p -= up; at++; }
+    }
+    return out;
+  }
+
   /** 16-bit PCM mono WAV */
   function wav(pcm, sampleRate) {
     const buf = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(buf);
@@ -249,5 +279,5 @@
   }
 
   C.Recorder = Recorder;
-  C.audio = { align, wav };
+  C.audio = { align, resample, wav };
 })();

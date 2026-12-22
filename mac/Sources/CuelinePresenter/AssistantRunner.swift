@@ -27,9 +27,9 @@ final class AssistantRunner {
     /// is interactive as well as login (`-lic`) because nvm is set up in ~/.zshrc, which a plain login shell skips:
     /// Codex from nvm is found only that way.
     static func find(_ assistant: Assistant) async -> URL? {
-        if let known = found[assistant] { return known }
-        if let when = missing[assistant], Date().timeIntervalSince(when) < 60 { return nil }
         let fm = FileManager.default
+        if let known = found[assistant], fm.isExecutableFile(atPath: known.path) { return known }   // it can move in an update
+        if let when = missing[assistant], Date().timeIntervalSince(when) < 60 { return nil }
         let home = NSHomeDirectory()
         var path = assistant.candidates(home: home).first(where: fm.isExecutableFile)
         if path == nil, let out = await captureOutput("/bin/zsh", ["-lic", assistant.shellLookup],

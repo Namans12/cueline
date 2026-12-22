@@ -12,6 +12,7 @@
     files: [],            // [{ name, text }] script sources in order (text already converted to Cueline Markdown)
     source: '',           // the combined Cueline text currently in use
     title: '', cues: [], warnings: [],
+    front: '', tail: '', ownWpm: 0,   // the script's front matter, its last note, and the rate it sets itself (0: none)
     video: null,          // { url, name }
     mode: 'idle',         // idle | countdown | rehearse | record | playback
     selected: -1,         // selected cue index, for "start from the selected line"
@@ -33,7 +34,8 @@
     if (tapsDropped) dropTaps();   // the taps so far were for the old script's lines
     S.source = text;
     if (!keepFiles) S.files = [];
-    const r = P.parseCueline(text, { wpm: S.settings.wpm });
+    const r = P.parseCueline(text, {}, { wpm: S.settings.wpm });   // a script's own wpm wins
+    S.front = r.front; S.tail = r.tail; S.ownWpm = /^\s*wpm\s*:\s*["']?\d/im.test(r.front) ? r.settings.wpm : 0;
     S.title = r.title; S.cues = r.cues; S.warnings = r.warnings; S.selected = -1;
     store.set('source', text);
     renderScript();
@@ -46,6 +48,17 @@
   function replaceScript(text) {
     if (S.source && text !== S.source) remember();
     useScript(text);
+  }
+
+  /**
+   * The same script with new times (the timeline, or tapping). Its files become one that holds the edited text, so a
+   * file added later joins it instead of taking its place.
+   */
+  function editScript(cues) {
+    const text = P.toCueline(S.title, cues, { keepUntimed: true, front: S.front, tail: S.tail });
+    if (S.files.length) S.files = [{ name: S.files.map(f => f.name).join(' + '), text }];
+    useScript(text, { keepFiles: true });
+    renderFiles();
   }
 
   /** Make the script from these files, in this order. */
@@ -529,7 +542,7 @@
     const n = Object.keys(T.times).length;
     if (!n) { renderScript(); status('Nothing was tapped, so the script is unchanged.'); return; }
     remember();
-    useScript(P.toCueline(S.title, P.applyTaps(S.cues, T.times), { keepUntimed: true }));
+    editScript(P.applyTaps(S.cues, T.times));
     seekTo(T.times[T.k0]);
     status(`Timed ${n} line${n > 1 ? 's' : ''}. Rehearse to check them, and download the timed script to keep them.`);
   }
@@ -658,14 +671,24 @@
       return pick && S.takes.some(t => t.n === pick && C.comp.covers(t, c, duration())) ? pick : auto[i];
     });
   }
+  /** A take's voice from video 0:00, at the final track's rate. Converting takes a moment, so it is kept. */
+  const converted = new WeakMap();
+  function alignedAt(t, rate) {
+    const pcm = () => C.audio.align(t, t.zero, t.nudge).pcm;
+    if (t.sampleRate === rate) return pcm();
+    const key = `${rate} ${t.zero} ${t.nudge}`, had = converted.get(t);
+    if (had && had.key === key) return had.pcm;
+    const out = C.audio.resample(pcm(), t.sampleRate, rate);
+    converted.set(t, { key, pcm: out });
+    return out;
+  }
   function renderFinal() {
     const box = $('final');
     box.hidden = S.takes.length < 2 || !S.cues.length;
     if (box.hidden) { describeTakes(); return; }
-    finalRate = S.takes[0].sampleRate;
-    const takes = S.takes.filter(t => t.sampleRate === finalRate);   // all from one microphone setup
-    const tracks = Object.fromEntries(takes.map(t => [t.n, C.audio.align(t, t.zero, t.nudge).pcm]));
-    const choice = finalChoice().map(n => (n != null && tracks[n] ? n : null));
+    const takes = S.takes, choice = finalChoice();
+    finalRate = Math.max(...takes.map(t => t.sampleRate));   // takes from another microphone can have another rate
+    const tracks = Object.fromEntries(takes.map(t => [t.n, alignedAt(t, finalRate)]));
     finalPcm = C.comp.stitch(S.cues, tracks, choice, finalRate, duration());
     if (finalUrl) URL.revokeObjectURL(finalUrl);
     finalUrl = URL.createObjectURL(C.audio.wav(finalPcm, finalRate));
@@ -880,7 +903,11 @@
   const bindSetting = (id, key, read = el => el.value, after) => $(id).addEventListener('input', () => { S.settings[key] = read($(id)); applySettings(); after && after(); });
   bindSetting('sFont', 'font', el => +el.value);
   bindSetting('sReadAt', 'readAt', el => +el.value);
-  bindSetting('sWpm', 'wpm', el => +el.value || 150, () => S.source && useScript(S.source, { keepFiles: true }));
+  bindSetting('sWpm', 'wpm', el => +el.value || 150, () => {
+    if (!S.source) return;
+    useScript(S.source, { keepFiles: true });
+    if (S.ownWpm) status(`This script sets its own rate, ${S.ownWpm} words per minute (wpm: at its top), so the setting does not change it.`);
+  });
   bindSetting('sCount', 'count', el => +el.value);
   bindSetting('sRate', 'rate', el => +el.value);
   bindSetting('sMirror', 'mirror', el => el.checked);
@@ -897,7 +924,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   const base = () => (S.title || 'script').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'script';
-  $('dlTimed').onclick = () => download(`${base()}.timed.md`, P.toCueline(S.title, S.cues), 'text/markdown');
+  $('dlTimed').onclick = () => download(`${base()}.timed.md`, P.toCueline(S.title, S.cues, { front: S.front, tail: S.tail }), 'text/markdown');
   $('dlSrt').onclick = () => download(`${base()}.srt`, P.toSRT(S.cues), 'application/x-subrip');
 
   // ---------- wiring ----------
@@ -1041,7 +1068,7 @@
       if (!(byKey && lastKeyEdit.i === i && now - lastKeyEdit.t < 1500)) remember();
       lastKeyEdit = byKey ? { i, t: now } : { i: -1, t: 0 };
       const cues = S.cues.map((c, j) => (j === i ? { ...c, start, end, timed: true } : c));
-      useScript(P.toCueline(S.title, cues, { keepUntimed: true }));
+      editScript(cues);
       markSelected(i);
       status(`Line ${i + 1} now runs ${P.fmtTime(start)} to ${P.fmtTime(end)}. ${/Mac/.test(navigator.platform) ? 'Cmd' : 'Ctrl'}+Z undoes.`);
     },

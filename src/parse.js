@@ -25,22 +25,52 @@
   }
 
   function fmtTime(t, decimals = 1) {
+    const f = 10 ** decimals;
+    t = Math.round(t * f) / f;   // first, or 59.97 would show as 0:60.0
     const m = Math.floor(t / 60), s = t - m * 60;
     return `${m}:${s.toFixed(decimals).padStart(decimals ? 3 + decimals : 2, '0')}`;
   }
 
   const words = s => (s.match(/[\p{L}\p{N}'’#@$%&+]+/gu) || []).length;
 
+  const SHORT = /(?:^|[\s("“])(?:Mr|Mrs|Ms|Dr|Prof|St|vs|[Ee]\.g|[Ii]\.e)$/;   // a full stop after these ends no sentence
+
+  /** A sentence ends at . ! or ? with a space (or nothing) after it, so 2.5, Node.js and .NET stay whole. */
   function splitSentences(text) {
-    const parts = text.match(/[^.!?]+(?:[.!?]+["”’)\]]*|$)/g) || [text];
+    const parts = [];
+    let from = 0;
+    for (const m of text.matchAll(/[.!?]+["”’)\]]*(?=\s|$)/g)) {
+      if (m[0] === '.' && SHORT.test(text.slice(from, m.index))) continue;
+      parts.push(text.slice(from, m.index + m[0].length));
+      from = m.index + m[0].length;
+    }
+    parts.push(text.slice(from));
     return parts.map(p => p.trim()).filter(Boolean);
   }
 
-  /** Cueline Markdown (see FORMAT.md) -> { title, settings, cues, warnings } */
-  function parseCueline(text, overrides = {}) {
-    const settings = { wpm: 150, gap: 0.35, lead: 0.8, split: true, ...overrides };
+  const FENCE = /^[ \t]*(?:```|~~~)[^\n`]*$/gm;
+  const RULE = /^(?:-{3,}|\*{3,}|_{3,}|(?:- ){2,}-|(?:\* ){2,}\*|(?:_ ){2,}_)$/;
+  // the front matter of a second file joined below the first: only Cueline's own settings, between two rules
+  const INNER_FRONT = /^---\n(?:[ \t]*(?:title|wpm|gap|lead|split)[ \t]*:.*\n)+---[ \t]*$/gmi;
+
+  /** A chat AI's whole answer, pasted: the script is what is inside its one markdown block. */
+  function unfence(text) {
+    const blocks = [...text.matchAll(/^[ \t]*```(?:markdown|md|cueline)[ \t]*\n([\s\S]*?)\n[ \t]*```[ \t]*$/gmi)];
+    if (blocks.length !== 1) return { text, left: false };
+    const b = blocks[0];
+    return { text: b[1] + '\n', left: !!(text.slice(0, b.index) + text.slice(b.index + b[0].length)).trim() };
+  }
+
+  /**
+   * Cueline Markdown (see FORMAT.md) -> { title, settings, cues, warnings, front, tail }.
+   * overrides beat the script's own front matter; defaults only fill in what it does not set.
+   * front (the front matter's rows) and tail (a note after the last line) let toCueline write them back.
+   */
+  function parseCueline(text, overrides = {}, defaults = {}) {
+    const settings = { wpm: 150, gap: 0.35, lead: 0.8, split: true, ...defaults, ...overrides };
     let title = '';
-    let body = String(text).replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
+    const whole = unfence(String(text).replace(/\r\n?/g, '\n').replace(/<!--[\s\S]*?-->/g, ''));
+    let body = whole.text;
     const fm = body.match(/^\s*---\n([\s\S]*?)\n---\s*\n/);
     if (fm) {
       for (const row of fm[1].split('\n')) {
@@ -48,16 +78,20 @@
         if (!m) continue;
         const k = m[1].toLowerCase(), v = m[2].replace(/^["']|["']$/g, '');
         if (k === 'title') title = v;
-        else if (k in settings && !(k in overrides)) settings[k] = k === 'split' ? v !== 'false' : parseFloat(v);
+        else if (k in settings && !(k in overrides)) {
+          if (k === 'split') settings.split = v !== 'false';
+          else if (parseFloat(v) >= 0 && (k !== 'wpm' || parseFloat(v) > 0)) settings[k] = parseFloat(v);
+        }
       }
       body = body.slice(fm[0].length);
     }
+    body = body.replace(INNER_FRONT, '').replace(FENCE, '');
 
     const raw = [];
     let scene = '', sceneWpm, note = '';
     for (let line of body.split('\n')) {
       line = line.trim();
-      if (!line) continue;
+      if (!line || RULE.test(line)) continue;
       const h = line.match(/^#{1,6}\s+(.*)$/);
       if (h) { const tg = tags(h[1]); scene = tg.line; sceneWpm = +tg.wpm > 0 ? +tg.wpm : undefined; continue; }
       if (line.startsWith('>')) { note = (note ? note + ' ' : '') + line.replace(/^>\s?/, ''); continue; }
@@ -77,7 +111,9 @@
       });
       note = '';
     }
-    return { title, settings, ...assignTimes(raw, settings) };
+    const timed = assignTimes(raw, settings);
+    if (whole.left) timed.warnings.unshift('Read only the script inside the ``` block. The text around it is left out.');
+    return { title, settings, front: fm ? fm[1] : '', tail: note, ...timed };
   }
 
   /** Fill in missing starts and ends; flag cues that are too fast to say. */
@@ -139,12 +175,12 @@
       const s = document.createElement('script');
       s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
       s.onload = () => res(window.JSZip);
-      s.onerror = () => rej(new Error('Could not load the DOCX reader (needs internet once).'));
+      s.onerror = () => { jszip = null; s.remove(); rej(new Error('Could not load the DOCX reader (needs internet once).')); };   // the next file tries again
       document.head.appendChild(s);
     }));
   }
 
-  /** .docx -> Cueline text: one paragraph per line, Word headings become # headings */
+  /** .docx -> Cueline text: one paragraph per line, Word headings become # headings, a line break starts a new line */
   async function docxToCueline(buf) {
     const JSZip = await loadJSZip();
     const zip = await JSZip.loadAsync(buf);
@@ -153,10 +189,13 @@
     const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
     const out = [];
     for (const p of doc.getElementsByTagNameNS(W, 'p')) {
-      const text = [...p.getElementsByTagNameNS(W, 't')].map(t => t.textContent).join('').trim();
+      let text = [...p.getElementsByTagNameNS(W, '*')]
+        .map(n => (n.localName === 't' ? n.textContent : n.parentNode.localName !== 'r' ? '' : n.localName === 'tab' ? ' ' : n.localName === 'br' || n.localName === 'cr' ? '\n' : ''))
+        .join('').trim();
       if (!text) continue;
       const style = p.getElementsByTagNameNS(W, 'pStyle')[0];
       const heading = style && /^(Heading|Title)/i.test(style.getAttributeNS(W, 'val') || '');
+      if (heading) text = text.replace(/\s*\n\s*/g, ' ');
       out.push(heading && !text.startsWith('#') ? `# ${text}` : text);
     }
     return out.join('\n');
@@ -183,18 +222,21 @@
   }
 
   /** Cues -> Cueline Markdown with every time written out (handy after auto-timing).
-   *  keepUntimed: cues that were not timed stay untimed, and a cue with no end gets only a start. */
-  function toCueline(title, cues, { keepUntimed = false } = {}) {
+   *  keepUntimed: cues that were not timed stay untimed, and a cue with no end gets only a start.
+   *  front, tail: the script's own front matter and last note, as parseCueline gave them. */
+  function toCueline(title, cues, { keepUntimed = false, front = '', tail = '' } = {}) {
     // to the hundredth, with a second decimal only when it is needed (0:04.5, 0:04.55)
     const ft = t => { const r = Math.round(t * 100) / 100; return fmtTime(r, Math.round(r * 100) % 10 ? 2 : 1); };
     let scene = null;
-    const out = title ? [`---\ntitle: ${title}\n---\n`] : [];
+    const head = front || (title && `title: ${title}`);
+    const out = head ? [`---\n${head}\n---\n`] : [];
     for (const c of cues) {
       if (c.scene !== scene) { scene = c.scene; if (scene) out.push(`\n# ${scene}${c.sceneWpm ? ` {wpm: ${c.sceneWpm}}` : ''}`); }
       if (c.note) out.push(`> ${c.note}`);
       const time = keepUntimed && !c.timed ? '' : c.end === undefined ? `[${ft(c.start)}] ` : `[${ft(c.start)} - ${ft(c.end)}] `;
       out.push(`${time}${c.text}${c.say ? ` {say: ${c.say}}` : ''}${c.pause ? ` {pause: ${c.pause}}` : ''}`);
     }
+    if (tail) out.push(`> ${tail}`);
     return out.join('\n') + '\n';
   }
 

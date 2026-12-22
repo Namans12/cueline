@@ -43,7 +43,7 @@ Both read the same scripts: Markdown, plain text, Word and subtitles.
 
 | | File | Needs |
 |---|---|---|
-| **Mac** | [Cueline-0.2.2-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.2/Cueline-0.2.2-mac.dmg) or [.zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.2/Cueline-0.2.2-mac.zip) | macOS 14 or later, Apple silicon (M1 or later). On an Intel Mac, [build it yourself](mac/README.md) |
+| **Mac** | [Cueline-0.2.3-mac.dmg](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.3/Cueline-0.2.3-mac.dmg) or [.zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.3/Cueline-0.2.3-mac.zip) | macOS 14 or later, Apple silicon (M1 or later). On an Intel Mac, [build it yourself](mac/README.md) |
 | **Windows** | [Cueline-0.2.1-windows-x64-setup.exe](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.1/Cueline-0.2.1-windows-x64-setup.exe) or [portable .zip](https://github.com/Namans12/cueline/releases/download/presenter-v0.2.1/Cueline-0.2.1-windows-x64.zip) | Windows 10 version 2004 or later, or Windows 11, 64-bit x64 |
 
 On a Mac, the easiest way is one line in Terminal:

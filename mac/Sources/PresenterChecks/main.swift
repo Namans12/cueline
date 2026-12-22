@@ -326,6 +326,7 @@ spawnChecks()
 answerStreamChecks()
 
 askSessionChecks()
+keyLayoutChecks()
 askPresetChecks()
 askModeChecks()
 askTypeChecks()

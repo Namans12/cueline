@@ -88,7 +88,9 @@ import PresenterCore
             default: if down { self.perform(action) }
             }
         }
+        KeyLayout.refresh()
         refused = hotKeys.register(keyCombos())
+        watchKeyboardLayout()
         ScreenTempFile.sweep()   // a screen picture's temp file left by a run that was killed (Codex only)
         statusMenu = StatusMenu(hooks: .init(
             settings: { [weak self] in self?.settings ?? PresenterSettings() },

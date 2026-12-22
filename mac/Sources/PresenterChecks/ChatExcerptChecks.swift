@@ -130,7 +130,7 @@ func chatExcerptChecks() {
     check("Ask answer: markup split across text events is caught, and markup only is the failure message") {
         var a = AskAnswer()
         let q = a.begin()
-        precondition(a.take(.text("<inv"), for: q) == .text(""), "a half-written tag is held back")
+        precondition(a.take(.text("<inv"), for: q) == .ignore, "a half-written tag is held back, and nothing to show is no answer yet")
         let o = a.take(.text("oke_tool name=\"ToolSearch\">"), for: q)
         precondition(o == .failed(AskAnswer.toolCallMessage) && a.stoppedToolCall && a.text.isEmpty, "\(o)")
         precondition(AskAnswer.toolCallMessage == "The assistant tried to use a tool, such as web search, which Ask turns off. Ask again.")
@@ -138,6 +138,18 @@ func chatExcerptChecks() {
                      + "Ask again. If this chat keeps doing it, set Continue in to A copy of the chat in Settings.")
         for d in ["\u{2014}", "\u{2013}"] { precondition(!(AskAnswer.toolCallMessage + AskAnswer.toolCallAdvice).contains(d)) }
         precondition(a.take(.done, for: q) == .ignore)
+    }
+
+    check("Ask answer: blank pieces are not the start of an answer, so what follows can still fail") {
+        var a = AskAnswer()
+        let q = a.begin()
+        precondition(a.take(.text("\n\n"), for: q) == .ignore && a.take(.text("<"), for: q) == .ignore)
+        precondition(a.take(.text("invoke name=\"WebSearch\">"), for: q) == .failed(AskAnswer.toolCallMessage))
+        let b = a.begin()
+        precondition(a.take(.text("\n"), for: b) == .ignore && a.take(.text("Yes."), for: b) == .text("\nYes."), "nothing is lost")
+        precondition(a.take(.done, for: b) == .done("\nYes."))
+        let c = a.begin()
+        precondition(a.take(.text(" "), for: c) == .ignore && a.take(.done, for: c) == .failed("Claude Code gave no answer"))
     }
 
     check("Ask answer: a trailing '<' is held off the card until settled, and shown in full when the answer ends") {

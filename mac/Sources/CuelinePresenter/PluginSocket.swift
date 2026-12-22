@@ -23,6 +23,7 @@ final class PluginSocket: @unchecked Sendable {
     private let queue = DispatchQueue(label: "app.cueline.presenter.plugin")
     private var source: DispatchSourceRead?
     private var listener: Int32 = -1
+    private var file: SocketIO.FileID?   // the socket file this copy made
 
     init(handler: @escaping Handler) {
         self.handler = handler
@@ -53,6 +54,7 @@ final class PluginSocket: @unchecked Sendable {
         umask(mask)
         guard bound == 0 else { return fail("bind", fd) }
         chmod(path, 0o600)
+        file = SocketIO.fileID(path)
         guard listen(fd, 8) == 0 else { return fail("listen", fd) }
         _ = fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK)
         listener = fd
@@ -65,12 +67,14 @@ final class PluginSocket: @unchecked Sendable {
         return true
     }
 
-    /// Stops listening and removes the socket file, so a plugin call after quitting says Cueline is not running.
+    /// Stops listening and removes the socket file, so a plugin call after quitting says Cueline is not running. If a
+    /// second copy of Cueline has put its own socket there since, that one stays.
     func stop() {
         guard let s = source else { return }
         source = nil
         s.cancel()
-        unlink(PluginWire.socketPath)
+        SocketIO.remove(PluginWire.socketPath, ifStill: file)
+        file = nil
     }
 
     private func fail(_ step: String, _ fd: Int32) -> Bool {

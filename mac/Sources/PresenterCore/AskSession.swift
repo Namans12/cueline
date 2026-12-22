@@ -109,7 +109,9 @@ public struct AskAnswer: Sendable {
                 return clean.isEmpty ? .failed(Self.toolCallMessage) : .done(clean)
             }
             // A trailing half-written tag (`<`, `<inv`) stays off the card until the next piece settles it.
-            return .text(String(text.dropLast(ToolCallText.heldBack(text))))
+            // Nothing to see yet is not an answer: the card stays on "thinking", where a failure can still be shown.
+            let shown = String(text.dropLast(ToolCallText.heldBack(text)))
+            return shown.allSatisfy(\.isWhitespace) ? .ignore : .text(shown)
         case .done:
             ended = true
             trimEnd()

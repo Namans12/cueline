@@ -1,10 +1,23 @@
 import AppKit
+import Carbon.HIToolbox
 import UniformTypeIdentifiers
 import PresenterCore
 
 /// The app's own windows (Open, Settings): each opens above the strip with the app active, and
 /// closing the last one returns to the app that was in front. Plus the window checks run from the command line.
 extension AppDelegate {
+    /// The user switched keyboard layout: letters may have moved, so the global keys follow them.
+    func watchKeyboardLayout() {
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, KeyLayout.refresh(), self.settingsWindow?.recording == nil else { return }   // recording registers them when it ends
+                self.refused = self.hotKeys.register(self.keyCombos())
+                self.settingsWindow?.showRefused(self.refused)
+            }
+        }
+    }
+
     // MARK: windows that may activate the app
 
     func rememberFrontmost() {
