@@ -17,8 +17,8 @@
     selected: -1,         // selected cue index, for "start from the selected line"
     timer: { running: false, t: 0, perf0: 0, rate: 1 },
     takes: [], takeN: 0,
-    history: [],          // earlier script texts, for undo
-    future: [],           // undone script texts, for redo
+    history: [],          // earlier scripts, { source, files }, for undo (S.files is replaced, never changed in place)
+    future: [],           // undone scripts, for redo
     picks: {},            // line text -> take n chosen by hand for the final track (0 = none)
     settings: Object.assign({ font: 44, readAt: 0.38, wpm: 150, count: 3, rate: 1, mic: '', noise: true, mirror: false, theme: 'system', keys: true }, store.get('settings', {})),
   };
@@ -40,13 +40,17 @@
   }
 
   /** The user put another script in place of this one (pasted, opened, the example): undo brings this one back. */
-  function replaceScript(text, opts) {
+  function replaceScript(text) {
     if (S.source && text !== S.source) remember();
-    useScript(text, opts);
+    useScript(text);
   }
 
-  function combineFiles() {
-    replaceScript(S.files.map(f => f.text).join('\n\n'), { keepFiles: true });
+  /** Make the script from these files, in this order. */
+  function combineFiles(files) {
+    const text = files.map(f => f.text).join('\n\n');
+    if (S.source && text !== S.source) remember();   // before the list changes: undo brings back both
+    S.files = files;
+    useScript(text, { keepFiles: true });
     renderFiles();
   }
 
@@ -67,7 +71,7 @@
       try { scripts.push({ name: f.name, text: await P.fileToCueline(f) }); }
       catch (e) { errors.push(e.message || String(e)); }
     }
-    if (scripts.length) { S.files = S.files.concat(scripts); combineFiles(); }
+    if (scripts.length) combineFiles(S.files.concat(scripts));
     if (skipped.length) errors.push(`Skipped ${skipped.join(', ')}: not a video or a script.`);
     if (errors.length) status(errors.join(' '), true);
   }
@@ -140,9 +144,11 @@
       li.querySelector('span').textContent = f.name;
       const [up, down, rm] = li.querySelectorAll('button');
       up.setAttribute('aria-label', `Move ${f.name} up`); down.setAttribute('aria-label', `Move ${f.name} down`); rm.setAttribute('aria-label', `Remove ${f.name}`);
-      up.onclick = () => { if (i) { [S.files[i - 1], S.files[i]] = [S.files[i], S.files[i - 1]]; combineFiles(); } };
-      down.onclick = () => { if (i < S.files.length - 1) { [S.files[i + 1], S.files[i]] = [S.files[i], S.files[i + 1]]; combineFiles(); } };
-      rm.onclick = () => { S.files.splice(i, 1); S.files.length ? combineFiles() : replaceScript(''); };
+      const without = () => S.files.filter(x => x !== f);
+      const move = to => { if (to >= 0 && to < S.files.length) { const list = without(); list.splice(to, 0, f); combineFiles(list); } };
+      up.onclick = () => move(i - 1);
+      down.onclick = () => move(i + 1);
+      rm.onclick = () => { const list = without(); list.length ? combineFiles(list) : replaceScript(''); };
       ol.appendChild(li);
     });
   }
@@ -995,16 +1001,19 @@
   }
   let lastKeyEdit = { i: -1, t: 0 };
   function remember() {
-    S.history.push(S.source); if (S.history.length > 50) S.history.shift();
+    S.history.push({ source: S.source, files: S.files }); if (S.history.length > 50) S.history.shift();
     S.future = [];
     lastKeyEdit = { i: -1, t: 0 };   // the next key press on the timeline is a step of its own
   }
   function step(from, to, done) {
     if (S.mode !== 'idle' || !from.length) return;
     const keep = S.selected;
-    to.push(S.source);
+    to.push({ source: S.source, files: S.files });
     lastKeyEdit = { i: -1, t: 0 };
-    useScript(from.pop());
+    const was = from.pop();
+    S.files = was.files;
+    useScript(was.source, { keepFiles: true });
+    renderFiles();
     if (keep >= 0 && keep < S.cues.length) markSelected(keep);
     status(done);
   }
@@ -1153,6 +1162,7 @@
         const commit = async () => {
           if (saved) return; saved = true;
           const name = inp.value.trim();
+          await flushSave();   // a waiting save still has the old name
           await C.db.patchProject(p.id, { name, named: !!name });
           if (project && p.id === project.id) { project.name = name; project.named = !!name; renderScript(); }
           renderProjects();
