@@ -19,6 +19,9 @@ AskFlowChecks.Run();
 AskSessionChecks.Run();
 AskTextChecks.Run();
 ClaudeChecks.Run();
+AssistantChecks.Run();
+ChatChecks.Run();
+ChatListChecks.Run();
 AskControllerChecks.Run();
 PluginChecks.Run();
 

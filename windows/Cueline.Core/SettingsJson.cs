@@ -36,6 +36,12 @@ public static class SettingsJson
             s.SpeechLocale = Str(r, "speechLocale");
             if (Hearings.Parse(Str(r, "askHearing")) is { } hearing) s.AskHearing = hearing;
             if (Str(r, "askModel") is { } model) s.AskModel = model;
+            if (Assistants.Parse(Str(r, "askAssistant")) is { } assistant) s.AskAssistant = assistant;
+            s.AskSaveChats = Get(r, "askSaveChats", JsonValueKind.True) is not null;
+            s.AskChatInPlace = Get(r, "askChatInPlace", JsonValueKind.True) is not null;
+            if (Get(r, "askChats", JsonValueKind.Object) is { } chats)   // a broken entry is dropped, the rest stays
+                foreach (var p in chats.EnumerateObject())
+                    if (Assistants.Parse(p.Name) is { } a && Chat(p.Value) is { } chat) s.AskChats[a] = chat;
             s.Frame = Frame(r);
             s.FrameScale = Num(r, "frameScale");
             if (Get(r, "lastScript", JsonValueKind.Object) is { } last) s.LastScript = Script(last);
@@ -65,6 +71,13 @@ public static class SettingsJson
             if (s.SpeechLocale is not null) w.WriteString("speechLocale", s.SpeechLocale);
             w.WriteString("askHearing", s.AskHearing.Name());
             w.WriteString("askModel", s.AskModel);
+            w.WriteString("askAssistant", s.AskAssistant.Name());
+            w.WriteBoolean("askSaveChats", s.AskSaveChats);
+            w.WriteBoolean("askChatInPlace", s.AskChatInPlace);
+            w.WriteStartObject("askChats");
+            foreach (var a in Assistants.All)
+                if (s.AskChats.TryGetValue(a, out var chat)) { w.WritePropertyName(a.Name()); Chat(w, chat); }
+            w.WriteEndObject();
             if (s.Frame is not null)
             {
                 w.WriteStartArray("frame");
@@ -94,6 +107,26 @@ public static class SettingsJson
         w.WriteString("text", s.Text);
         w.WriteNumber("line", s.Line);
         w.WriteEndObject();
+    }
+
+    /// <summary>The Mac writes a date as the seconds since 2001 began.</summary>
+    static readonly DateTimeOffset Since = new(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    static void Chat(Utf8JsonWriter w, ChatRef c)
+    {
+        w.WriteStartObject();
+        w.WriteString("id", c.Id);
+        w.WriteString("title", c.Title);
+        w.WriteNumber("updated", (c.Updated - Since).TotalSeconds);
+        if (c.Folder is not null) w.WriteString("folder", c.Folder);
+        w.WriteEndObject();
+    }
+
+    static ChatRef? Chat(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object || Str(e, "id") is not { } id || Str(e, "title") is not { } title || Num(e, "updated") is not { } at) return null;
+        try { return new(id, title, Since.AddSeconds(at), Str(e, "folder")); }
+        catch (ArgumentOutOfRangeException) { return null; }
     }
 
     static LastScript? Script(JsonElement e) =>

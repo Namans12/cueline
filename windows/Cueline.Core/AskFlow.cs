@@ -49,6 +49,8 @@ public sealed class AskFlow
     public const double HoldToCancel = 0.8, ListenLimit = 60, CallNoteAfter = 10;
 
     public AskState State { get; private set; } = new AskState.Idle();
+    /// <summary>Seconds a question may take: the chosen assistant's.</summary>
+    public int AnswerLimit { get; set; } = Assistant.Claude.TimeoutSeconds();
     double? keyDownAt;
     bool sendable, heardCall, callNoteShown;
 
@@ -161,8 +163,8 @@ public sealed class AskFlow
                 if (t - l.Since < CallNoteAfter || heardCall || callNoteShown) return [];
                 callNoteShown = true;
                 return [new AskEffect.Note("Nothing from the call yet")];
-            case AskState.Thinking th when t - th.Since >= ClaudeLaunch.TimeoutSeconds:
-                State = new AskState.Error(AskFailure.TimedOut(ClaudeLaunch.TimeoutSeconds));
+            case AskState.Thinking th when t - th.Since >= AnswerLimit:
+                State = new AskState.Error(AskFailure.TimedOut(AnswerLimit));
                 return [new AskEffect.CancelAnswer()];
             default:
                 return [];

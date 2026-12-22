@@ -64,6 +64,23 @@ public static class PluginInstall
     public static readonly IReadOnlyList<string> InstallPlugin = ["plugin", "install", PluginId, "--json"];
     public static readonly IReadOnlyList<string> ListPlugins = ["plugin", "list", "--json"];
 
+    /// <summary>The name the helper is added under in Codex and Antigravity.</summary>
+    public const string ServerName = "cueline";
+
+    /// <summary>After `codex` or `agy`: add the helper, by its full path.</summary>
+    public static IReadOnlyList<string> AddArguments(Assistant a, string helper) =>
+        a == Assistant.Codex ? ["mcp", "add", ServerName, "--", helper] : ["mcp", "add", ServerName, helper];
+    public static IReadOnlyList<string> ListArguments(Assistant a) => a == Assistant.Codex ? ["mcp", "list", "--json"] : ["mcp", "list"];
+
+    /// <summary>True when the list holds a server named `cueline`. Codex: an array of objects with a "name". Antigravity: a
+    /// table whose first column is the name.</summary>
+    public static bool IsAdded(Assistant a, string list) => a == Assistant.Codex
+        ? Json(list) is { ValueKind: JsonValueKind.Array } all && all.EnumerateArray().Any(i => Str(i, "name") == ServerName)
+        : list.Split('\n').Any(l => l.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() == ServerName);
+
+    public static string CouldNotStart(Assistant a) => $"Could not start {a.ShortName()}.";
+    public static string DidNotAnswer(Assistant a, int seconds) => $"{a.ShortName()} did not answer in {seconds} s.";
+
     static string? Str(JsonElement o, string name) =>
         o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 

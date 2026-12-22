@@ -24,9 +24,17 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>Stored key strings by action. A string that does not parse stays stored; Combo falls back.</summary>
     public Dictionary<KeyAction, string> Keys { get; set; } = new(DefaultKeys);
     public string? SpeechLocale { get; set; }
-    /// <summary>Who Ask listens to, and which Claude model answers: "haiku" (Faster) or "sonnet" (Smarter).</summary>
+    /// <summary>Who Ask listens to, and which model answers: "haiku" (Faster) or "sonnet" (Smarter), whichever assistant it is.</summary>
     public Hearing AskHearing { get; set; } = Hearing.CallerAndMe;
     public string AskModel { get; set; } = ClaudeLaunch.Faster;
+    /// <summary>Whose command line answers Ask.</summary>
+    public Assistant AskAssistant { get; set; } = Assistant.Claude;
+    /// <summary>Keep each call as a chat of the assistant's, and continue a picked chat itself, not in a copy.</summary>
+    public bool AskSaveChats { get; set; }
+    public bool AskChatInPlace { get; set; }
+    /// <summary>The chat picked to continue, for each assistant that has one.</summary>
+    public Dictionary<Assistant, ChatRef> AskChats { get; set; } = [];
+    public ChatRef? PickedChat => AskChats.GetValueOrDefault(AskAssistant);
     /// <summary>The strip's frame: x, y, width, height in Windows screen coordinates (y down).</summary>
     public double[]? Frame { get; set; }
     /// <summary>The display scale (1.5 for 150%) of the monitor when Frame was saved; null in files from before 0.2.3.
@@ -116,6 +124,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     {
         var s = (PresenterSettings)MemberwiseClone();
         s.Keys = new(Keys);
+        s.AskChats = new(AskChats);
         s.Frame = Frame?.ToArray();
         s.Recents = [.. Recents];
         return s;
@@ -125,7 +134,10 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel &&
+        AskAssistant == o.AskAssistant && AskSaveChats == o.AskSaveChats && AskChatInPlace == o.AskChatInPlace &&
+        AskChats.Count == o.AskChats.Count && AskChats.All(c => o.AskChats.GetValueOrDefault(c.Key) == c.Value) &&
+        (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
         LastScript == o.LastScript && Recents.SequenceEqual(o.Recents);
 
     public override bool Equals(object? obj) => Equals(obj as PresenterSettings);

@@ -2,9 +2,12 @@ using System.Text.Json;
 
 namespace Cueline.Core;
 
+/// <summary>What an assistant's answer is made of, whichever assistant it is.</summary>
 public abstract record ClaudeEvent
 {
     public sealed record Text(string Value) : ClaudeEvent;
+    /// <summary>The chat's id (Claude `session_id`, Codex `thread_id`, Antigravity `conversation_id`), reported once.</summary>
+    public sealed record Session(string Id) : ClaudeEvent;
     public sealed record Done : ClaudeEvent;
     /// <summary>`Message` is what the strip shows (AskFailure) once it leaves the runner.</summary>
     public sealed record Failed(string Message) : ClaudeEvent;
@@ -15,40 +18,23 @@ public abstract record ClaudeEvent
 /// comes from the partial `text_delta` lines. The answer ends at `message_stop` (or, if that never arrives, at a
 /// successful `result` line); a `result` with `is_error` set is a failure. Everything else is ignored.
 /// </summary>
-public sealed class ClaudeStream
+public sealed class ClaudeStream : AnswerStream
 {
-    bool finished;
-
-    public IReadOnlyList<ClaudeEvent> Read(string line)
+    protected override IReadOnlyList<ClaudeEvent> Read(JsonElement o)
     {
-        try
+        switch (o.Str("type"))
         {
-            using var doc = JsonDocument.Parse(line);
-            var o = doc.RootElement;
-            switch (Str(o, "type"))
-            {
-                case "stream_event" when o.TryGetProperty("event", out var e):
-                    if (Str(e, "type") == "message_stop") return Finish();
-                    return Str(e, "type") == "content_block_delta" && e.TryGetProperty("delta", out var delta) &&
-                        Str(delta, "type") == "text_delta" && Str(delta, "text") is { Length: > 0 } text
-                        ? [new ClaudeEvent.Text(text)] : [];
-                case "result":
-                    if (!o.TryGetProperty("is_error", out var bad) || bad.ValueKind != JsonValueKind.True) return Finish();
-                    return [new ClaudeEvent.Failed(Str(o, "result") is { Length: > 0 } why ? why : "Claude stopped without an answer.")];
-                default:
-                    return [];
-            }
+            case "stream_event" when o.Get("event") is { } e:
+                if (e.Str("type") == "message_stop") return End(new ClaudeEvent.Done());
+                return e.Str("type") == "content_block_delta" && e.Get("delta") is { } delta && delta.Str("type") == "text_delta" && delta.Str("text") is { Length: > 0 } text
+                    ? [new ClaudeEvent.Text(text)] : [];
+            case "system":
+                return Session(o.Str("session_id"));
+            case "result":
+                if (!o.Is("is_error")) return End(new ClaudeEvent.Done());
+                return [new ClaudeEvent.Failed(o.Str("result") is { Length: > 0 } why ? why : "Claude stopped without an answer.")];
+            default:
+                return [];
         }
-        catch (JsonException) { return []; }
     }
-
-    IReadOnlyList<ClaudeEvent> Finish()
-    {
-        if (finished) return [];
-        finished = true;
-        return [new ClaudeEvent.Done()];
-    }
-
-    static string? Str(JsonElement o, string name) =>
-        o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 }

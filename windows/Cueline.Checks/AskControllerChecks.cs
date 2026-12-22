@@ -57,12 +57,17 @@ static class AskControllerChecks
         public void Hear(Speaker who, string running) { heard.Update(who, running, Now); Updated?.Invoke(heard); }
         public void EarNote(string t) => Noted?.Invoke(t);
 
-        void IAskRunner.Ask(string user, string model, string rules, Action<ClaudeEvent> events)
+        void IAskRunner.Ask(AssistantAsk ask, Action<ClaudeEvent> events)
         {
-            Expect(rules == AskPrompt.Rules);
-            (Prompt, Model, Answer) = (user, model, events);
-            Log.Add("claude " + model);
+            Expect(ask.Rules == AskPrompt.Rules);
+            (Prompt, Model, Answer, Asked) = (ask.User, ask.Model, events, ask);
+            Log.Add("claude " + ask.Model);
         }
+        public AssistantAsk? Asked;
+        /// <summary>A Claude chat being read for its text: call it with what was found.</summary>
+        public Action<string?>? Excerpt;
+        public void ReadChat(string id, Action<string?> then) { Log.Add("read " + id); Excerpt = then; }
+        public void ChatChanged() => Log.Add("chat");
         void IAskRunner.Cancel() { if (Answer is not null) Log.Add("claude cancel"); Answer = null; }
     }
 
@@ -85,6 +90,14 @@ static class AskControllerChecks
         c.Press();
         c.Context(Lines);
         return (w, c);
+    }
+
+    static void Ask(World w, AskController c)
+    {
+        c.Press();
+        w.Hear(Speaker.Them, "when is the launch");
+        c.Press();
+        c.Context(Lines);
     }
 
     static ClaudeEvent Text(string t) => new ClaudeEvent.Text(t);
@@ -181,6 +194,80 @@ static class AskControllerChecks
             var (w, _) = Asked();
             w.Wait(31);
             Expect(w.Card.Contains("No answer in 30 s") && w.Log.Contains("claude cancel"));
+        });
+
+        Check("each assistant has its own time limit, and is named when it gives nothing", () =>
+        {
+            foreach (var a in Assistants.All)
+            {
+                var (w, c) = New();
+                w.Settings.AskAssistant = a;
+                Ask(w, c);
+                Equal(a, w.Asked!.Assistant);
+                w.Wait(a.TimeoutSeconds() - 2);
+                Expect(w.Card.Contains("thinking"), w.Card);
+                w.Wait(3);
+                Expect(w.Card.Contains($"No answer in {a.TimeoutSeconds()} s"), w.Card);
+                Ask(w, c);
+                w.Answer!(Done);
+                Expect(w.Card.Contains(a.ShortName() + " gave no answer"), w.Card);
+            }
+        });
+
+        Check("a saved call: the next Ask continues its chat and sends nothing again; Settings hears of it; a new script ends it", () =>
+        {
+            var (w, c) = New();
+            w.Settings.AskSaveChats = true;
+            Ask(w, c);
+            Expect(w.Asked!.Plan is { Save: true, ContinueId: null } && c.CallChat is null);
+            w.Answer!(new ClaudeEvent.Session("s1"));
+            w.Answer!(Text("In June."));
+            Expect(c.CallChat is null, "not before the whole answer");
+            w.Answer!(Done);
+            Equal(new CallChat(Assistant.Claude, "s1", null), c.CallChat);
+            Equal(1, w.Log.Count(l => l == "chat"));
+            Ask(w, c);
+            Equal("s1", w.Asked!.Plan.ContinueId);
+            Expect(!w.Prompt.Contains("Earlier in this call"), w.Prompt);
+            c.ScriptLoaded();
+            Expect(c.CallChat is null && w.Log.Count(l => l == "chat") == 2);
+            w.Answer!(new ClaudeEvent.Session("s2"));
+            w.Answer!(Text("Late."));
+            w.Answer!(Done);
+            Expect(c.CallChat is null, "an answer from the old call is not this call's chat");
+        });
+
+        Check("a copy of a picked Claude chat: its text is read first and sent, and a closed Ask is never sent", () =>
+        {
+            var (w, c) = New();
+            w.Settings.AskChats[Assistant.Claude] = new ChatRef("p1", "T", DateTimeOffset.UnixEpoch, null);
+            Ask(w, c);
+            Expect(w.Log.Contains("read p1") && w.Asked is null);
+            w.Excerpt!("User: hello");
+            Equal(AskPrompt.User("Them: when is the launch", Lines, pickedChat: "User: hello"), w.Prompt);
+            Expect(w.Prompt.Contains("\nThe chat the presenter picked to continue (its most recent part):\nUser: hello\n"), w.Prompt);
+            w.Asked = null;
+            Ask(w, c);
+            c.Cancel();
+            w.Excerpt!("User: hello");
+            Expect(w.Asked is null);
+            Ask(w, c);
+            w.Excerpt!(null);
+            Expect(w.Asked is not null && !w.Prompt.Contains("picked to continue"), "a chat that is gone: the Ask still runs");
+        });
+
+        Check("a tool call from the presenter's own chat adds what to do about it", () =>
+        {
+            foreach (var inPlace in new[] { true, false })
+            {
+                var (w, c) = New();
+                w.Settings.AskAssistant = Assistant.Codex;
+                w.Settings.AskChatInPlace = inPlace;
+                w.Settings.AskChats[Assistant.Codex] = new ChatRef("p1", "T", DateTimeOffset.UnixEpoch, null);
+                Ask(w, c);
+                w.Answer!(Text("<function_calls>"));
+                Equal(inPlace, w.Card.Contains("set Continue in to A copy of the chat in Settings."));
+            }
         });
 
         Check("a tool call written as text stops Claude Code", () =>

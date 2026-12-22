@@ -68,6 +68,8 @@ public sealed class AskAnswer
     public const string CutOffMarker = " (cut off)";
     /// <summary>Shown when an answer was only a tool call written out as text.</summary>
     public const string ToolCallMessage = "The assistant tried to use a tool, such as web search, which Ask turns off. Ask again.";
+    /// <summary>Added only when the chat Ask resumed is the presenter's own, which replays its tool lists.</summary>
+    public const string ToolCallAdvice = " If this chat keeps doing it, set Continue in to A copy of the chat in Settings.";
 
     int id;
     bool ended = true;
@@ -98,7 +100,8 @@ public sealed class AskAnswer
 
     public bool IsCurrent(int question) => question == id && !ended;
 
-    public AskOutcome Take(ClaudeEvent e, int question)
+    /// <summary>`assistant` names whose empty answer it was. The chat's id is for the app, not the card.</summary>
+    public AskOutcome Take(ClaudeEvent e, int question, Assistant assistant = Assistant.Claude)
     {
         if (!IsCurrent(question)) return AskOutcome.None;
         switch (e)
@@ -116,7 +119,7 @@ public sealed class AskAnswer
                 return string.IsNullOrWhiteSpace(Shown) ? AskOutcome.None : new(AskOutcomeKind.Text, Shown);
             case ClaudeEvent.Done:
                 End();
-                return text.Length == 0 ? new(AskOutcomeKind.Failed, AskFailure.NoAnswer) : new(AskOutcomeKind.Done, text);
+                return text.Length == 0 ? new(AskOutcomeKind.Failed, AskFailure.NoAnswer(assistant)) : new(AskOutcomeKind.Done, text);
             case ClaudeEvent.Failed f:
                 End();
                 if (text.Length == 0) return new(AskOutcomeKind.Failed, f.Message);

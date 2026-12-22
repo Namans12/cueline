@@ -58,18 +58,18 @@ static class ClaudeChecks
                 "-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose", "--no-session-persistence",
                 "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--settings", """{"alwaysThinkingEnabled":false}""",
                 "--model", "sonnet", "--append-system-prompt", "RULES TEXT",
-            }, ClaudeLaunch.Arguments("sonnet", "RULES TEXT").ToArray());
-            Equal("haiku", ClaudeLaunch.Arguments("haiku", "x")[14]);
-            Equal("haiku", ClaudeLaunch.Arguments("opus", "x")[14], "anything unknown is Faster");
+            }, Assistant.Claude.Arguments(ChatPlan.Plain, "sonnet", "RULES TEXT", "").ToArray());
+            Equal("haiku", Assistant.Claude.Arguments(ChatPlan.Plain, "haiku", "x", "")[14]);
+            Equal("haiku", Assistant.Claude.Arguments(ChatPlan.Plain, "opus", "x", "")[14], "anything unknown is Faster");
         });
 
         Check("Claude's environment drops the API keys and provider switches, keeps the rest", () =>
         {
-            var env = ClaudeLaunch.Environment(new Dictionary<string, string>
+            var env = Assistants.Environment(new Dictionary<string, string>
             {
                 ["ANTHROPIC_API_KEY"] = "k", ["anthropic_auth_token"] = "t", ["CLAUDE_CODE_USE_BEDROCK"] = "1", ["CLAUDE_CODE_USE_VERTEX"] = "1",
                 ["USERPROFILE"] = @"C:\Users\x", ["Path"] = @"C:\Windows",
-            });
+            }, null);
             Equal(new[] { "Path", "USERPROFILE" }, env.Keys.Order().ToArray());
             Equal(@"C:\Windows", env["PATH"], "names in any case, as Windows reads them");
         });
@@ -78,9 +78,9 @@ static class ClaudeChecks
         {
             Equal(new[]
             {
-                @"C:\Users\x\.local\bin\claude.exe", @"C:\Users\x\AppData\Roaming\npm\claude.exe", @"C:\Users\x\AppData\Roaming\npm\claude.cmd",
+                @"C:\Users\x\.local\bin\claude.exe", @"C:\Users\x\.local\bin\claude.cmd", @"C:\Users\x\AppData\Roaming\npm\claude.exe", @"C:\Users\x\AppData\Roaming\npm\claude.cmd",
                 @"D:\tools\claude.exe", @"D:\tools\claude.cmd", @"E:\my bin\claude.exe", @"E:\my bin\claude.cmd",
-            }, ClaudeLaunch.Candidates(@"C:\Users\x", @"C:\Users\x\AppData\Roaming", [@"D:\tools;;.;bin; ""E:\my bin\"" ", @"D:\tools", null]).ToArray());
+            }, Assistant.Claude.Candidates(@"C:\Users\x", @"C:\Users\x\AppData\Roaming", @"C:\Users\x\AppData\Local", [@"D:\tools;;.;bin; ""E:\my bin\"" ", @"D:\tools", null]).ToArray());
         });
 
         Check("npm's claude.cmd is read for the program it starts, so cmd.exe never sees the arguments", () =>
@@ -113,26 +113,26 @@ static class ClaudeChecks
                          "Failed to authenticate: OAuth session expired and could not be refreshed", "Not logged in \u00B7 Please run /login", "please LOG IN",
                          "Error: not signed in", "Unauthorized", "Authentication required", "Status: 401", "(401)", "HTTP/1.1 401 x", "code=401",
                      })
-                Equal(AskFailure.NotSignedIn, AskFailure.FromText(text), text);
+                Equal(AskFailure.NotSignedIn(), AskFailure.FromText(text), text);
             foreach (var text in new[] { "Could not find chat 2c401f3a-9b1e", "order 14015 failed", "the 4010 id", "id 0401", "boom" })
                 Equal(text, AskFailure.FromText(text), "not a sign-in");
-            Equal(AskFailure.LimitReached, AskFailure.FromText("Claude AI usage limit reached|1760000000"));
-            Equal(AskFailure.LimitReached, AskFailure.FromText("Rate LIMIT hit"));
+            Equal(AskFailure.LimitReached(), AskFailure.FromText("Claude AI usage limit reached|1760000000"));
+            Equal(AskFailure.LimitReached(), AskFailure.FromText("Rate LIMIT hit"));
             Equal("boom", AskFailure.FromText("  boom \n"));
             Equal("Claude Code stopped without an answer", AskFailure.FromText(""));
-            Equal("Claude Code is not installed", AskFailure.NotInstalled);
-            Equal("Claude Code is not signed in. Open a terminal, run claude and type /login.", AskFailure.NotSignedIn);
-            Equal("Your Claude plan's limit is reached", AskFailure.LimitReached);
+            Equal("Claude Code is not installed", AskFailure.NotInstalled());
+            Equal("Claude Code is not signed in. Open a terminal, run claude and type /login.", AskFailure.NotSignedIn());
+            Equal("Your Claude plan's limit is reached", AskFailure.LimitReached());
             Equal("No answer in 30 s", AskFailure.TimedOut(30));
-            foreach (var m in new[] { AskFailure.NotInstalled, AskFailure.NotSignedIn, AskFailure.LimitReached, AskFailure.Stopped, AskFailure.CouldNotStart }) NoDashes(m);
+            foreach (var m in new[] { AskFailure.NotInstalled(), AskFailure.NotSignedIn(), AskFailure.LimitReached(), AskFailure.Stopped(), AskFailure.CouldNotStart() }) NoDashes(m);
         });
 
         Check("a Claude Code that exits without an answer fails at once with its last error line", () =>
         {
-            Equal(AskFailure.Stopped, AskFailure.AfterExit(""));
-            Equal(AskFailure.Stopped, AskFailure.AfterExit(" \n\n  "));
-            Equal(AskFailure.NotSignedIn, AskFailure.AfterExit("Not logged in \u00B7 Please run /login\r\n"));
-            Equal(AskFailure.LimitReached, AskFailure.AfterExit("warming up\nClaude AI usage limit reached\n"));
+            Equal(AskFailure.Stopped(), AskFailure.AfterExit(""));
+            Equal(AskFailure.Stopped(), AskFailure.AfterExit(" \n\n  "));
+            Equal(AskFailure.NotSignedIn(), AskFailure.AfterExit("Not logged in \u00B7 Please run /login\r\n"));
+            Equal(AskFailure.LimitReached(), AskFailure.AfterExit("warming up\nClaude AI usage limit reached\n"));
             Equal("second line", AskFailure.AfterExit("first\r\n  second line \r\n\r\n"));
             Equal(new string('x', 120), AskFailure.AfterExit("a\n" + new string('x', 300)));
         });

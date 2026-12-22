@@ -152,6 +152,19 @@ static class PluginChecks
                 Expect(!PluginInstall.IsInstalled(not), not);
         });
 
+        Check("plugin rows: Codex and Antigravity get the helper by its full path, and are asked whether they have it", () =>
+        {
+            const string helper = @"C:\Users\a b\AppData\Local\Cueline\cueline-mcp.exe";
+            Equal(new[] { "mcp", "add", "cueline", "--", helper }, PluginInstall.AddArguments(Assistant.Codex, helper).ToArray());
+            Equal(new[] { "mcp", "add", "cueline", helper }, PluginInstall.AddArguments(Assistant.Antigravity, helper).ToArray());
+            Equal(new[] { "mcp", "list", "--json" }, PluginInstall.ListArguments(Assistant.Codex).ToArray());
+            Equal(new[] { "mcp", "list" }, PluginInstall.ListArguments(Assistant.Antigravity).ToArray());
+            Expect(PluginInstall.IsAdded(Assistant.Codex, """[{"name":"other"},{"name":"cueline","transport":{}}]"""));
+            foreach (var not in new[] { "[]", "", "cueline", """[{"name":"cueline2"}]""", """[{"name":"x","command":"cueline"}]""" }) Expect(!PluginInstall.IsAdded(Assistant.Codex, not), not);
+            Expect(PluginInstall.IsAdded(Assistant.Antigravity, "NAME     TYPE\r\nother    stdio\r\ncueline  stdio  enabled\r\n"));
+            foreach (var not in new[] { "", "NAME TYPE", "cueline2 stdio", "other cueline" }) Expect(!PluginInstall.IsAdded(Assistant.Antigravity, not), not);
+        });
+
         Check("plugin install: failure text", () =>
         {
             Equal("Remote branch x not found", PluginInstall.FailureMessage("", "\n  \nRemote branch x not found\nmore\n"));

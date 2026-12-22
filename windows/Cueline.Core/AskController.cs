@@ -14,6 +14,11 @@ public interface IAskHost
     void Apply(PresenterSettings s);
     /// <summary>Seconds on a steady clock.</summary>
     double Now { get; }
+    /// <summary>Reads a picked Claude chat's recent conversation, off the UI thread, and gives it to `then` on it; null when
+    /// there is none.</summary>
+    void ReadChat(string id, Action<string?> then);
+    /// <summary>The call's chat (AskController.CallChat) is another one, or none.</summary>
+    void ChatChanged();
     /// <summary>Runs `action` once after `seconds`, on the same thread; disposing it first stops that.</summary>
     IDisposable After(double seconds, Action action);
 }
@@ -30,16 +35,16 @@ public interface IAskEars
     AskTranscript Stop();
 }
 
-/// <summary>Runs the user's own Claude Code. `events` is called on the UI thread, and never after Cancel.</summary>
+/// <summary>Runs the user's own assistant. `events` is called on the UI thread, and never after Cancel.</summary>
 public interface IAskRunner
 {
-    void Ask(string user, string model, string rules, Action<ClaudeEvent> events);
+    void Ask(AssistantAsk ask, Action<ClaudeEvent> events);
     void Cancel();
 }
 
 /// <summary>
 /// Ask during a call (AskController.swift and its parts): carries out what AskFlow decides. It listens, sends the words
-/// heard and the script lines around the presenter's place to the user's own Claude Code, and streams the answer onto
+/// heard and the script lines around the presenter's place to the user's own assistant, and streams the answer onto
 /// the strip. The strip pauses while Ask listens and while a card shows, and resumes only if it ran.
 /// </summary>
 public sealed class AskController
@@ -53,6 +58,7 @@ public sealed class AskController
     readonly AskAnswer answer = new();
     readonly AskMemory memory = new();   // this call's earlier exchanges, in memory only
     readonly AskKeyGate key = new();
+    readonly AskChats chats;             // which chat this call is in
     IDisposable? ticker, contextTimeout;
     AskTranscript heard = new();
     string note = "", question = "", sentHeard = "", lastShown = "";
@@ -64,11 +70,15 @@ public sealed class AskController
     public AskController(IAskHost host, IAskEars ears, IAskRunner runner)
     {
         (this.host, this.ears, this.runner) = (host, ears, runner);
+        chats = new(() => host.Settings, Directory.Exists);
+        chats.Changed += host.ChatChanged;
         ears.Updated += HeardUpdate;
         ears.Noted += Show;
     }
 
     public AskState State => flow.State;
+    /// <summary>This call's chat, when the assistant keeps it.</summary>
+    public CallChat? CallChat => chats.Current;
 
     // ---- input ----
 
@@ -113,6 +123,7 @@ public sealed class AskController
     {
         call++;   // an Ask still running keeps its card, but its answer is not part of the new call
         memory.Clear();
+        chats.Reset();
     }
 
     /// <summary>The page's web process died, or the page started again: Ask goes back to idle with everything stopped,
@@ -125,7 +136,7 @@ public sealed class AskController
         lastShown = "";   // a new page: show the state again
     }
 
-    /// <summary>The app is quitting: the ears stop and a running Claude Code is ended.</summary>
+    /// <summary>The app is quitting: the ears stop and a running assistant is ended.</summary>
     public void Quit()
     {
         ears.Stop();
@@ -171,7 +182,7 @@ public sealed class AskController
         Event(new AskEvent.Tick(host.Now));   // starts the next second, unless Ask is idle now
     }
 
-    /// <summary>Stops a Claude Code still running for an earlier or closed question; its events are dropped.</summary>
+    /// <summary>Stops an assistant still running for an earlier or closed question; its events are dropped.</summary>
     void EndAnswer()
     {
         runner.Cancel();
@@ -219,6 +230,7 @@ public sealed class AskController
     {
         var id = answer.Begin();
         askedCall = call;
+        flow.AnswerLimit = host.Settings.AskAssistant.TimeoutSeconds();
         sentHeard = heard.Text;
         question = AskQuestion.Pick(sentHeard);
         waitingForContext = id;
@@ -226,26 +238,36 @@ public sealed class AskController
         host.Send("askContext");
     }
 
-    /// <summary>The script lines the page gave. Only they, the words heard and this call's earlier exchanges leave the
-    /// PC, through the user's own Claude Code.</summary>
+    /// <summary>The script lines the page gave. Only they, the words heard, this call's earlier exchanges (unless the chat
+    /// it continues holds them) and the recent text of a Claude chat picked to be copied leave the PC, through the user's
+    /// own assistant.</summary>
     public void Context(ScriptContext script)
     {
         if (waitingForContext is not { } id) return;
         StopWaiting();
         if (!answer.IsCurrent(id)) return;
-        runner.Ask(AskPrompt.User(sentHeard, script, memory.Exchanges), host.Settings.AskModel, AskPrompt.Rules, e => Answered(e, id));
+        var plan = chats.Begin();
+        if (plan.ExcerptOf is { } picked) host.ReadChat(picked, text => { if (answer.IsCurrent(id)) Ask(id, script, plan, text); });
+        else Ask(id, script, plan, null);
     }
+
+    void Ask(int id, ScriptContext script, ChatPlan plan, string? pickedChat) =>
+        runner.Ask(new(chats.Assistant, AskPrompt.User(sentHeard, script, plan.IncludeEarlier ? memory.Exchanges : [], pickedChat),
+            host.Settings.AskModel, plan, AskPrompt.Rules), e => Answered(e, id));
 
     void Answered(ClaudeEvent e, int id)
     {
-        var outcome = answer.Take(e, id);
+        var thisCall = askedCall == call;
+        if (e is ClaudeEvent.Session s && answer.IsCurrent(id) && thisCall) chats.Reported(s.Id);
+        var outcome = answer.Take(e, id, chats.Assistant);
         if (outcome.Kind == AskOutcomeKind.Ignore) return;
-        if (askedCall == call) memory.Record(question, outcome);
+        if (thisCall) memory.Record(question, outcome);
+        if (thisCall && outcome.Kind is AskOutcomeKind.Done or AskOutcomeKind.CutOff) chats.Finished(outcome);
         if (answer.StoppedToolCall) runner.Cancel();   // so it does not loop on tokens
         Event(outcome.Kind switch
         {
             AskOutcomeKind.Text => new AskEvent.AnswerStarted(),
-            AskOutcomeKind.Failed => new AskEvent.Failed(outcome.Text),
+            AskOutcomeKind.Failed => new AskEvent.Failed(outcome.Text + (answer.StoppedToolCall && chats.ResumedPicked ? AskAnswer.ToolCallAdvice : "")),
             _ => new AskEvent.AnswerDone(),   // a cut-off answer keeps its text, marked, on the answer card
         });
     }
