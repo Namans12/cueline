@@ -48,7 +48,7 @@ Your work is saved as you go, in this browser only: the script and its files, th
 
 ## The timeline
 
-Under the video, every line is a block on a timeline (dark: timed, grey: timed from its word count, an orange underline: too fast to say). Drag a block's middle to move the line, or its left or right edge to change when it starts or ends; it never overlaps its neighbours. Click a block to select its line, or empty space to jump there. Each edit is written into the script with its exact times. **Cmd+Z** (Ctrl+Z on Windows) undoes timeline and tap-to-time edits.
+Under the video, every line is a block on a timeline (dark: timed, grey: timed from its word count, an orange underline: too fast to say). Drag a block's middle to move the line, or its left or right edge to change when it starts or ends; it never overlaps its neighbours. Click a block to select its line, or empty space to jump there. Each edit is written into the script with its exact times. **Cmd+Z** (Ctrl+Z on Windows) undoes timeline and tap-to-time edits, and brings back the script you replaced by pasting or opening another. **Shift+Cmd+Z** (Ctrl+Shift+Z) redoes. Undo stays within the open project.
 
 ## Timing a script by tapping
 
@@ -106,7 +106,7 @@ Each take also has a **backup recording** (the browser's own compressed file, un
 
 Settings (the sliders button at the top right): text size, reading-line position, speaking rate for untimed lines, countdown, rehearsal speed (0.75x to 1x), microphone, noise suppression, mirrored text for teleprompter glass, single-key shortcuts on or off, and the theme (**Light**, **Dark**, or **Match the system**, the default). **Take the tour** in Settings replays the four-step tour shown on first use.
 
-Keys: **P** rehearse, **R** record (or start over while recording), **T** tap to time, **Esc** stop or cancel the countdown (with nothing running, it drops the selected line), **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit.
+Keys: **P** rehearse, **R** record (or start over while recording), **T** tap to time, **Esc** stop or cancel the countdown (with nothing running, it drops the selected line), **Left/Right** move 5 seconds, **Cmd/Ctrl+Z** undo a timeline or tap edit or a replaced script, **Shift+Cmd/Ctrl+Z** redo.
 
 Drag the divider between the side panel and the script to make the video bigger or smaller (or focus it and use the arrow keys). It stops where the whole video would no longer fit the window. Double-click it to reset. The width is remembered.
 
