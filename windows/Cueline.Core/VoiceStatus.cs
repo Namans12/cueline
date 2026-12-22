@@ -35,7 +35,7 @@ public sealed record VoiceStatus(VoiceStatusKind Kind, string? Language = null)
         VoiceStatusKind.NoOfflineSpeech => $"No offline speech for {Language} on this PC.",
         VoiceStatusKind.CannotListen => "Could not start the microphone. Check Sound in Windows Settings.",
         VoiceStatusKind.NoMicrophone => "No microphone found. Plug one in, then choose Follow my voice again.",
-        VoiceStatusKind.SpeechMissing => "Speech files are missing from the Cueline folder. Download Cueline again.",
+        VoiceStatusKind.SpeechMissing => "Speech files are missing or damaged. Install Cueline again.",
         _ => "Listening stopped. Choose Follow my voice to start again.",
     };
 

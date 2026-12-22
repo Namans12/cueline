@@ -23,7 +23,14 @@ static class SpeechFiles
     {
         var missing = SpeechModel.Missing(ModelFolder);
         if (missing.Count > 0) throw new FileNotFoundException($"speech model incomplete at {ModelFolder}: {string.Join(", ", missing)}");
-        return VoskSession.LoadModel(ModelFolder);
+        var model = VoskSession.LoadModel(ModelFolder);
+        try { using var works = new VoskSession(model); }   // a damaged graph only shows here
+        catch
+        {
+            model.Dispose();
+            throw;
+        }
+        return model;
     }
 }
 
