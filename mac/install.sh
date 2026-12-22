@@ -8,7 +8,7 @@
 # Settings, for testing: CUELINE_TAG (release tag), CUELINE_DEST (folder), CUELINE_NO_OPEN=1.
 set -euo pipefail
 
-TAG="${CUELINE_TAG:-presenter-v0.2.1}"
+TAG="${CUELINE_TAG:-presenter-v0.2.2}"
 VERSION="${TAG#presenter-v}"
 URL="https://github.com/Namans12/cueline/releases/download/$TAG/Cueline-$VERSION-mac.zip"
 DEST="${CUELINE_DEST:-/Applications}"

@@ -10,7 +10,7 @@ The appendix lists the 15 older hand tests. The new hand tests are in `docs/TEST
 
 ## 1. Where things stand (12 Dec 2026)
 
-- **Repository:** `https://github.com/Namans12/cueline`, branch `main` (everything from `feat/presenter` was merged on 21 Dec 2026 and released as 0.2.0 and 0.2.1). On the Mac, the clone lives at `/Users/naman/cueline`.
+- **Repository:** `https://github.com/Namans12/cueline`, branch `main` (everything from `feat/presenter` was merged on 21 Dec 2026 and released as 0.2.0 and 0.2.1; 0.2.2 fixed bugs in the Mac app). On the Mac, the clone lives at `/Users/naman/cueline`.
 - **What the user asked for on 12 Dec, and what is built** (plan: `docs/superpowers/plans/2026-12-12-cueline-chats-and-assistants.md`; per-task reports and rulings: `.superpowers/sdd/2026-12-12-cueline-chats-and-assistants/`):
   - **Pointers and longer answers** (commit `c0a95f8`). Claude's rules now give short spoken answers by default and up to 8 numbered one-line steps when asked for steps or pointers. The card draws real numbered and bulleted lists. A long answer shrinks, then scrolls; it is never cut with "...". Control-Option-Up and Down now step through it a step or sentence at a time and never close it; the card's × or the Pause key closes it (14 Dec). The "I don't have your script" opener is gone from the rules.
   - **Three assistants** (`30de649`, `c1170a0`, `3ed6122`). Ask runs through Claude Code, Codex (the user's ChatGPT login) or Antigravity (the user's Google login). Settings, Ask has an Assistant pop-up and a Check connection button. Faster and Smarter map to a model for each assistant. No API keys.
