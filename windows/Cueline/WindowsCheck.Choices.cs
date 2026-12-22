@@ -52,14 +52,15 @@ static partial class WindowsCheck
         window.CreateControl();
         var results = new List<string>();
         var ok = true;
-        foreach (var want in new[] { "glass", "paper" })
+        var first = s.App.Settings.Theme;   // the checks run with the user's own look and opacities
+        foreach (var want in new[] { first == "glass" ? "paper" : "glass", first })
         {
             await Page(s, "(()=>{const r=document.querySelector('[data-act=look]').getBoundingClientRect();presenter.clickAt(r.x+r.width/2,r.y+r.height/2)})()");
             await Until(() => s.App.Settings.Theme == want, 3000);
             await Pump(200);
             var page = await Page(s, "document.documentElement.dataset.theme");
             results.Add($"settings={s.App.Settings.Theme} page={page} Settings window={window.LookShown}");
-            ok &= s.App.Settings.Theme == want && page == $"\"{want}\"" && window.LookShown == (want == "glass" ? "Glass 85%" : "Paper 97%");
+            ok &= s.App.Settings.Theme == want && page == $"\"{want}\"" && window.LookShown == $"{(want == "glass" ? "Glass" : "Paper")} {Math.Round(s.App.Settings.LookOpacity * 100)}%";
         }
         items.Add(new("a click on the strip's look pill switches Paper and Glass, and Settings follows", string.Join("; ", results), ok));
     }
