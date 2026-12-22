@@ -4,7 +4,7 @@
 
 Branch `fix/windows-0.2.3`, on the same PC as below: Windows 11 Home build 26320, WebView2 Runtime 160.0.4443.27, .NET 8 SDK 8.0.319, two monitors (250% and 150%), built-in Realtek microphone array. The 0.1.0 results further down still stand except where this section says otherwise; they were not all run again.
 
-Automated: all 24 Node test files pass; `build.ps1` gives 0 warnings, `checks: 139 ok, 0 failed, 0 skipped` and `self-check: all required items ok`; `--windows-check` passes in every part, including the new `choices` part.
+Automated: all 24 Node test files pass; `build.ps1` gives 0 warnings, `checks: 140 ok, 0 failed, 0 skipped` and `self-check: all required items ok`; `--windows-check` passes in every part, including the new `choices` part.
 
 Each bug was confirmed before it was fixed:
 
@@ -18,7 +18,7 @@ Each bug was confirmed before it was fixed:
 | A script chosen while the page starts or restarts was dropped | Failing checks | Checks, and `--windows-check` in the real page. Two scripts chosen quickly no longer restart the page |
 | The strip's size ignored a new display scale | Read in code | Checks, and a frame saved as 800 x 250 at 100% opened as 2000 x 625 on the 250% monitor |
 | Tracked moves appeared twice | A move made by real Word has the text in `w:moveFrom` and `w:moveTo` | Check with the same XML |
-| No size limit on scripts | Failing checks | 1 million characters, also for a `.docx` that unpacks to 300 MB and for pasted text (paste read in code only) |
+| No size limit on scripts | Failing checks | 1 million characters, also for a `.docx` that unpacks to 300 MB for pasted text, and for a script saved by an older version (it stays in the settings, and the strip says why it is not shown) |
 | Uninstall, then No, still closed Cueline | A throwaway installer with the old code | The same installer with the new code: No leaves it running, Yes closes it. The real installer was not run |
 | The look pill did nothing | Failing check | `--windows-check`: a click switches Paper and Glass in the page, the settings and the open Settings window |
 

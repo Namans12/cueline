@@ -76,9 +76,14 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
     /// <summary>Moves and resizes of the strip are saved once the page is past its start-up sample.</summary>
     public bool SavesFrame => Phase != PagePhase.WaitingForSample;
 
-    /// <summary>The app asks for a script (Open, Paste, a drop, a recent). It is recorded when the page has it.</summary>
+    /// <summary>Settings saved before 0.2.3 can hold a longer script than ScriptFile accepts now.</summary>
+    static bool TooBig(string text) => text.Length > ScriptFile.MaxTextChars;
+
+    /// <summary>The app asks for a script (Open, Paste, a drop, a recent). It is recorded when the page has it. One
+    /// over the size limit is refused, and what the strip shows stays.</summary>
     public IReadOnlyList<PageCommand> Load(string name, string text)
     {
+        if (TooBig(text)) return [new PageCommand.SetStatus(ScriptFile.TooBigMessage)];
         wanted = new LastScript(name, text, 0);
         return Phase == PagePhase.Live && pending is null ? LoadWanted() : [];
     }
@@ -203,6 +208,12 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
 
     List<PageCommand> Restoring(LastScript stored)
     {
+        if (TooBig(stored.Text))
+        {
+            Phase = PagePhase.Live;   // the sample stays; the script stays in the settings
+            storedFailed = true;
+            return [new PageCommand.SetStatus(ScriptFile.TooBigMessage)];
+        }
         Phase = PagePhase.Restoring;
         pending = stored;
         return [new PageCommand.LoadScript(stored.Name, stored.Text)];

@@ -233,6 +233,23 @@ static class PageChecks
             Expect(fresh.Settled, "no stored script: the sample is right");
         });
 
+        Check("a saved script over the size limit is not sent to the page, and it is not thrown away", () =>
+        {
+            // Versions before 0.2.3 had no limit, so settings.json can hold a longer script than Open accepts now.
+            var big = new LastScript("big.md", new string('a', ScriptFile.MaxTextChars + 1), 7);
+            var s = new PresenterSettings { LastScript = big, Recents = [big] };
+            var page = Session(s);
+            var sent = page.Message(Loaded);
+            Equal(0, sent.Count(c => c is C.LoadScript), "at start");
+            Equal(ScriptFile.TooBigMessage, sent.OfType<C.SetStatus>().Single().Text);
+            Expect(page.Settled, "the strip shows, with the message");
+            page.Message("""{"type":"position","line":0,"factor":1}""");
+            Expect(s.LastScript == big && s.Recents.Count == 1, "the sample's line is not saved over it");
+
+            Equal(ScriptFile.TooBigMessage, page.Load(big.Name, big.Text).OfType<C.SetStatus>().Single().Text, "from Recent Scripts or Paste");
+            Expect(page.Load("ok.md", new string('a', ScriptFile.MaxTextChars)).Single() is C.LoadScript, "a script at the limit loads");
+        });
+
         Check("a click on the strip's look pill reaches the app", () =>
         {
             var page = Session(new PresenterSettings());

@@ -91,7 +91,6 @@ public sealed partial class PresenterApp
         try { if (Clipboard.ContainsText()) text = Clipboard.GetText(); }
         catch (System.Runtime.InteropServices.ExternalException) { }
         if (string.IsNullOrWhiteSpace(text)) SetStatus("The clipboard has no text to use as a script.");
-        else if (text.Length > ScriptFile.MaxTextChars) SetStatus(ScriptFile.TooBigMessage);
         else Load("Pasted script.md", text);
     }
 
