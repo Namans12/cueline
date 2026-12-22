@@ -26,7 +26,9 @@ static class SettingsChecks
             Equal(0.97, s.PaperOpacity);
             Equal(150, s.DefaultWpm);
             Equal(1.0, s.Factor);
-            Equal(6, s.Keys.Count);
+            Equal(7, s.Keys.Count);
+            Equal(Hearing.CallerAndMe, s.AskHearing);
+            Equal("haiku", s.AskModel);
             Expect(s.SpeechLocale is null && s.Frame is null && s.LastScript is null && s.Recents.Count == 0);
         });
 
@@ -49,12 +51,24 @@ static class SettingsChecks
             using var doc = JsonDocument.Parse(s.ToJson());
             var names = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
             Equal(new[] { "visible", "theme", "textSize", "opacity", "paperOpacity", "defaultWpm", "factor", "keys",
-                          "speechLocale", "frame", "lastScript", "recents" }, names);
+                          "speechLocale", "askHearing", "askModel", "frame", "lastScript", "recents" }, names);
             var last = doc.RootElement.GetProperty("lastScript");
             Equal(new[] { "name", "text", "line" }, last.EnumerateObject().Select(p => p.Name).ToArray());
             Equal("ctrl+alt+space", doc.RootElement.GetProperty("keys").GetProperty("toggle").GetString());
             var plain = JsonDocument.Parse(new PresenterSettings().ToJson()).RootElement;
             Expect(!plain.TryGetProperty("frame", out _) && !plain.TryGetProperty("frameScale", out _) && !plain.TryGetProperty("lastScript", out _), "empty optionals are left out");
+        });
+
+        Check("Ask settings: old files get the defaults, odd values too, and choices are kept", () =>
+        {
+            var old = PresenterSettings.Load("""{"theme":"glass"}""");
+            Expect(old.AskHearing == Hearing.CallerAndMe && old.AskModel == "haiku" && old.Keys[KeyAction.Ask] == "ctrl+alt+a");
+            var odd = PresenterSettings.Load("""{"askModel":"opus","askHearing":"x"}""");
+            Expect(odd.AskHearing == Hearing.CallerAndMe && odd.AskModel == "haiku");
+            var kept = PresenterSettings.Load("""{"askModel":"sonnet","askHearing":"caller"}""");
+            Expect(kept.AskHearing == Hearing.Caller && kept.AskModel == "sonnet");
+            Equal(kept, SaveAndLoad(kept));
+            Expect(!kept.Equals(old) && !kept.Equals(new PresenterSettings { AskModel = "sonnet" }));
         });
 
         Check("settings clamp", () =>

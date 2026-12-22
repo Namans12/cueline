@@ -24,6 +24,9 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>Stored key strings by action. A string that does not parse stays stored; Combo falls back.</summary>
     public Dictionary<KeyAction, string> Keys { get; set; } = new(DefaultKeys);
     public string? SpeechLocale { get; set; }
+    /// <summary>Who Ask listens to, and which Claude model answers: "haiku" (Faster) or "sonnet" (Smarter).</summary>
+    public Hearing AskHearing { get; set; } = Hearing.CallerAndMe;
+    public string AskModel { get; set; } = ClaudeLaunch.Faster;
     /// <summary>The strip's frame: x, y, width, height in Windows screen coordinates (y down).</summary>
     public double[]? Frame { get; set; }
     /// <summary>The display scale (1.5 for 150%) of the monitor when Frame was saved; null in files from before 0.2.3.
@@ -43,6 +46,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     {
         [KeyAction.Toggle] = "ctrl+alt+space", [KeyAction.Back] = "ctrl+alt+up", [KeyAction.Forward] = "ctrl+alt+down",
         [KeyAction.Slower] = "ctrl+alt+left", [KeyAction.Faster] = "ctrl+alt+right", [KeyAction.ShowHide] = "ctrl+alt+h",
+        [KeyAction.Ask] = "ctrl+alt+a",
     };
 
     /// <summary>Settings from the file's text, field by field, with the clamps applied. Never throws: a broken
@@ -62,6 +66,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         s.TextSize = double.IsFinite(s.TextSize) ? Math.Clamp(s.TextSize, TextSizeMin, TextSizeMax) : 28;
         s.DefaultWpm = Math.Clamp(s.DefaultWpm, WpmMin, WpmMax);
         if (!Themes.Contains(s.Theme)) s.Theme = "paper";
+        if (s.AskModel != ClaudeLaunch.Smarter) s.AskModel = ClaudeLaunch.Faster;
         return s;
     }
 
@@ -104,6 +109,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public Dictionary<string, object> PageConfig() => new()
     {
         ["theme"] = Theme, ["textSize"] = TextSize, ["opacity"] = Opacity, ["paperOpacity"] = PaperOpacity, ["defaultWpm"] = DefaultWpm,
+        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name() },
     };
 
     public PresenterSettings Clone()
@@ -119,7 +125,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
         LastScript == o.LastScript && Recents.SequenceEqual(o.Recents);
 
     public override bool Equals(object? obj) => Equals(obj as PresenterSettings);

@@ -56,6 +56,20 @@ static class PageChecks
             for (var i = 0; i < 10; i++) Expect(slow.Allow(i * 61), "one a minute is always allowed");
         });
 
+        Check("Ask's clicks and script lines reach the app, whatever they hold", () =>
+        {
+            var page = new PageSession(() => new PresenterSettings());
+            Equal<C[]>([new C.Ask(AskClick.Press)], page.Message("""{"type":"askPress"}""").ToArray());
+            Equal<C[]>([new C.Ask(AskClick.HearSwitch)], page.Message("""{"type":"hearSwitch"}""").ToArray());
+            Equal<C[]>([new C.Ask(AskClick.Cancel)], page.Message("""{"type":"askCancel"}""").ToArray());
+            Equal<C[]>([new C.Ask(AskClick.Close)], page.Message("""{"type":"askClose"}""").ToArray());
+            ScriptContext Read(string json) => ((C.AskContext)page.Message(json).Single()).Script;
+            var s = Read("""{"type":"askContext","title":"T","section":"S","lines":["a","b"],"current":1}""");
+            Expect(s is { Title: "T", Section: "S", Current: 1 } && s.Lines.SequenceEqual(["a", "b"]));
+            Equal(1, Read("""{"type":"askContext","lines":["a","b"],"current":9}""").Current);
+            Expect(Read("""{"type":"askContext","title":7,"lines":{},"current":"x"}""") is { Title: "", Lines.Count: 0, Current: 0 });
+        });
+
         Check("start-up order: wait for the sample, configure, then load the stored script, then restore its line", () =>
         {
             var s = new PresenterSettings { Factor = 1.2, LastScript = new LastScript("talk.md", "hello", 7) };

@@ -33,12 +33,18 @@ public abstract record PageCommand
     public sealed record SwitchLook : PageCommand;
     /// <summary>A file was dropped on the page: read it (ScriptFile.Read) and load it through PageSession.Load.</summary>
     public sealed record ReadDrop(string? Name) : PageCommand;
+    /// <summary>A click on one of Ask's pills or cards.</summary>
+    public sealed record Ask(AskClick Click) : PageCommand;
+    /// <summary>The script lines around the current one, which Ask asked for.</summary>
+    public sealed record AskContext(ScriptContext Script) : PageCommand;
     public sealed record Log(string Text) : PageCommand;
     /// <summary>The page's web process died: load the page again.</summary>
     public sealed record Reload : PageCommand;
     /// <summary>It died too often: hide the strip for this run and tell the user (StripFailure), once.</summary>
     public sealed record GiveUp(string Reason) : PageCommand;
 }
+
+public enum AskClick { Press, HearSwitch, Cancel, Close }
 
 /// <summary>
 /// The app's side of the page's life: the message handling, start-up order and restarts of AppDelegate.swift
@@ -158,6 +164,16 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 return [new PageCommand.ReadDrop(Str(m, "name"))];
             case "position":
                 return Position(m, s);
+            case "askPress":
+                return [new PageCommand.Ask(AskClick.Press)];
+            case "hearSwitch":
+                return [new PageCommand.Ask(AskClick.HearSwitch)];
+            case "askCancel":
+                return [new PageCommand.Ask(AskClick.Cancel)];
+            case "askClose":
+                return [new PageCommand.Ask(AskClick.Close)];
+            case "askContext":
+                return [new PageCommand.AskContext(Context(m))];
             case "log":
                 return [new PageCommand.Log(Str(m, "text") ?? "")];
             case "error":
@@ -172,6 +188,13 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
             default:
                 return [];
         }
+    }
+
+    static ScriptContext Context(JsonElement m)
+    {
+        string[] lines = m.TryGetProperty("lines", out var l) && l.ValueKind == JsonValueKind.Array ? [.. l.EnumerateArray().Select(v => v.ToString())] : [];
+        var current = m.TryGetProperty("current", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var i) ? i : 0;
+        return new ScriptContext(Str(m, "title") ?? "", Str(m, "section") ?? "", lines, Math.Clamp(current, 0, Math.Max(0, lines.Length - 1)));
     }
 
     List<PageCommand> Position(JsonElement m, PresenterSettings s)

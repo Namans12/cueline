@@ -34,6 +34,8 @@ public static class SettingsJson
                 foreach (var p in keys.EnumerateObject())   // unknown actions and non-string values are ignored
                     if (KeyActions.Parse(p.Name) is { } a && Text(p.Value) is { } k) s.Keys[a] = k;
             s.SpeechLocale = Str(r, "speechLocale");
+            if (Hearings.Parse(Str(r, "askHearing")) is { } hearing) s.AskHearing = hearing;
+            if (Str(r, "askModel") is { } model) s.AskModel = model;
             s.Frame = Frame(r);
             s.FrameScale = Num(r, "frameScale");
             if (Get(r, "lastScript", JsonValueKind.Object) is { } last) s.LastScript = Script(last);
@@ -61,6 +63,8 @@ public static class SettingsJson
                 if (s.Keys.TryGetValue(a, out var k)) w.WriteString(KeyActions.Name(a), k);
             w.WriteEndObject();
             if (s.SpeechLocale is not null) w.WriteString("speechLocale", s.SpeechLocale);
+            w.WriteString("askHearing", s.AskHearing.Name());
+            w.WriteString("askModel", s.AskModel);
             if (s.Frame is not null)
             {
                 w.WriteStartArray("frame");

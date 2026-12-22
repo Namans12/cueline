@@ -15,5 +15,10 @@ PanelChecks.Run();
 LookChecks.Run();
 PageChecks.Run();
 WindowChecks.Run();
+AskFlowChecks.Run();
+AskSessionChecks.Run();
+AskTextChecks.Run();
+ClaudeChecks.Run();
+AskControllerChecks.Run();
 
 return Checks.Summary();

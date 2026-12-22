@@ -1,0 +1,191 @@
+namespace Cueline.Core;
+
+public abstract record AskState
+{
+    public sealed record Idle : AskState;
+    public sealed record Listening(double Since) : AskState;
+    public sealed record Thinking(double Since) : AskState;
+    public sealed record Answer : AskState;
+    public sealed record Error(string Message) : AskState;
+}
+
+public abstract record AskEvent
+{
+    public sealed record KeyDown(double At) : AskEvent;
+    public sealed record KeyUp(double At) : AskEvent;
+    public sealed record PillClick(double At) : AskEvent;
+    public sealed record Tick(double At) : AskEvent;
+    public sealed record HeardCall : AskEvent;
+    /// <summary>Whether what was heard so far has any words to send.</summary>
+    public sealed record Sendable(bool Yes) : AskEvent;
+    public sealed record AnswerStarted : AskEvent;
+    public sealed record AnswerDone : AskEvent;
+    public sealed record Failed(string Message) : AskEvent;
+    public sealed record Close : AskEvent;
+    public sealed record Cancel : AskEvent;
+    public sealed record PageRestarted : AskEvent;
+}
+
+public abstract record AskEffect
+{
+    public sealed record StartListening : AskEffect;
+    public sealed record StopListening : AskEffect;
+    public sealed record Send : AskEffect;
+    public sealed record CancelAnswer : AskEffect;
+    public sealed record PausePlayback : AskEffect;
+    public sealed record ResumePlayback : AskEffect;
+    public sealed record Note(string Text) : AskEffect;
+}
+
+/// <summary>
+/// The Ask state machine (AskFlow.swift): pure, so every rule is checked. The app feeds it events and carries out the
+/// effects. A press is decided when the key comes up, so a hold of 0.8 s or more can cancel instead. The Mac's events
+/// for chips, typed questions, plugin cards, screen pictures and keep listening are not here yet.
+/// </summary>
+public sealed class AskFlow
+{
+    public const double HoldToCancel = 0.8, ListenLimit = 60, CallNoteAfter = 10;
+
+    public AskState State { get; private set; } = new AskState.Idle();
+    double? keyDownAt;
+    bool sendable, heardCall, callNoteShown;
+
+    /// <summary>`playbackWasRunning` is what the caller remembered when listening began; it only decides whether to
+    /// resume.</summary>
+    public IReadOnlyList<AskEffect> Handle(AskEvent e, bool playbackWasRunning)
+    {
+        AskEffect[] resume = playbackWasRunning ? [new AskEffect.ResumePlayback()] : [];
+        switch (e)
+        {
+            case AskEvent.KeyDown k:
+                keyDownAt = k.At;
+                return [];
+            case AskEvent.KeyUp k:
+                if (keyDownAt is not { } down) return [];
+                keyDownAt = null;
+                // The small allowance keeps a hold of exactly 0.8 s from missing by floating-point rounding.
+                if (State is AskState.Listening && k.At - down >= HoldToCancel - 1e-9) return Cancel(resume);
+                return Press(k.At, down, resume);
+            case AskEvent.PillClick p:
+                return Press(p.At, p.At, resume);
+            case AskEvent.Tick t:
+                return Tick(t.At, resume);
+            case AskEvent.HeardCall when State is AskState.Listening:
+                heardCall = true;
+                return [];
+            case AskEvent.Sendable s when State is AskState.Listening:
+                sendable = s.Yes;
+                return [];
+            case AskEvent.AnswerStarted or AskEvent.AnswerDone when State is AskState.Thinking:
+                State = new AskState.Answer();
+                return [];
+            case AskEvent.Failed f when State is AskState.Thinking:
+                State = new AskState.Error(f.Message);
+                return [];
+            case AskEvent.Close when State is AskState.Answer or AskState.Error:
+                State = new AskState.Idle();
+                return resume;
+            case AskEvent.Cancel:
+                return Cancel(resume);
+            case AskEvent.PageRestarted:
+                return Cancel([]);
+            default:
+                return [];
+        }
+    }
+
+    void BeginListening(double t)
+    {
+        State = new AskState.Listening(t);
+        sendable = heardCall = callNoteShown = false;
+    }
+
+    /// <summary>`t` is when the press ended (a send counts its 30 s from there); `start` is when it began (listening
+    /// counts from there).</summary>
+    AskEffect[] Press(double t, double start, AskEffect[] resume)
+    {
+        switch (State)
+        {
+            case AskState.Idle:
+                BeginListening(start);
+                return [new AskEffect.PausePlayback(), new AskEffect.StartListening()];
+            case AskState.Listening:
+                return FinishListening(t, resume);
+            case AskState.Thinking:
+                BeginListening(start);
+                return [new AskEffect.CancelAnswer(), new AskEffect.StartListening()];
+            default:
+                BeginListening(start);
+                return [new AskEffect.StartListening()];
+        }
+    }
+
+    /// <summary>Stops listening: sends what was heard, or says nothing was heard and gives playback back.</summary>
+    AskEffect[] FinishListening(double t, AskEffect[] resume)
+    {
+        if (!sendable)
+        {
+            State = new AskState.Idle();
+            return [new AskEffect.StopListening(), new AskEffect.Note("Nothing heard"), .. resume];
+        }
+        State = new AskState.Thinking(t);
+        return [new AskEffect.StopListening(), new AskEffect.Send()];
+    }
+
+    AskEffect[] Cancel(AskEffect[] resume)
+    {
+        var was = State;
+        State = new AskState.Idle();
+        return was switch
+        {
+            AskState.Listening => [new AskEffect.StopListening(), .. resume],
+            AskState.Thinking => [new AskEffect.CancelAnswer(), .. resume],
+            AskState.Idle => [],
+            _ => resume,
+        };
+    }
+
+    AskEffect[] Tick(double t, AskEffect[] resume)
+    {
+        switch (State)
+        {
+            case AskState.Listening l:
+                if (t - l.Since >= ListenLimit) return FinishListening(t, resume);
+                if (t - l.Since < CallNoteAfter || heardCall || callNoteShown) return [];
+                callNoteShown = true;
+                return [new AskEffect.Note("Nothing from the call yet")];
+            case AskState.Thinking th when t - th.Since >= ClaudeLaunch.TimeoutSeconds:
+                State = new AskState.Error(AskFailure.TimedOut(ClaudeLaunch.TimeoutSeconds));
+                return [new AskEffect.CancelAnswer()];
+            default:
+                return [];
+        }
+    }
+}
+
+/// <summary>The Ask key: one key down per physical press. A key down while the key is already down is dropped, so a
+/// repeat never restarts the hold. A key up that never came (the keys were unregistered mid-press) does not swallow a
+/// later press: repeats arrive well within 2.5 s.</summary>
+public sealed class AskKeyGate
+{
+    public const double RepeatGap = 2.5;
+    bool isDown;
+    double last;
+
+    /// <summary>True when this key down starts a press.</summary>
+    public bool Down(double t)
+    {
+        var repeat = isDown && t - last < RepeatGap;
+        last = t;
+        if (repeat) return false;
+        return isDown = true;
+    }
+
+    /// <summary>True when this key up ends a press.</summary>
+    public bool Up()
+    {
+        var was = isDown;
+        isDown = false;
+        return was;
+    }
+}
