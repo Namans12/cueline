@@ -19,11 +19,9 @@ public static class DocxReader
     const string MarkupCompatibility = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     const string RelationshipsNs = "http://schemas.openxmlformats.org/package/2006/relationships";
 
-    public static string Read(string path)
-    {
-        using var file = File.OpenRead(path);
-        return Read(file);
-    }
+    /// <summary>The most a part may unpack to. Word writes up to about 60 bytes of XML a character; a small file that
+    /// unpacks to more (a zip bomb) is refused with ScriptFile.TooBigMessage.</summary>
+    const long MaxPartBytes = 100_000_000;
 
     public static string Read(Stream stream)
     {
@@ -31,7 +29,7 @@ public static class DocxReader
         {
             using var zip = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
             var part = MainPart(zip) ?? throw new InvalidDataException("no Word document in the file");
-            using var xml = part.Open();
+            using var xml = new LimitedStream(part.Open(), MaxPartBytes);
             return Text(xml);
         }
         catch (Exception e) when (e is XmlException or IOException)
@@ -45,7 +43,7 @@ public static class DocxReader
     {
         if (zip.GetEntry("word/document.xml") is { } usual) return usual;
         if (zip.GetEntry("_rels/.rels") is not { } rels) return null;
-        using var s = rels.Open();
+        using var s = new LimitedStream(rels.Open(), MaxPartBytes);
         using var r = XmlReader.Create(s, Settings);
         while (r.Read())
         {
@@ -67,11 +65,15 @@ public static class DocxReader
 
     /// <summary>Walks the body: w:t is text, w:tab a tab, w:br and w:cr new lines (a page break too, as the Mac's
     /// reader gives a form feed that becomes a new line), and each paragraph ends its line. Deleted text (w:delText),
-    /// field codes (w:instrText) and the fallback copy of alternate content are not part of what is read aloud.</summary>
+    /// text moved away with tracked changes (w:moveFrom; it is also where it was moved to), field codes
+    /// (w:instrText) and the fallback copy of alternate content are not part of what is read aloud. A paragraph whose
+    /// mark was deleted or moved away does not end its line, as when the changes are accepted.</summary>
     static string Text(Stream xml)
     {
         var sb = new StringBuilder();
         var paragraphs = 0;
+        var markGone = new Stack<bool>();   // one for each open paragraph (a text box holds paragraphs in a paragraph)
+        var inMark = false;                 // in w:pPr, where w:del and w:moveFrom are about the paragraph's mark
         using var r = XmlReader.Create(xml, Settings);
         r.Read();
         while (!r.EOF)
@@ -83,6 +85,19 @@ public static class DocxReader
                 continue;
             }
             var word = WordNamespaces.Contains(r.NamespaceURI);
+            if (word && element && r.LocalName == "moveFrom" && !r.IsEmptyElement)
+            {
+                r.Skip();
+                continue;
+            }
+            if (sb.Length > ScriptFile.MaxTextChars) throw new ScriptFileException(ScriptFile.TooBigMessage);
+            if (word && r.LocalName == "pPr" && !r.IsEmptyElement) inMark = element;
+            else if (word && element && inMark && r.LocalName is "moveFrom" or "del" && markGone.Count > 0)
+            {
+                markGone.Pop();
+                markGone.Push(true);
+            }
+            else if (word && element && r.LocalName == "p" && !r.IsEmptyElement) markGone.Push(false);
             if (word && element && r.LocalName == "t" && !r.IsEmptyElement)
             {
                 sb.Append(r.ReadElementContentAsString());   // leaves the reader on the next node
@@ -90,7 +105,8 @@ public static class DocxReader
             }
             if (word && (r.NodeType == XmlNodeType.EndElement || r.IsEmptyElement) && r.LocalName == "p")
             {
-                sb.Append('\n');
+                var gone = r.NodeType == XmlNodeType.EndElement && markGone.TryPop(out var g) && g;
+                if (!gone) sb.Append('\n');
                 paragraphs++;
             }
             else if (word && element)

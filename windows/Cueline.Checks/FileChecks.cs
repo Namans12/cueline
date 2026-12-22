@@ -11,6 +11,12 @@ static class FileChecks
     const string TypesMessage = "Cueline opens .md, .txt, .docx, .doc, .rtf, .srt, .vtt and .json scripts.";
     const string Unreadable = "That file could not be read. Try saving it as .docx or .txt.";
 
+    static string? Refused(string path)
+    {
+        try { ScriptFile.Read(path); return null; }
+        catch (ScriptFileException e) { return e.Message; }
+    }
+
     public static void Run()
     {
         Check("the open dialog and drops allow the same types", () =>
@@ -71,6 +77,46 @@ static class FileChecks
             Equal("", ScriptFile.Read(TempFile("d.txt", [])).Text);
         });
 
+        Check("text saved as Windows-1252 keeps its curly quotes, dashes and ellipsis", () =>
+        {
+            byte[] ansi = [0x93, (byte)'H', (byte)'i', 0x94, 0x20, 0x91, (byte)'a', 0x92, 0x20, 0x96, 0x97, 0x85, 0x80, 0xE9];
+            Equal("\u201CHi\u201D \u2018a\u2019 \u2013\u2014\u2026\u20AC\u00E9", ScriptFile.Read(TempFile("ansi.txt", ansi)).Text);
+        });
+
+        Check("a script another app has open for writing (as Word does) can still be read", () =>
+        {
+            foreach (var (name, data, text) in new[]
+            {
+                ("open.txt", Encoding.UTF8.GetBytes("hello"), "hello"),
+                ("open.docx", DocxChecks.Simple("hello"), "hello"),
+            })
+            {
+                var path = TempFile(name, data);
+                using var word = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.Read);
+                Equal(text, ScriptFile.Read(path).Text, name);
+            }
+        });
+
+        Check("a script file far too big to be a script is refused", () =>
+        {
+            string? Text(int chars) => Refused(TempFile("big.txt", Encoding.ASCII.GetBytes(new string('a', chars))));
+            Equal(ScriptFile.TooBigMessage, Text(20_000_000));
+            Equal(ScriptFile.TooBigMessage, Text(ScriptFile.MaxTextChars + 1));
+            Equal(null, Text(ScriptFile.MaxTextChars));
+            Equal(ScriptFile.TooBigMessage, Refused(TempFile("bomb.docx", DocxChecks.Bomb(300))), "a small .docx that unpacks to 300 MB");
+            Equal(ScriptFile.TooBigMessage, Refused(TempFile("tags.docx", DocxChecks.Bomb(300, text: ""))), "also when it holds no text");
+        });
+
+        Check("a script another app has locked completely says to close it there", () =>
+        {
+            foreach (var name in new[] { "locked.txt", "locked.docx", "locked.rtf" })
+            {
+                var path = TempFile(name, DocxChecks.Simple("hello"));
+                using var locked = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+                Throws(() => ScriptFile.Read(path, _ => "never"), ScriptFile.InUseMessage);
+            }
+        });
+
         Check("a broken word or rtf file says it could not be read", () =>
         {
             Throws(() => ScriptFile.Read(TempFile("bad.docx", [1, 2, 3])), Unreadable);
@@ -81,9 +127,9 @@ static class FileChecks
         Check("rtf is read by the app's converter, one paragraph per line", () =>
         {
             var path = TempFile("talk.rtf", Encoding.ASCII.GetBytes(@"{\rtf1 hi}"));
-            string? seen = null;
-            var r = ScriptFile.Read(path, p => { seen = p; return "# Intro\r\nHello\u2028there\rSecond\u2029\fThird\uFFFC."; });
-            Equal(path, seen);
+            byte[]? seen = null;
+            var r = ScriptFile.Read(path, data => { seen = data; return "# Intro\r\nHello\u2028there\rSecond\u2029\fThird\uFFFC."; });
+            Equal(@"{\rtf1 hi}", Encoding.ASCII.GetString(seen!));
             Equal("talk.rtf", r.Name);
             Equal("# Intro\nHello\nthere\nSecond\n\nThird.", r.Text);
         });
@@ -97,7 +143,7 @@ static class FileChecks
 
         Check("script file messages are plain", () =>
         {
-            foreach (var m in new[] { ScriptFile.TypesMessage, ScriptFile.UnreadableMessage, ScriptFile.NotTextMessage, ScriptFile.DocMessage, ScriptFile.DropUnreadableMessage, ScriptFile.OpenFailedMessage })
+            foreach (var m in new[] { ScriptFile.TypesMessage, ScriptFile.UnreadableMessage, ScriptFile.NotTextMessage, ScriptFile.DocMessage, ScriptFile.DropUnreadableMessage, ScriptFile.OpenFailedMessage, ScriptFile.InUseMessage, ScriptFile.TooBigMessage })
                 NoDashes(m);
         });
     }

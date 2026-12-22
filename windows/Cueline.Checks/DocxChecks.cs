@@ -37,6 +37,24 @@ static class DocxChecks
         return ms.ToArray();
     }
 
+    /// <summary>A Word file with one paragraph.</summary>
+    public static byte[] Simple(string text) => Docx(Para(Run(text)));
+
+    /// <summary>A small Word file whose document unpacks to about `mb` megabytes (a zip bomb).</summary>
+    public static byte[] Bomb(int mb, string? text = null)
+    {
+        using var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        using (var w = new StreamWriter(zip.CreateEntry("word/document.xml").Open(), new UTF8Encoding(false)))
+        {
+            w.Write($"<w:document xmlns:w=\"{W}\"><w:body>");
+            var para = Para(Run(text ?? new string('a', 1000)));
+            for (var n = 0L; n < mb * 1_000_000L; n += para.Length) w.Write(para);
+            w.Write("</w:body></w:document>");
+        }
+        return ms.ToArray();
+    }
+
     static string Read(byte[] docx) => DocxReader.Read(new MemoryStream(docx));
 
     public static void Run()
@@ -68,6 +86,19 @@ static class DocxChecks
                        Para("<mc:AlternateContent><mc:Choice Requires=\"wps\"><w:r><w:t>box</w:t></w:r></mc:Choice>" +
                             "<mc:Fallback><w:r><w:t>box</w:t></w:r></mc:Fallback></mc:AlternateContent>");
             Equal("kept added\n7\nbox", Read(Docx(body)));
+        });
+
+        Check("text moved with tracked changes is read once, where it was moved to", () =>
+        {
+            // The shape Word itself writes for a moved paragraph: the paragraph mark is marked as moved too.
+            var body = "<w:p><w:pPr><w:rPr><w:moveFrom w:id=\"0\"/></w:rPr></w:pPr><w:moveFromRangeStart w:id=\"1\" w:name=\"m\"/>" +
+                       $"<w:moveFrom w:id=\"2\">{Run("Alpha.")}</w:moveFrom></w:p><w:moveFromRangeEnd w:id=\"1\"/>" +
+                       Para(Run("Bravo.")) +
+                       "<w:p><w:pPr><w:rPr><w:moveTo w:id=\"4\"/></w:rPr></w:pPr><w:moveToRangeStart w:id=\"5\" w:name=\"m\"/>" +
+                       $"<w:moveTo w:id=\"6\">{Run("Alpha.")}</w:moveTo></w:p><w:moveToRangeEnd w:id=\"5\"/>" + Para(Run("Charlie."));
+            Equal("Bravo.\nAlpha.\nCharlie.", Read(Docx(body)));
+            Equal("one three\ntwo ", Read(Docx(Para(Run("one "), $"<w:moveFrom w:id=\"1\">{Run("two ")}</w:moveFrom>", Run("three")) +
+                                               Para($"<w:moveTo w:id=\"2\">{Run("two ")}</w:moveTo>"))), "part of a line");
         });
 
         Check("docx tables give one line per cell paragraph", () =>
