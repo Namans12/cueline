@@ -2,12 +2,23 @@ using System.Runtime.InteropServices;
 
 namespace Cueline.Speech;
 
+/// <summary>Live audio as the recogniser takes it: 16 kHz mono 16-bit PCM. Used from one thread.</summary>
+interface IAudioSource : IDisposable
+{
+    /// <summary>0 when it opened, else why not.</summary>
+    int Open();
+    int Start();
+    /// <summary>Copies up to 100 ms into `into`. Returns the bytes copied, 0 when the audio stopped coming (for the
+    /// microphone, after `timeoutMs`), or -1 when `stop` was set.</summary>
+    int Read(byte[] into, int timeoutMs, WaitHandle stop);
+}
+
 /// <summary>
 /// The default microphone through winmm's wave mapper, which converts whatever the device gives to 16 kHz mono
 /// 16-bit PCM, in 100 ms buffers. Used from one thread. Disposing it closes the device, so Windows' microphone
 /// indicator goes off.
 /// </summary>
-sealed class WaveIn : IDisposable
+sealed class WaveIn : IAudioSource
 {
     public const int Rate = 16000;
     /// <summary>100 ms of audio: 16 kHz, 2 bytes a sample.</summary>

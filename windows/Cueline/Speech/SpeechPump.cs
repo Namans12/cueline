@@ -35,25 +35,26 @@ static class SpeechFiles
 }
 
 /// <summary>
-/// One listening run on its own background thread, which owns the microphone and the recogniser: it makes a new
-/// recogniser (before any audio, as its first chunks are slow), opens the default microphone, feeds it 100 ms at
-/// a time and posts what it hears to the UI thread. Stop closes the microphone and drops the recogniser.
+/// One listening run on its own background thread, which owns the audio (the default microphone, or for Ask the call:
+/// CallAudio) and the recogniser: it makes a new recogniser (before any audio, as its first chunks are slow), opens
+/// the audio, feeds it 100 ms at a time and posts what it hears to the UI thread. Stop closes the audio and drops the
+/// recogniser.
 /// Every post carries this run, so the UI thread can ignore a run it has already replaced.
 /// </summary>
-sealed class MicrophonePump
+sealed class SpeechPump
 {
     public interface IListener
     {
-        /// <summary>The microphone is recording.</summary>
-        void Started(MicrophonePump run);
-        /// <summary>waveInOpen or waveInStart failed with this result.</summary>
-        void OpenFailed(MicrophonePump run, int mmResult);
-        /// <summary>The microphone stopped delivering audio (unplugged, or the driver stopped).</summary>
-        void Stalled(MicrophonePump run);
+        /// <summary>Audio is coming in.</summary>
+        void Started(SpeechPump run);
+        /// <summary>The audio did not open or start: winmm's result for the microphone.</summary>
+        void OpenFailed(SpeechPump run, int mmResult);
+        /// <summary>The audio stopped coming (a microphone unplugged, or the driver stopped).</summary>
+        void Stalled(SpeechPump run);
         /// <summary>The recogniser failed.</summary>
-        void Broke(MicrophonePump run, Exception e);
+        void Broke(SpeechPump run, Exception e);
         /// <summary>Something heard, in the transcript numbered `epoch` (see Clear).</summary>
-        void Heard(MicrophonePump run, int epoch, Heard heard);
+        void Heard(SpeechPump run, int epoch, Heard heard);
     }
 
     const int StallMs = 3000;
@@ -61,12 +62,14 @@ sealed class MicrophonePump
     readonly Model model;
     readonly IListener listener;
     readonly SynchronizationContext ui;
+    readonly Func<IAudioSource> source;
     readonly ManualResetEvent stop = new(false);
     readonly Thread thread;
     volatile int epoch;
 
-    public MicrophonePump(Model model, int epoch, IListener listener, SynchronizationContext ui)
+    public SpeechPump(Model model, int epoch, IListener listener, SynchronizationContext ui, Func<IAudioSource>? source = null)
     {
+        this.source = source ?? (() => new WaveIn());
         this.model = model;
         this.epoch = epoch;
         this.listener = listener;
@@ -100,14 +103,14 @@ sealed class MicrophonePump
     void Run()
     {
         VoskSession? session = null;
-        WaveIn? mic = null;
+        IAudioSource? audio = null;
         try
         {
             session = new VoskSession(model);
             if (stop.WaitOne(0)) return;
-            mic = new WaveIn();
-            var r = mic.Open();
-            if (r == 0 && !stop.WaitOne(0)) r = mic.Start();
+            audio = source();
+            var r = audio.Open();
+            if (r == 0 && !stop.WaitOne(0)) r = audio.Start();
             if (r != 0)
             {
                 Post(l => l.OpenFailed(this, r));
@@ -120,7 +123,7 @@ sealed class MicrophonePump
             var heardIn = epoch;
             while (true)
             {
-                var n = mic.Read(chunk, StallMs, stop);
+                var n = audio.Read(chunk, StallMs, stop);
                 if (n < 0) break;
                 if (n == 0)
                 {
@@ -132,8 +135,8 @@ sealed class MicrophonePump
                 var at = heardIn;   // the lambda runs later, on the UI thread
                 if (session.Feed(chunk, n) is { } h) Post(l => l.Heard(this, at, h));
             }
-            mic.Dispose();   // the microphone goes off before the last words are settled
-            mic = null;
+            audio.Dispose();   // the microphone goes off before the last words are settled
+            audio = null;
             var final = heardIn;
             if (session.Finish() is { } last) Post(l => l.Heard(this, final, last));
         }
@@ -143,7 +146,7 @@ sealed class MicrophonePump
         }
         finally
         {
-            mic?.Dispose();
+            audio?.Dispose();
             session?.Dispose();
         }
     }
