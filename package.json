@@ -1,0 +1,11 @@
+{
+  "name": "cueline",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs the Cueline website (the voice-over teleprompter) on this computer: npx github:Namans12/cueline",
+  "license": "MIT",
+  "repository": "github:Namans12/cueline",
+  "bin": { "cueline": "tools/serve.js" },
+  "files": ["index.html", "manifest.webmanifest", "sw.js", "src", "assets", "tools/serve.js"],
+  "engines": { "node": ">=18" }
+}
