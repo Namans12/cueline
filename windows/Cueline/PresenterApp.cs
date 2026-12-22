@@ -45,7 +45,9 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         keeper = new TopmostKeeper(() => window.IsHandleCreated ? window.Handle : IntPtr.Zero);
         voice = parts.Voice(this, () => settings.SpeechLocale);
         voice.Changed += RaiseChanged;
-        hotKeys = parts.HotKeys(a => Perform(a));
+        ears = parts.Ears();
+        ask = new AskController(this, ears, parts.Assistant());
+        hotKeys = parts.HotKeys(KeyPressed);
         tray = new TrayMenu(this);
         tray.MenuOpen += open => keeper.Held = open;
         statusClear.Tick += (_, _) => { statusClear.Stop(); Send("setStatus", ""); };
@@ -119,13 +121,24 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     // ---- actions ----
 
-    /// <summary>A key, the tray or Settings: pause or resume, a line back or forward, slower, faster, show or hide.</summary>
+    /// <summary>A global key. Only Ask cares when it comes up: a press is decided then, and a hold cancels.</summary>
+    void KeyPressed(KeyAction a, bool down)
+    {
+        if (a != KeyAction.Ask) { if (down) Perform(a); }
+        else if (down) ask.KeyDown();
+        else ask.KeyUp();
+    }
+
+    /// <summary>A key, the tray or Settings: pause or resume, a line back or forward, slower, faster, show or hide, Ask.</summary>
     public void Perform(KeyAction a)
     {
         switch (a)
         {
             case KeyAction.ShowHide:
                 ShowHide();
+                break;
+            case KeyAction.Ask:
+                ask.Press();
                 break;
             default:
                 Send(KeyActions.Name(a));
@@ -262,6 +275,8 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     public void Dispose()
     {
         StopWatchingDisplays();
+        ask.Quit();   // stops listening and ends a running Claude Code
+        (ears as IDisposable)?.Dispose();
         statusClear.Dispose();
         tray.Dispose();
         keeper.Dispose();

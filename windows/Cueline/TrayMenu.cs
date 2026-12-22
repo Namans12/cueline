@@ -103,6 +103,11 @@ sealed class TrayMenu : IDisposable
         }
         menu.Items.Add(mode);
 
+        var hears = Sub("Ask Hears");
+        foreach (var (title, h) in new[] { ("Caller only", Hearing.Caller), ("Caller and me", Hearing.CallerAndMe) })
+            hears.DropDownItems.Add(new ToolStripMenuItem(title, null, (_, _) => app.SetHearing(h)) { Checked = s.AskHearing == h });
+        menu.Items.Add(hears);
+
         // Voice mode moves with the voice, so pace does not apply there.
         menu.Items.Add(new ToolStripMenuItem(st.PaceTitle) { Enabled = false });
         Keyed("Slower", KeyAction.Slower, s).Enabled = st.PaceEnabled;

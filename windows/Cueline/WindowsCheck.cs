@@ -25,6 +25,7 @@ static partial class WindowsCheck
         if (Part("menus")) await CheckMenus(items);
         if (Part("recovery")) await CheckRecovery(items);
         if (Part("choices")) await CheckChoices(items);
+        if (Part("ask")) await CheckAsk(items);
         if (Part("displays")) await CheckDisplays(items);
         if (Part("startup")) await CheckNoRuntime(items);
 

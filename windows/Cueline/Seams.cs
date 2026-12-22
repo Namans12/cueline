@@ -35,6 +35,11 @@ public interface IVoiceMode : IDisposable
     void ScriptLoaded();
     /// <summary>Every position message: the page's mode ("steady" or "voice") and whether it plays.</summary>
     void PagePosition(string? mode, bool? playing);
+    /// <summary>The page started again while Ask held the strip paused: it comes back as it was before the Ask, voice
+    /// mode listening, steady pace playing once the script is back at its line (ScriptRestored).</summary>
+    void AskEndedByRestart(AskRunningMode was);
+    /// <summary>The page's script is back at its line after a start (or the page shows the sample).</summary>
+    void ScriptRestored();
 }
 
 /// <summary>
@@ -55,7 +60,7 @@ public interface ISettingsWindow : IDisposable
 }
 
 /// <summary>Global keys (HotKeys.swift) through RegisterHotKey. Made by PresenterParts.HotKeys with the action
-/// to run when a key fires.</summary>
+/// to run when a key goes down (true) or, for Ask only, comes up (false).</summary>
 public interface IHotKeys : IDisposable
 {
     /// <summary>Replaces all registered keys. Returns the actions whose combo was refused.</summary>
@@ -70,12 +75,16 @@ public interface IHotKeys : IDisposable
 public sealed record PresenterParts(
     Func<IStripPage, Func<string?>, IVoiceMode> Voice,
     Func<PresenterApp, ISettingsWindow> Settings,
-    Func<Action<KeyAction>, IHotKeys> HotKeys)
+    Func<Action<KeyAction, bool>, IHotKeys> HotKeys,
+    Func<IAskEars> Ears,
+    Func<IAskRunner> Assistant)
 {
     public static PresenterParts Default { get; } = new(
         (page, locale) => new Speech.VoskVoice(page, locale),
         app => new SettingsWindow(app),
-        fire => new HotKeys(fire));
+        fire => new HotKeys(fire),
+        () => new Ask.AskListener(),
+        () => new Ask.ClaudeRunner(SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext()));
 }
 
 /// <summary>Until speech is built: Follow my voice says so in the pill and the strip stays in steady pace.</summary>
@@ -96,6 +105,8 @@ sealed class SteadyOnlyVoice(IStripPage page) : IVoiceMode
     public void PageStarted() { }
     public void ScriptLoaded() { }
     public void PagePosition(string? mode, bool? playing) { }
+    public void AskEndedByRestart(AskRunningMode was) { }
+    public void ScriptRestored() { }
     public void Dispose() { }
 }
 

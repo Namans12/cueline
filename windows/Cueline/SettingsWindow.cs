@@ -7,8 +7,8 @@ namespace Cueline;
 
 /// <summary>
 /// The Settings window, titled "Cueline" (SettingsWindow.swift): the control panel. Everything the tray menu offers
-/// is here too, in sections from top to bottom: Script, Playback, Look, Speech and Keys (built in
-/// SettingsSections.cs and SettingsKeys.cs). It reads and changes everything through PresenterApp and follows it
+/// is here too, in sections from top to bottom: Script, Playback, Ask, Look, Speech and Keys (built in
+/// SettingsSections.cs, SettingsAsk.cs and SettingsKeys.cs). It reads and changes everything through PresenterApp and follows it
 /// through Changed, so it stays in step with the strip, the keys, the tray and the pill.
 /// A normal window that takes focus (the key recorder needs it), hidden from screen capture, never in the taskbar.
 /// While Cueline is in front it sits above the strip; when another app comes to the front it drops below that app
@@ -17,8 +17,8 @@ namespace Cueline;
 sealed partial class SettingsWindow : Form, ISettingsWindow
 {
     readonly PresenterApp app;
-    /// <summary>Two columns, so the window fits a laptop screen at 250%: Script, Playback, Look and Speech on the
-    /// left, Keys on the right. Rows go into `grid`, the column being built.</summary>
+    /// <summary>Two columns, so the window fits a laptop screen at 250%: Script, Playback and Ask on the left, Look,
+    /// Speech and Keys on the right. Rows go into `grid`, the column being built.</summary>
     readonly TableLayoutPanel page = new()
     {
         ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
@@ -52,11 +52,12 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
 
         BuildScript();
         BuildPlayback();
-        BuildLook();
-        BuildSpeech();
+        BuildAsk();
         page.Controls.Add(grid, 0, 0);
         grid = Column();
         grid.Margin = new Padding(24, 0, 0, 0);
+        BuildLook();
+        BuildSpeech();
         BuildKeys();
         page.Controls.Add(grid, 1, 0);
         Controls.Add(page);
@@ -155,7 +156,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
     {
         var st = app.State;
         syncing = true;
-        try { SyncScript(st); SyncPlayback(st); SyncLook(); }
+        try { SyncScript(st); SyncPlayback(st); SyncLook(); SyncAsk(); }
         finally { syncing = false; }
     }
 
@@ -176,6 +177,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
             Location = new Point(area.X + (area.Width - Width) / 2, area.Y + Math.Max(0, (area.Height - Height) / 3));
             placed = true;
         }
+        LookForClaude();
         Show();
         Raise();
         Activate();

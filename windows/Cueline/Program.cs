@@ -1,3 +1,4 @@
+using Cueline.Core;
 using Cueline.Windows;
 
 namespace Cueline;
@@ -9,6 +10,8 @@ static class Program
     /// Cueline.exe --self-check [file]   checks the strip window and its page, prints the result, exits 0 when all is right
     /// Cueline.exe --settings-snapshot f  draws the Settings window (never shown) into a PNG and exits
     /// Cueline.exe --speech-check [file] what Follow my voice would use (model, libvosk, microphone), exits 0 when ready
+    /// Cueline.exe --ask-check "question" [file] [--model sonnet]  asks your Claude Code one question, as Ask would
+    /// Cueline.exe --hear-check [file] [--mic] [--plain]  plays two spoken clips and prints what Ask hears of them
     /// Cueline.exe --windows-check [file] [--no-focus]  verification by hand (README): exits 0 when all is right
     /// Cueline.exe --show-in-capture     verification only: the strip shows in screenshots (the self-check fails with it)
     /// </summary>
@@ -33,6 +36,18 @@ static class Program
         var windows = Array.IndexOf(args, "--windows-check");
         if (windows >= 0)
             return RunLoop(() => WindowsCheck.RunAsync(windows + 1 < args.Length && !args[windows + 1].StartsWith("--") ? args[windows + 1] : null, args));
+        var ask = Array.IndexOf(args, "--ask-check");
+        if (ask >= 0 && ask + 1 < args.Length)
+        {
+            var model = Array.IndexOf(args, "--model");
+            var with = Array.IndexOf(args, "--with");   // a stand-in for Claude Code
+            if (with >= 0 && with + 1 < args.Length) Ask.ClaudeCode.Instead = args[with + 1];
+            return Ask.AskCheck.Run(args[ask + 1], model >= 0 && model + 1 < args.Length && args[model + 1] == ClaudeLaunch.Smarter ? ClaudeLaunch.Smarter : ClaudeLaunch.Faster,
+                ask + 2 < args.Length && !args[ask + 2].StartsWith("--") ? args[ask + 2] : null);
+        }
+        var hear = Array.IndexOf(args, "--hear-check");
+        if (hear >= 0)
+            return RunLoop(() => Ask.HearCheck.RunAsync(hear + 1 < args.Length && !args[hear + 1].StartsWith("--") ? args[hear + 1] : null, args));
         var speech = Array.IndexOf(args, "--speech-check");
         if (speech >= 0)
             return Speech.SpeechCheck.Run(speech + 1 < args.Length && !args[speech + 1].StartsWith("--") ? args[speech + 1] : null);

@@ -24,7 +24,7 @@ sealed partial class SettingsWindow
         foreach (var a in KeyActions.All)
         {
             var action = a;
-            var b = new Button { Text = s.Combo(a).Display, AutoSize = false, Size = new Size(140, 26), UseMnemonic = false };
+            var b = new Button { Text = s.Combo(a).Display, AutoSize = false, Size = new Size(140, 26), Margin = new Padding(3, 1, 3, 1), UseMnemonic = false };
             b.Click += (_, _) => StartRecording(action);
             keyButtons[a] = b;
             var note = new Label { AutoSize = true, ForeColor = Color.Firebrick, MaximumSize = new Size(200, 0), Margin = new Padding(3, 6, 3, 3), UseMnemonic = false };

@@ -33,8 +33,7 @@ sealed partial class SettingsWindow
         Section("Script");
         scriptName.Font = new Font(Font, FontStyle.Bold);
         Row("Showing", scriptName);
-        Row("", Line(MakeButton("Open Script...", () => BeginInvoke(app.OpenScriptFromSettings)), MakeButton("Paste Script", app.PasteScript)));
-        Row("", Line(MakeButton("Copy AI Prompt", app.CopyPrompt)));
+        Row("", Line(MakeButton("Open Script...", () => BeginInvoke(app.OpenScriptFromSettings)), MakeButton("Paste Script", app.PasteScript), MakeButton("Copy AI Prompt", app.CopyPrompt)));
         recentButton.Click += (_, _) => recentMenu.Show(recentButton, new Point(0, recentButton.Height));
         Row("Recent", recentButton);
     }

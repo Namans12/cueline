@@ -1,0 +1,50 @@
+using System.Diagnostics;
+using Cueline.Core;
+
+namespace Cueline;
+
+/// <summary>Ask in the app (AskController.swift): what AskController needs from the strip, the voice mode and the
+/// settings, and where its clicks and key come in.</summary>
+public sealed partial class PresenterApp : IAskHost
+{
+    readonly AskController ask;
+    readonly IAskEars ears;
+    int askPage;   // the page start (PageSession.Generation) Ask last knew
+
+    internal AskController Ask => ask;
+
+    double IAskHost.Now => Stopwatch.GetElapsedTime(0).TotalSeconds;
+    void IAskHost.Pause() => Send("pause");
+    void IAskHost.Resume() => Send("play");
+    void IAskHost.EndedByRestart(AskRunningMode was) => voice.AskEndedByRestart(was);
+
+    IDisposable IAskHost.After(double seconds, Action action)
+    {
+        var t = new System.Windows.Forms.Timer { Interval = Math.Max(1, (int)(seconds * 1000)) };
+        t.Tick += (_, _) => { t.Dispose(); action(); };   // disposed first, so it runs once
+        t.Start();
+        return t;
+    }
+
+    /// <summary>Settings and the tray: who Ask hears. The strip's hear pill goes the same way.</summary>
+    public void SetHearing(Hearing h) => ask.SetHearing(h);
+
+    void AskClicked(AskClick c)
+    {
+        switch (c)
+        {
+            case AskClick.Press: ask.Press(); break;
+            case AskClick.HearSwitch: ask.HearSwitch(); break;
+            case AskClick.Cancel: ask.Cancel(); break;
+            case AskClick.Close: ask.Close(); break;
+        }
+    }
+
+    /// <summary>The page's web process died, or the page started again: Ask stops before the new page is set up.</summary>
+    void AskFollowsPage()
+    {
+        if (askPage == session.Generation) return;
+        askPage = session.Generation;
+        ask.PageRestarted();
+    }
+}
