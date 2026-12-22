@@ -1,5 +1,27 @@
 # Cueline for Windows: verification
 
+## Steps, other assistants and chats (22 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
+
+- **Checks:** 264 logic checks pass, and every part of `--windows-check` that does not take focus.
+- **Real answers** (`--ask-check`), with Claude Code 2.1.296, Codex 0.162.1 and Antigravity 1.6.2, each signed in with the user's own plan. Time to the first word: Claude 2 to 4 s, Codex 5 to 8 s, Antigravity 21 to 25 s (its limit is 60 s). Claude and Codex gave steps as a numbered list.
+- **Chats,** only with chats made for the test: a saved call remembers its first question in all three. For Claude and Codex, a copy knew the chat and left its file unchanged, and "The chat itself" added to it. A chat that is gone is left out, and the question is still answered. Unsaved Asks left no chat in Claude Code or Codex.
+- **The chat lists** (`--chat-list-check`) are found for all three, 25 each, in under half a second. Only counts were printed.
+- **Not signed in,** with empty scratch profiles: Claude Code and Codex each say what to run. Codex takes 20 s to say so. Too long a question for Antigravity's command line is refused with a message.
+- **Settings and the strip** (`--windows-check --only chats`): each choice is kept, the open-later line shows only once a saved call has answered, the line keys go through the steps while the script stays, and another script is a new call. With `--with <claude.exe>`, Check connection connected for real, and choosing another assistant stopped a second check.
+- **Add** (`--only plugin-add`) worked for Codex and Antigravity in scratch homes, twice each. The user's own MCP lists were not changed.
+
+Not checked: Codex or Antigravity calling the strip's tools from a real session, Antigravity when it is not signed in, a reached usage limit in Codex or Antigravity (only its wording, in the logic checks), and continuing one of the user's own long chats.
+
+### By hand
+
+1. Settings, Ask: choose Codex, press **Check connection**, then ask something on the strip. The same with Antigravity, if you use it.
+2. Ask "how do I ..." so the answer has steps, and press Ctrl+Alt+Down and Up.
+3. Pick a recent chat, leave **A copy of the chat**, and ask about something from it. Your chat should be as it was.
+4. Turn on **Save calls as chats**, ask twice, open Settings, press **Copy**, and paste the line in PowerShell. The call should open.
+5. Settings, Plugins: press **Add** beside Codex, start a new Codex session, and ask "what is on my Cueline strip".
+
 ## The Claude Code plugin (22 Dec 2026, not released)
 
 Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
@@ -17,7 +39,7 @@ Not checked: another Windows account trying the pipe (only its rights were read)
 
 ### By hand
 
-1. Settings, Ask: the Claude plugin row says "Not installed" or "Installed".
+1. Settings, Plugins: the Claude plugin row says "Not installed" or "Installed".
 2. Once this branch is merged to `main`: press **Install**, start a new Claude Code session, run `/mcp` (`cueline` is connected), and ask "what is on my Cueline strip".
 3. Ask Claude Code to write a short script and put it on the strip.
 4. On a Mac, before merging: with Cueline open, run `claude --plugin-dir claude-plugin` in this branch. `/mcp` should show `cueline` as connected.

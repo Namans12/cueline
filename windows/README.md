@@ -66,29 +66,38 @@ If Windows blocks the microphone, the strip says so and Steady pace still works.
 
 ### Ask during a call
 
-Not in 0.2.3; it comes with the next version. Ask needs [Claude Code](https://claude.com/claude-code) on this PC, signed in with your own Claude plan. No API key is used.
+Not in 0.2.3; it comes with the next version. Ask needs one of these on this PC, signed in with your own plan: [Claude Code](https://claude.com/claude-code), Codex (your ChatGPT login) or Antigravity (your Google login). Choose it in Settings, Ask. No API key is used. Antigravity is the slowest: in our tests its answers took 20 to 25 seconds to start, against 2 to 8 for the other two.
 
 1. Press Ctrl+Alt+A, or click **Ask** on the strip. The strip pauses and Cueline listens to the call.
 2. When the question has been asked, press it again. The answer appears on the strip.
-3. Click the **x**, or press the pause key, to go back to your script.
+3. When the answer has steps or points, the line keys (Ctrl+Alt+Down and Up) go through them one by one.
+4. Click the **x**, or press the pause key, to go back to your script.
 
 The icon beside Ask says who is heard: the phone is the caller only, and then the microphone is never opened; the microphone is the caller and you. Click it to switch. The call is heard whether you use headphones or speakers.
 
-**What leaves the PC:** speech is turned into words on this PC, and audio never leaves it. When you press Ask the second time, the words heard since the first press, the script lines around your place and this call's last 5 questions and answers go to Claude through your own Claude Code. Cancel, or nothing heard, sends nothing. Cueline keeps none of it after you quit.
+**What leaves the PC:** speech is turned into words on this PC, and audio never leaves it. When you press Ask the second time, the words heard since the first press, the script lines around your place and this call's last 5 questions and answers go to the assistant you chose, through your own login. If you continue a chat, that chat's history goes too. Cancel, or nothing heard, sends nothing. Cueline keeps none of it after you quit, but a chat you save or continue is kept by the assistant.
 
-Settings, Ask has **Check connection**, who is heard, and Faster or Smarter answers. If it says Claude Code is not signed in, open a terminal, run `claude` and type `/login`.
+Settings, Ask has the assistant, **Check connection**, who is heard, and Faster or Smarter answers. If the assistant is not signed in, it says what to run in a terminal.
+
+**Chats** (Settings, Ask, on the right):
+
+- **Chat:** start a new chat each call, or continue one of your 25 most recent chats, so the answers know what you worked on there.
+- **Continue in:** a copy leaves your chat as it was. The chat itself adds your Asks to that chat. Antigravity can only add to the chat itself.
+- **Save calls as chats:** off at first. When it is on, the call becomes a chat, and Settings shows the PowerShell line that opens it later, with a Copy button. Antigravity keeps every chat, also with this off and also the one **Check connection** makes.
 
 ### The Claude Code plugin
 
-Not in 0.2.3; it comes with the next version. The plugin lets Claude Code show a text on your strip, load a script into it, and see which line you are on. Open Settings, Ask, and press **Install** beside Claude plugin; it runs your own Claude Code's plugin commands. Then start a new Claude Code session and try "what is on my Cueline strip". Cueline must be open.
+Not in 0.2.3; it comes with the next version. The plugin lets Claude Code show a text on your strip, load a script into it, and see which line you are on. Open Settings, Plugins, and press **Install** beside Claude plugin; it runs your own Claude Code's plugin commands. Then start a new Claude Code session and try "what is on my Cueline strip". Cueline must be open.
 
 Each time it starts, Cueline puts a small helper at `%LOCALAPPDATA%\Cueline\cueline-mcp.exe`, which Claude Code runs. The helper talks to Cueline over a named pipe that only your Windows account can open, and never from another PC. What Claude Code sends to the strip, and the script's name and line, stay between the two programs and your own Claude Code session.
 
 To take it away: `claude plugin uninstall cueline@cueline`, then `claude plugin marketplace remove cueline`.
 
+**Codex and Antigravity** can use the same tools. In Settings, Plugins, press **Add** on their row, then start a new session. It runs their own command, which you can also run yourself in PowerShell: `codex mcp add cueline -- "$env:LOCALAPPDATA\Cueline\cueline-mcp.exe"` or `agy mcp add cueline "$env:LOCALAPPDATA\Cueline\cueline-mcp.exe"`. To take it away: `codex mcp remove cueline` or `agy mcp remove cueline`. Codex may ask before it uses a tool; the [plugin's notes](../claude-plugin/README.md) say how to change that.
+
 ## How it differs from the Mac
 
-- **Ask** hears the call with Windows' process loopback, which leaves out Cueline's own sound. If a PC does not offer that, it hears everything the default output device plays. The Mac's chips, history, typed follow-ups, chats, recap, screen pictures, Keep listening and other assistants are not on Windows yet.
+- **Ask** hears the call with Windows' process loopback, which leaves out Cueline's own sound. If a PC does not offer that, it hears everything the default output device plays. The Mac's chips, history, typed follow-ups, recap, screen pictures and Keep listening are not on Windows yet.
 
 - **Glass** is see-through but has no blur behind it. Windows cannot fade a blur with the strip's opacity or clip it to the strip's rounded corners.
 - **Old Word `.doc` files** are not read. Save them as `.docx`.
@@ -104,11 +113,12 @@ Each prints a report (to the file if you give one) and exits 0 when all is well:
 - `Cueline.exe --self-check [file]`: checks the strip window (hidden from capture, never takes focus, always on top), the WebView2 runtime, the page, the tray menu, the keys and the speech model.
 - `Cueline.exe --speech-check [file]`: what Follow my voice would use: the model, whether the speech library loads it, the microphone privacy settings and the default microphone (opened and closed at once; nothing is recorded).
 - `Cueline.exe --windows-check [file] [--no-focus]`: opens Cueline's own menus, a drop-down, a tooltip, an alert and the Open dialog for a moment, closes them by itself, and checks that each was hidden from capture before it first showed. It opens the tray menu as a tray click does, chooses Resume, and checks that focus goes back to the window that was in front (skipped when Windows does not let it put its own test window in front). It opens the tray menu and its submenus 25 times and checks that no window handles are left behind. Then it ends the strip's own WebView2 processes and checks that the strip comes back on the same line, and that it gives up after 3 restarts in a minute. It sends a display change to its own process with the strip on no screen, and checks that the strip moves to the primary screen with the same size. Last it points WebView2 at an empty folder (in its own process only) and checks that the strip says to install the WebView2 Runtime. The dialogs take focus while they are up, so run it when you are not typing, or add `--no-focus` to leave them out.
-- `Cueline.exe --ask-check "question" [file] [--model sonnet]`: asks your own Claude Code that question, as Ask would, and prints where it is, its version, the answer and the times.
+- `Cueline.exe --ask-check "question" [file] [--assistant codex] [--model sonnet]`: asks your own assistant (`claude` unless you name `codex` or `antigravity`) that question, as Ask would, and prints where it is, its version, the answer and the times. `--save` keeps the chat, `--twice` or `--second "question"` asks again in it, and `--chat <id>` continues a chat, as a copy unless you add `--in-place`.
+- `Cueline.exe --chat-list-check [file]`: reads each assistant's list of recent chats, as Settings does, and prints how many there are. It prints no titles.
 - `Cueline.exe --hear-check [file] [--mic] [--plain] [--quiet]`: says one sentence out loud from Cueline, which Ask must not hear, and one from another program, which it must. `--mic` opens the microphone too, `--plain` tests the fallback, and `--quiet` plays nothing and listens for 15 seconds.
 - `Cueline.exe --windows-check [file] --only ask-live`: one whole Ask from the global key to the card, with a sentence said out loud. Not part of the plain `--windows-check`.
-- `Cueline.exe --windows-check [file] --only plugin`: runs the plugin's helper as Claude Code does, against a strip off the screen. It is part of the plain `--windows-check` too. `--only plugin-install` runs Install in the scratch Claude Code folder that `CLAUDE_CONFIG_DIR` names, and does nothing without one.
-- `Cueline.exe --settings-snapshot settings.png`: draws the Settings window's two pages into `settings.png` and `settings.ask.png` without showing it.
+- `Cueline.exe --windows-check [file] --only plugin`: runs the plugin's helper as Claude Code does, against a strip off the screen. It is part of the plain `--windows-check` too. `--only plugin-install` runs Install in the scratch Claude Code folder that `CLAUDE_CONFIG_DIR` names, and does nothing without one. `--only plugin-add` does the same for Codex and Antigravity, with `CODEX_HOME` and `USERPROFILE`.
+- `Cueline.exe --settings-snapshot settings.png`: draws the Settings window's three pages into `settings.png`, `settings.ask.png` and `settings.plugins.png` without showing it.
 
 ## Build from source
 
