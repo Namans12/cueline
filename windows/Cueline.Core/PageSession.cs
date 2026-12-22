@@ -67,6 +67,9 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
     public int Generation { get; private set; }
     /// <summary>Positions are saved: not the built-in sample's, and not between loading and restoring a script.</summary>
     public bool TrustPositions { get; private set; }
+    /// <summary>The page shows what it should: the user's script at its line, or the sample when there is none (or it
+    /// could not be used). Until then the strip is kept see-through, so the sample never flashes up.</summary>
+    public bool Settled => Phase == PagePhase.Live && pending is null && (TrustPositions || storedFailed);
     /// <summary>The page's latest playback state (every position message, trusted or not), for the Settings panel.</summary>
     public bool PagePlaying { get; private set; }
     public double PageFactor { get; private set; } = settings().Factor;

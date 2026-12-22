@@ -212,6 +212,27 @@ static class PageChecks
             Equal("old.md", page.Message(Loaded).OfType<C.LoadScript>().Single().Name);
         });
 
+        Check("the strip is shown only once the page has the right script at its line", () =>
+        {
+            var s = new PresenterSettings { LastScript = new LastScript("old.md", "old", 4) };
+            var page = Session(s);
+            Expect(!page.Settled, "starting");
+            page.Message(Loaded);
+            Expect(!page.Settled, "the sample is in, the stored script is on its way");
+            page.Message(Loaded);
+            Expect(!page.Settled, "its line is not restored yet");
+            page.RestoreDone(page.Generation);
+            Expect(page.Settled);
+            page.Died(1);
+            Expect(!page.Settled, "starting again");
+            page.Message(Loaded);
+            page.Message("""{"type":"error"}""");
+            Expect(page.Settled, "a stored script that fails does not keep the strip hidden");
+            var fresh = Session(new PresenterSettings());
+            fresh.Message(Loaded);
+            Expect(fresh.Settled, "no stored script: the sample is right");
+        });
+
         Check("a click on the strip's look pill reaches the app", () =>
         {
             var page = Session(new PresenterSettings());

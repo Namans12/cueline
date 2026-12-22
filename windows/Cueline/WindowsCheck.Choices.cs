@@ -16,6 +16,10 @@ static partial class WindowsCheck
         s.App.Load("chosen at start.md", Chosen);   // the page has not even loaded its sample yet
         items.Add(new("a script chosen while the strip starts is the one that shows", await Shown(s, "chosen at start.md", "Chosen"), Ok(s, "chosen at start.md")));
 
+        var atStart = s.SampleOpacity is { } o ? await o : "not seen";
+        var later = await Page(s, TestStrip.Opacity);
+        items.Add(new("the page's own sample is never seen at start", $"opacity with the sample {atStart}, with the script {later}", atStart == "\"0\"" && later == "\"1\""));
+
         s.Kill(CoreWebView2ProcessKind.Renderer);
         await Until(() => s.App.Session.Phase == PagePhase.WaitingForSample, 5000);
         s.App.Load("first.md", "# First\nNot this one.\n");

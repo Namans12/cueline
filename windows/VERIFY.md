@@ -4,7 +4,7 @@
 
 Branch `fix/windows-0.2.3`, on the same PC as below: Windows 11 Home build 26320, WebView2 Runtime 160.0.4443.27, .NET 8 SDK 8.0.319, two monitors (250% and 150%), built-in Realtek microphone array. The 0.1.0 results further down still stand except where this section says otherwise; they were not all run again.
 
-Automated: all 24 Node test files pass; `build.ps1` gives 0 warnings, `checks: 137 ok, 0 failed, 0 skipped` and `self-check: all required items ok`; `--windows-check` passes in every part, including the new `choices` part.
+Automated: all 24 Node test files pass; `build.ps1` gives 0 warnings, `checks: 139 ok, 0 failed, 0 skipped` and `self-check: all required items ok`; `--windows-check` passes in every part, including the new `choices` part.
 
 Each bug was confirmed before it was fixed:
 
@@ -23,6 +23,13 @@ Each bug was confirmed before it was fixed:
 | The look pill did nothing | Failing check | `--windows-check`: a click switches Paper and Glass in the page, the settings and the open Settings window |
 
 Also found and fixed: half a surrogate pair in `settings.json` stopped Cueline from starting.
+
+Found by the user's own hand test on 22 Dec, and fixed:
+
+- **A new Word file that was never saved** gave "Try saving it as .docx". Windows makes such a file with 0 bytes, and the text is only in Word until it is saved. The strip now says "That file is still empty. Save it in Word, then try again."
+- **The sample in Paper flashed up at every start** before the user's look and script. A 60 frames a second recording showed it for about 1.5 s. The page now stays see-through until it is ready; two recordings after the fix show no other look first. `--windows-check` checks it.
+
+The user also checked by hand: a `.docx` open in Word loads, the look pill and Settings stay in step, and the script and look come back after quitting. With Ctrl+Alt+Space free on this PC, all 6 keys register and it pauses and resumes the strip.
 
 The Mac changes in Part 1 of `windows_prompt.md`:
 
@@ -235,8 +242,6 @@ No Arm64 build: the Vosk package has no Windows Arm64 library.
 
 New in 0.2.3:
 
-- **Word.** Open a script in Word, type something, leave it open, then drop the file on the strip. It should load as last saved.
-- **Look pill.** Click the half-filled circle on the strip, with Settings open and closed. The strip should switch between Paper and Glass at each one's own opacity, and not pause or play.
 - **Glass.** In Settings, move Glass from 85% down to 10%. The screen behind should show more and more, evenly.
 - **Display scaling.** Quit Cueline, change Windows display scaling (for example 150% to 200%), open Cueline: the strip should look the same size against other apps.
 - **Uninstall.** Install 0.2.3 with its installer, open Cueline, then uninstall from Settings, Apps. Answer No: Cueline should still be running. Uninstall again and answer Yes: it should close and be removed.

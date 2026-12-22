@@ -26,6 +26,8 @@ public static class ScriptFile
     public const string OpenFailedMessage = "That file could not be opened.";
     // The strip cuts a message at its width, about 60 characters at the usual size: the ones below fit.
     public const string InUseMessage = "That file is locked. Close it in Word, then try again.";
+    /// <summary>A Word or RTF file with nothing in it: new, and not saved since something was typed.</summary>
+    public const string EmptyMessage = "That file is still empty. Save it in Word, then try again.";
     public const string TooBigMessage = "Too big for a script. The limit is 1 million characters.";
 
 
@@ -111,7 +113,12 @@ public static class ScriptFile
 
     static string Document(byte[] data, Func<byte[], string> read)
     {
-        try { return Checked(NormalizeDocument(read(data))); }
+        if (data.Length == 0) throw new ScriptFileException(EmptyMessage);
+        try
+        {
+            var text = Checked(NormalizeDocument(read(data)));
+            return string.IsNullOrWhiteSpace(text) ? throw new ScriptFileException(EmptyMessage) : text;
+        }
         catch (Exception e) when (e is not (OutOfMemoryException or ScriptFileException)) { throw new ScriptFileException(UnreadableMessage); }
     }
 

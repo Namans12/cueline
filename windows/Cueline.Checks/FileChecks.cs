@@ -107,6 +107,14 @@ static class FileChecks
             Equal(ScriptFile.TooBigMessage, Refused(TempFile("tags.docx", DocxChecks.Bomb(300, text: ""))), "also when it holds no text");
         });
 
+        Check("a Word file that has not been saved yet says to save it", () =>
+        {
+            // Windows' New, Microsoft Word Document makes a file of 0 bytes; the text is only in Word until it is saved.
+            Equal(ScriptFile.EmptyMessage, Refused(TempFile("New Microsoft Word Document.docx", [])));
+            Equal(ScriptFile.EmptyMessage, Refused(TempFile("blank.docx", DocxChecks.Simple(" "))), "saved while still blank");
+            Throws(() => ScriptFile.Read(TempFile("new.rtf", []), _ => "never"), ScriptFile.EmptyMessage);
+        });
+
         Check("a script another app has locked completely says to close it there", () =>
         {
             foreach (var name in new[] { "locked.txt", "locked.docx", "locked.rtf" })
@@ -143,9 +151,9 @@ static class FileChecks
 
         Check("script file messages are plain", () =>
         {
-            foreach (var m in new[] { ScriptFile.TypesMessage, ScriptFile.UnreadableMessage, ScriptFile.NotTextMessage, ScriptFile.DocMessage, ScriptFile.DropUnreadableMessage, ScriptFile.OpenFailedMessage, ScriptFile.InUseMessage, ScriptFile.TooBigMessage, SettingsFile.NotReadMessage })
+            foreach (var m in new[] { ScriptFile.TypesMessage, ScriptFile.UnreadableMessage, ScriptFile.NotTextMessage, ScriptFile.DocMessage, ScriptFile.DropUnreadableMessage, ScriptFile.OpenFailedMessage, ScriptFile.InUseMessage, ScriptFile.TooBigMessage, ScriptFile.EmptyMessage, SettingsFile.NotReadMessage })
                 NoDashes(m);
-            foreach (var m in new[] { ScriptFile.InUseMessage, ScriptFile.TooBigMessage, SettingsFile.NotReadMessage, VoiceStatus.SpeechMissing.Message })
+            foreach (var m in new[] { ScriptFile.InUseMessage, ScriptFile.TooBigMessage, ScriptFile.EmptyMessage, SettingsFile.NotReadMessage, VoiceStatus.SpeechMissing.Message })
                 Expect(m.Length <= 60, $"the strip would cut \"{m}\"");
         });
     }

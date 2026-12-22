@@ -1,4 +1,5 @@
 using Cueline.Core;
+using Cueline.Strip;
 
 namespace Cueline;
 
@@ -6,6 +7,15 @@ namespace Cueline;
 public sealed partial class PresenterApp
 {
     string? dropPath;
+    int revealed = -1;   // the page start (PageSession.Generation) that has been shown
+
+    /// <summary>The page starts see-through (StripWeb.HiddenAtStart): show it once it is as the user left it.</summary>
+    void RevealWhenSettled()
+    {
+        if (!session.Settled || revealed == session.Generation) return;
+        revealed = session.Generation;
+        _ = web.Run(StripWeb.Reveal);
+    }
 
     void Run(IReadOnlyList<PageCommand> commands)
     {
@@ -66,12 +76,14 @@ public sealed partial class PresenterApp
                     break;
             }
         }
+        RevealWhenSettled();
     }
 
     async Task RestoreThen(PageCommand.Restore r)
     {
         await web.Run(r.Js);
         session.RestoreDone(r.Generation);
+        RevealWhenSettled();
     }
 
     /// <summary>The page cannot be shown again in this run: hide the strip so no invisible window is left, and
