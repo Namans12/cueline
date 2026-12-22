@@ -27,6 +27,25 @@ a = align(take, 1250, 0.05);
 assert.strictEqual(a.pcm.indexOf(1), sr * 1.3);
 console.log('ok nudge shifts the voice');
 
+// A take from another microphone can have another rate: it is brought to the track's rate, in the same place.
+{
+  const { resample } = window.Cueline.audio;
+  const tone = (rate, sec) => Float32Array.from({ length: Math.round(rate * sec) }, (_, i) => (i / rate < 0.5 ? 0 : 0.5 * Math.sin(2 * Math.PI * 440 * i / rate)));
+  for (const [from, to] of [[44100, 48000], [16000, 48000], [48000, 44100]]) {
+    const out = resample(tone(from, 2), from, to), want = tone(to, 2);
+    assert.strictEqual(out.length, want.length);
+    let worst = 0;
+    for (let i = Math.round(to * 0.52); i < to * 1.95; i++) worst = Math.max(worst, Math.abs(out[i] - want[i]));
+    assert.ok(worst < 0.005, `${from} to ${to}: off by ${worst}`);
+    assert.ok(out.subarray(0, Math.round(to * 0.49)).every(x => x === 0), 'the silence before the take stays exact');
+  }
+  const same = new Float32Array(10);
+  assert.strictEqual(resample(same, 48000, 48000), same);
+  const t0 = Date.now(); resample(new Float32Array(44100 * 120).fill(0.1), 44100, 48000);
+  assert.ok(Date.now() - t0 < 1500, `two minutes took ${Date.now() - t0} ms`);
+  console.log('ok a take at another sample rate is converted in place');
+}
+
 (async () => {
   const b = wav(new Float32Array([0, 1, -1]), sr), buf = Buffer.from(await b.arrayBuffer());
   assert.strictEqual(buf.toString('ascii', 0, 4), 'RIFF'); assert.strictEqual(buf.readUInt32LE(24), sr);

@@ -15,7 +15,10 @@ public enum Action: String, CaseIterable, Codable, Sendable {
 
 public struct KeyCombo: Equatable, Codable, Sendable {
     public let string: String
-    public let keyCode: UInt32
+    /// The key's position. A letter's position depends on the keyboard layout, so it is looked up each time.
+    public var keyCode: UInt32 { letter.map { KeyLayout.current[$0] ?? usCode } ?? usCode }
+    private let usCode: UInt32
+    private let letter: String?
     public let carbonModifiers: UInt32
     private let keyLabel: String
     private let flags: [Bool] // ctrl, opt, shift, cmd
@@ -24,7 +27,7 @@ public struct KeyCombo: Equatable, Codable, Sendable {
         "space": (49, "Space"), "up": (126, "↑"), "down": (125, "↓"),
         "left": (123, "←"), "right": (124, "→"),
     ]
-    private static let letters: [String: UInt32] = [
+    static let letters: [String: UInt32] = [   // on a US keyboard
         "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9,
         "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16, "t": 17, "o": 31, "u": 32,
         "i": 34, "p": 35, "l": 37, "j": 38, "k": 40, "n": 45, "m": 46,
@@ -51,14 +54,14 @@ public struct KeyCombo: Equatable, Codable, Sendable {
         guard flags[0] || flags[3] else { return nil }
 
         if let (code, label) = Self.named[key] {
-            keyCode = code; keyLabel = label
+            usCode = code; keyLabel = label; letter = nil
         } else if let code = Self.letters[key] {
-            keyCode = code; keyLabel = key.uppercased()
+            usCode = code; keyLabel = key.uppercased(); letter = key
         } else if let code = Self.digits[key] {
-            keyCode = code; keyLabel = key
+            usCode = code; keyLabel = key; letter = nil
         } else if key.hasPrefix("f"), let n = Int(key.dropFirst()), (1...12).contains(n),
                   String(n) == key.dropFirst() {
-            keyCode = Self.functionKeys[n - 1]; keyLabel = "F\(n)"
+            usCode = Self.functionKeys[n - 1]; keyLabel = "F\(n)"; letter = nil
         } else {
             return nil
         }
@@ -83,7 +86,7 @@ public struct KeyCombo: Equatable, Codable, Sendable {
     public init?(keyCode: UInt32, ctrl: Bool, opt: Bool, shift: Bool, cmd: Bool) {
         var key: String?
         if let n = Self.named.first(where: { $0.value.0 == keyCode })?.key { key = n }
-        else if let n = Self.letters.first(where: { $0.value == keyCode })?.key { key = n }
+        else if let n = KeyLayout.current.first(where: { $0.value == keyCode })?.key { key = n }
         else if let n = Self.digits.first(where: { $0.value == keyCode })?.key { key = n }
         else if let i = Self.functionKeys.firstIndex(of: keyCode) { key = "f\(i + 1)" }
         guard let k = key else { return nil }

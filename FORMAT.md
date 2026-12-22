@@ -25,7 +25,7 @@ Every patch was replayed against the graph.
 
 | Syntax | Meaning |
 |---|---|
-| `---` front matter at the top | Optional settings: `title`, `wpm` (speaking rate for untimed lines, default 150), `gap` (seconds between untimed lines, default 0.35), `lead` (seconds before the first untimed line, default 0.8). |
+| `---` front matter at the top | Optional settings: `title`, `wpm` (speaking rate for untimed lines; without it the app's own setting is used, 150 unless you change it), `gap` (seconds between untimed lines, default 0.35), `lead` (seconds before the first untimed line, default 0.8). |
 | `# Heading` (any level) | Starts a section. Shown as a small label above its lines. Not spoken. |
 | `[m:ss - m:ss] text` | A cue with a start and an end time. |
 | `[m:ss] text` | A cue with a start time. Its end is worked out from the word count, and never runs into the next timed cue. |
@@ -36,11 +36,12 @@ Every patch was replayed against the graph.
 | `{say: words}` at the end of a cue | What to actually say, when it differs from what is shown (numbers, acronyms, names). The teleprompter shows the `say` text. Captions use the main text. |
 | `- `, `* `, `1. ` at the start | List markers are removed, so a bulleted script works as is. |
 | `<!-- comment -->` | Ignored. |
-| Blank lines | Ignored. |
+| Blank lines, and rules (`---`, `***`) between lines | Ignored. |
+| A chat AI's whole answer | If it holds one ```` ```markdown ```` block, only that block is read, and Cueline says so. Other fence lines are ignored. |
 
 **Times.** `1:02`, `1:02.5`, `0:01:02.5` (h:mm:ss), `62.5` or `62.5s`. The separator between start and end can be `-`, `->`, or `to`. Brackets are optional when the time has a colon: `0:03.6 A patch can pass review` also works.
 
-**Long untimed paragraphs** are split into sentences, one cue each.
+**Long untimed paragraphs** are split into sentences, one cue each. Numbers and names such as 2.5 and Node.js stay whole.
 
 **Pacing.** Comfortable narration is 2.2 to 2.7 words per second (130 to 160 wpm). Cueline marks any cue faster than 3.2 words per second as tight.
 
@@ -51,6 +52,6 @@ Every patch was replayed against the graph.
 | `.md`, `.markdown`, `.txt` | As above. A plain text file with no times becomes untimed cues. |
 | `.srt`, `.vtt` | Subtitle files: each subtitle becomes a timed cue. |
 | `.json` | `{ "lines": [{ "start": 0.8, "end": 3.4, "text": "...", "say": "..." }] }` or a bare array of those. Times in seconds. |
-| `.docx` | Word documents: each paragraph is read as one line of the format above, so Word headings and `[0:03]` times work too. |
+| `.docx` | Word documents: each paragraph is read as one line of the format above (a line break inside it starts a new line), so Word headings and `[0:03]` times work too. |
 
-Several files load in the order you pick them and are joined into one script. Times are always measured from the start of the video, so if you split one timed script across files, keep the times absolute.
+Several files load in the order you pick them and are joined into one script. Only the first file's front matter counts. Times are always measured from the start of the video, so if you split one timed script across files, keep the times absolute.

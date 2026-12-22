@@ -43,6 +43,50 @@ t('long untimed paragraphs split into sentences', () => {
   assert.strictEqual(r.cues.length, 2);
 });
 
+t('sentences are not split inside decimals, names or short titles', () => {
+  const texts = s => P.parseCueline(s).cues.map(c => c.text);
+  assert.deepStrictEqual(texts('In our own tests across four teams the new build is 2.5 times faster with Node.js than it was before the change.').length, 1);
+  assert.deepStrictEqual(texts('.NET developers will find that this works the same way on every machine they own. Dr. Rao tried it with e.g. three laptops and version 1.2.3 of the tool.'),
+    ['.NET developers will find that this works the same way on every machine they own.', 'Dr. Rao tried it with e.g. three laptops and version 1.2.3 of the tool.']);
+  assert.deepStrictEqual(texts('She said “this is the one we want to ship.” Then the whole room went quiet for a while! Why? Nobody knew'),
+    ['She said “this is the one we want to ship.”', 'Then the whole room went quiet for a while!', 'Why?', 'Nobody knew']);
+});
+
+t('rules, code fences and a second front matter are never spoken', () => {
+  const texts = s => P.parseCueline(s).cues.map(c => c.text);
+  assert.deepStrictEqual(texts('One.\n\n---\n\nTwo.\n***\n_ _ _\nThree.'), ['One.', 'Two.', 'Three.']);
+  assert.deepStrictEqual(texts('- One.\n- Two.'), ['One.', 'Two.']);
+  const chat = 'Here is your script:\n\n```markdown\n---\ntitle: T\nwpm: 120\n---\n# A\n[0:01] One.\nTwo.\n```\n\n- I was unsure about "Two".\n';
+  const r = P.parseCueline(chat);
+  assert.deepStrictEqual([r.title, r.settings.wpm, r.cues.map(c => c.text)], ['T', 120, ['One.', 'Two.']]);
+  assert.ok(r.warnings.some(w => /only the script/i.test(w)), 'says that the text around the block is left out');
+  assert.deepStrictEqual(P.parseCueline('```markdown\nOne.\n```').warnings, []);        // nothing was left out
+  assert.deepStrictEqual(texts('```\nOne.\nTwo.'), ['One.', 'Two.']);                     // a fence that never closes
+  assert.deepStrictEqual(texts('---\ntitle: A\n---\nOne.\n\n---\ntitle: B\nwpm: 100\n---\nTwo.'), ['One.', 'Two.']);   // two files joined
+  assert.deepStrictEqual(texts('One.\n\n---\nNote: this is spoken.\n---\nTwo.'), ['One.', 'Note: this is spoken.', 'Two.']);
+});
+
+t("a script's own wpm wins over the app's rate, which fills in when there is none", () => {
+  const ten = 'one two three four five six seven eight nine ten';
+  const dur = c => c.end - c.start;
+  assert.ok(Math.abs(dur(P.parseCueline(`---\nwpm: 60\n---\n${ten}`, {}, { wpm: 150 }).cues[0]) - 10.25) < 1e-9);
+  assert.ok(Math.abs(dur(P.parseCueline(ten, {}, { wpm: 120 }).cues[0]) - 5.25) < 1e-9);
+  assert.strictEqual(P.parseCueline('---\nwpm: fast\n---\nOne.', {}, { wpm: 120 }).settings.wpm, 120);   // not a number
+});
+
+t('writing a script back keeps its settings and its last note', () => {
+  const src = '---\ntitle: T\nwpm: 100\ngap: 2\nlead: 3\n---\n\nOne two three.\nFour five six.\nSeven eight.\n> The end card holds here.\n';
+  const a = P.parseCueline(src);
+  const text = P.toCueline(a.title, a.cues, { keepUntimed: true, front: a.front, tail: a.tail }), b = P.parseCueline(text);
+  assert.deepStrictEqual(b.cues.map(c => [c.text, c.start, c.end]), a.cues.map(c => [c.text, c.start, c.end]));
+  assert.deepStrictEqual([b.title, b.settings, b.tail], [a.title, a.settings, 'The end card holds here.']);
+  assert.strictEqual(P.toCueline('T', P.parseCueline('One.').cues, { keepUntimed: true }), '---\ntitle: T\n---\n\nOne.\n');
+});
+
+t('the clock never shows 60 seconds', () => {
+  assert.deepStrictEqual([P.fmtTime(59.6, 0), P.fmtTime(59.97), P.fmtTime(59.4, 0), P.fmtTime(119.96)], ['1:00', '1:00.0', '0:59', '2:00.0']);
+});
+
 t('srt and vtt', () => {
   const srt = '1\n00:00:01,000 --> 00:00:02,500\nHello\nthere\n\n2\n00:00:03,000 --> 00:00:04,000\nBye\n';
   const r = P.parseCueline(P.subtitlesToCueline(srt));

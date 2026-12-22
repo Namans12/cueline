@@ -27,6 +27,20 @@ public enum SocketIO {
         }
     }
 
+    /// Which file is at `path` right now (a file put there later by another copy of the app is a different one).
+    public struct FileID: Equatable, Sendable { let device: dev_t, inode: ino_t }
+
+    public static func fileID(_ path: String) -> FileID? {
+        var s = stat()
+        return lstat(path, &s) == 0 ? FileID(device: s.st_dev, inode: s.st_ino) : nil
+    }
+
+    /// Removes the socket file at `path` only if it is still the one this copy made.
+    @discardableResult public static func remove(_ path: String, ifStill mine: FileID?) -> Bool {
+        guard let mine, fileID(path) == mine else { return false }
+        return unlink(path) == 0
+    }
+
     /// No SIGPIPE when the other side has gone, and a time limit on each read and write.
     public static func configure(_ fd: Int32, timeout seconds: Int) {
         var on: Int32 = 1
