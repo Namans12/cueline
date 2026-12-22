@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="#download">Download</a> · <a href="#use-the-website">Use the website</a> · <a href="INSTALL.md">Install guide</a> · <a href="FORMAT.md">Script format</a>
+  <a href="#download">Download</a> · <a href="https://namans12.github.io/cueline/">Open the website</a> · <a href="INSTALL.md">Install guide</a> · <a href="FORMAT.md">Script format</a>
 </p>
 
 ![The Cueline strip showing three lines of a script, the current one filling in as it is read](docs/quick-start/strip.png)
@@ -26,9 +26,9 @@ There are two parts. Use either one on its own.
 | | Cueline Presenter | Cueline website |
 |---|---|---|
 | **For** | Presenting on calls | Recording voice-overs |
-| **What it is** | An app for Mac and Windows | A page that runs on your own computer |
+| **What it is** | An app for Mac and Windows | A web page, with nothing to install |
 | **What it does** | Shows your script in a strip above your slides, hidden from screen shares and recordings | Lights up each line when you should say it, and records your voice in sync with your video |
-| **Get it** | [Download](#download) | [One command](#use-the-website) |
+| **Get it** | [Download](#download) | [Open it](https://namans12.github.io/cueline/) |
 
 Both read the same scripts: Markdown, plain text, Word and subtitles.
 
@@ -67,20 +67,16 @@ Press Ask during a call and the strip answers the question you were just asked. 
 
 By default Cueline listens for Ask only after you press it, and the words go to your assistant only when you ask, use a prompt or end the call with a recap. A picture of your screen goes along only if you turn that on and use its key. Audio never leaves your Mac. [What is sent, and when](mac/README.md#what-is-sent-and-when).
 
-## Use the website
+## The website
+
+**[namans12.github.io/cueline](https://namans12.github.io/cueline/)** (best in Chrome or Edge)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/web-dark.png">
   <img src="docs/images/web-light.png" alt="The Cueline website: a demo video and its timeline on the left, the script lighting up line by line on the right">
 </picture>
 
-It runs on your own computer, and nothing you load or record is uploaded. With [Node.js](https://nodejs.org) 18 or later:
-
-```bash
-npx github:Namans12/cueline
-```
-
-Then open http://127.0.0.1:5173 in Chrome or Edge.
+Your scripts, videos and recordings stay in your browser. Nothing you load or record is uploaded.
 
 1. **Load a script**, and a video if you have one. No times in the script? Tap **Space** as each line starts and Cueline sets them.
 2. **Rehearse**, then **Record**. Each line fills in as you should say it.
@@ -88,6 +84,12 @@ Then open http://127.0.0.1:5173 in Chrome or Edge.
 4. **Download** the video with your voice on it, or a WAV that starts at exactly 0:00 of the video, so it drops into any editor in sync.
 
 Your projects are saved in that browser. After the first visit you can install the page as an app, and it works offline.
+
+To run it from your own computer instead, with [Node.js](https://nodejs.org) 18 or later, use the line below and open http://127.0.0.1:5173. Projects are saved per address, so the two do not share them.
+
+```bash
+npx github:Namans12/cueline
+```
 
 The full guide, with every feature, key and setting: [docs/web-app.md](docs/web-app.md).
 

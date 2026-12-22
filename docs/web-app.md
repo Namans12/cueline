@@ -4,7 +4,9 @@ The full guide to the voice-over teleprompter: loading a script, recording in sy
 
 ## Start it
 
-With [Node.js](https://nodejs.org) 18 or later, one command and no install:
+Open https://namans12.github.io/cueline/ in Chrome or Edge. Nothing you load or record is uploaded.
+
+To run it from your own computer instead, with [Node.js](https://nodejs.org) 18 or later, one command and no install:
 
 ```bash
 npx github:Namans12/cueline
@@ -122,7 +124,7 @@ Cueline is a web app you can install: in Chrome or Edge, use **Install** in the 
 
 ## Hosting it
 
-Cueline is static files with no build step, so any static host works. On Vercel: import the repository, choose the **Other** framework preset, leave the build command empty and the output directory as the root. Every push to main then redeploys. On GitHub Pages: in the repository's Settings, Pages, choose **Deploy from a branch**, `main` and `/ (root)`; the address is then `https://<owner>.github.io/<repository>/`.
+https://namans12.github.io/cueline/ is this repository on GitHub Pages: every push to `main` updates it. To host your own copy: Cueline is static files with no build step, so any static host works. On Vercel: import the repository, choose the **Other** framework preset, leave the build command empty and the output directory as the root. Every push to main then redeploys. On GitHub Pages: in the repository's Settings, Pages, choose **Deploy from a branch**, `main` and `/ (root)`; the address is then `https://<owner>.github.io/<repository>/`.
 
 Hosting changes nothing about privacy or storage. The server only sends the app's files; your scripts, videos and takes are saved in the visitor's own browser (IndexedDB), never on the server. That means:
 
