@@ -59,12 +59,20 @@ public static class Geometry
 
     /// <summary>The strip's frame at start: the stored one when it is still on a monitor (never below the minimum
     /// size, top edge where it was), else a new strip on the primary monitor. Unplugging the monitor that held the
-    /// strip brings it back this way.</summary>
+    /// strip brings it back this way. `scale` is the monitor's display scale now and `storedScale` the one the
+    /// frame was saved at (null when not known): when they differ, the strip keeps its size in DIPs, its top edge
+    /// and its centre, and is made no larger than the work area.</summary>
     public static RectD InitialFrame(IReadOnlyList<double>? stored, IReadOnlyList<RectD> workAreas, RectD primaryWorkArea,
-                                     double textSize, double scale = 1)
+                                     double textSize, double scale = 1, double? storedScale = null)
     {
         if (ValidFrame(stored, workAreas) is { } r)
         {
+            if (storedScale is { } was && double.IsFinite(was) && was > 0 && was != scale)
+            {
+                var area = workAreas.First(a => a.Contains(new PointD(r.MidX, r.Top)));
+                var width = Math.Min(Math.Max(MinWidth * scale, r.Width * scale / was), area.Width);
+                r = new RectD(r.MidX - width / 2, r.Top, width, Math.Min(r.Height * scale / was, area.Height));
+            }
             var h = Math.Max(MinHeight(textSize) * scale, r.Height);
             return r with { Width = Math.Max(MinWidth * scale, r.Width), Height = h };
         }

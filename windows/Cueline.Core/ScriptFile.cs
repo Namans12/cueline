@@ -27,6 +27,8 @@ public static class ScriptFile
     public const string InUseMessage = "Another app has that file locked. Close it there (for example in Word), then open it again.";
     public const string TooBigMessage = "That file is too big for a script. Cueline opens scripts of up to 1 million characters.";
 
+    public const string PasteTooBigMessage = "That text is too long for a script. Cueline takes scripts of up to 1 million characters.";
+
     /// <summary>The longest script, about 18 hours of speech. The page takes about a quarter of a second to load
     /// this much, but 7 seconds for 5 million.</summary>
     public const int MaxTextChars = 1_000_000;
@@ -62,8 +64,8 @@ public static class ScriptFile
         return new ScriptText(name, Checked(DecodeText(ReadBytes(path, MaxTextBytes))));
     }
 
-    /// <summary>The text, when it is not too long for a script (also used for pasted text).</summary>
-    public static string Checked(string text) =>
+    /// <summary>The text, when it is not too long for a script.</summary>
+    static string Checked(string text) =>
         text.Length <= MaxTextChars ? text : throw new ScriptFileException(TooBigMessage);
 
     /// <summary>The whole file, opened so that an app that has it open (Word, an editor) does not stop it being read.</summary>

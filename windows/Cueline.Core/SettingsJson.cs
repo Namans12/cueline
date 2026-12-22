@@ -10,16 +10,19 @@ namespace Cueline.Core;
 /// </summary>
 public static class SettingsJson
 {
-    public static PresenterSettings Decode(string json)
+    public static PresenterSettings Decode(string json) => TryDecode(json, out var s) ? s : new PresenterSettings();
+
+    /// <summary>False, with the defaults, when the text is not a JSON object at all (a damaged file).</summary>
+    public static bool TryDecode(string json, out PresenterSettings s)
     {
-        var s = new PresenterSettings();
+        s = new PresenterSettings();
         JsonDocument doc;
         try { doc = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }); }
-        catch (JsonException) { return s; }
+        catch (JsonException) { return false; }
         using (doc)
         {
             var r = doc.RootElement;
-            if (r.ValueKind != JsonValueKind.Object) return s;
+            if (r.ValueKind != JsonValueKind.Object) return false;
             if (Int(r, "visible") is { } visible) s.Visible = visible;
             if (Str(r, "theme") is { } theme) s.Theme = theme;
             if (Num(r, "textSize") is { } textSize) s.TextSize = textSize;
@@ -29,14 +32,15 @@ public static class SettingsJson
             if (Num(r, "factor") is { } factor) s.Factor = factor;
             if (Get(r, "keys", JsonValueKind.Object) is { } keys)
                 foreach (var p in keys.EnumerateObject())   // unknown actions and non-string values are ignored
-                    if (KeyActions.Parse(p.Name) is { } a && p.Value.ValueKind == JsonValueKind.String) s.Keys[a] = p.Value.GetString()!;
+                    if (KeyActions.Parse(p.Name) is { } a && Text(p.Value) is { } k) s.Keys[a] = k;
             s.SpeechLocale = Str(r, "speechLocale");
             s.Frame = Frame(r);
+            s.FrameScale = Num(r, "frameScale");
             if (Get(r, "lastScript", JsonValueKind.Object) is { } last) s.LastScript = Script(last);
             if (Get(r, "recents", JsonValueKind.Array) is { } recents)   // bad entries are dropped, good ones kept
                 s.Recents = recents.EnumerateArray().Select(Script).OfType<LastScript>().Take(PresenterSettings.MaxRecents).ToList();
         }
-        return s;
+        return true;
     }
 
     public static string Encode(PresenterSettings s)
@@ -63,6 +67,7 @@ public static class SettingsJson
                 foreach (var v in s.Frame) if (double.IsFinite(v)) w.WriteNumberValue(v); else w.WriteNullValue();
                 w.WriteEndArray();
             }
+            if (s.FrameScale is { } scale) Number(w, "frameScale", scale);
             if (s.LastScript is not null) { w.WritePropertyName("lastScript"); Script(w, s.LastScript); }
             w.WriteStartArray("recents");
             foreach (var r in s.Recents) Script(w, r);
@@ -107,7 +112,14 @@ public static class SettingsJson
     static JsonElement? Get(JsonElement r, string name, JsonValueKind kind) =>
         r.TryGetProperty(name, out var v) && v.ValueKind == kind ? v : null;
 
-    static string? Str(JsonElement r, string name) => Get(r, name, JsonValueKind.String)?.GetString();
+    static string? Str(JsonElement r, string name) => Get(r, name, JsonValueKind.String) is { } v ? Text(v) : null;
+
+    /// <summary>A string value; null for anything else, and for a broken escape (half a surrogate pair).</summary>
+    static string? Text(JsonElement v)
+    {
+        try { return v.ValueKind == JsonValueKind.String ? v.GetString() : null; }
+        catch (InvalidOperationException) { return null; }
+    }
 
     static double? Num(JsonElement r, string name) =>
         Get(r, name, JsonValueKind.Number) is { } v && v.TryGetDouble(out var d) && double.IsFinite(d) ? d : null;
