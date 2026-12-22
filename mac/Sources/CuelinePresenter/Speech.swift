@@ -40,6 +40,7 @@ final class AudioSink: @unchecked Sendable {
     private var generation = 0          // bumped by stop, so an older start that is still waiting gives up
     private(set) var running = false
     private var paused = false
+    private var begun = false           // the session is recognising; until then a pause is only noted, for start to read
     private var tapInstalled = false
     private var configObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
@@ -59,12 +60,13 @@ final class AudioSink: @unchecked Sendable {
         return SFSpeechRecognizer.supportedLocales().filter { SFSpeechRecognizer(locale: $0)?.supportsOnDeviceRecognition == true }
     }
 
-    func start(locale: Locale) async {
+    /// `paused`: get ready with the microphone off, until `setPaused(false)`.
+    func start(locale: Locale, paused startPaused: Bool = false) async {
         stop()
         generation += 1
         let gen = generation
         running = true
-        paused = false
+        paused = startPaused
         guard await Self.microphoneAllowed() else { return fail(.needsMicrophone, gen) }
         guard gen == generation else { return }
         guard await Self.speechAllowed() else { return fail(.needsSpeech, gen) }
@@ -89,7 +91,9 @@ final class AudioSink: @unchecked Sendable {
             guard gen == generation else { return }
             try await s.begin(sink: sink)
             guard gen == generation else { return }
-            try startAudio()
+            begun = true
+            // Paused while it was starting (a model download can take minutes): the microphone stays off.
+            if paused { s.pause() } else { try startAudio() }
         } catch let st as VoiceStatus {
             return fail(st, gen)
         } catch {
@@ -108,6 +112,7 @@ final class AudioSink: @unchecked Sendable {
     func stop() {
         generation += 1
         running = false
+        begun = false
         stopAudio()
         session?.end()
         session = nil
@@ -118,8 +123,9 @@ final class AudioSink: @unchecked Sendable {
 
     /// Pausing stops the microphone; resuming starts it again.
     func setPaused(_ p: Bool) {
-        guard running, session != nil, p != paused else { return }
+        guard running, p != paused else { return }
         paused = p
+        guard begun else { return }   // still starting: `start` opens the microphone only if not paused by then
         if p { stopAudio(); session?.pause() } else {
             session?.resume()
             do { try startAudio() } catch { fail(.cannotListen, generation) }
@@ -172,7 +178,7 @@ final class AudioSink: @unchecked Sendable {
 
     /// The input changed or the Mac woke: listen again with a new engine. Words from before never count.
     private func restartAudio(_ why: String) {
-        guard running, !paused, session != nil else { return }
+        guard running, begun, !paused else { return }
         speechLog.info("restarting the microphone: \(why, privacy: .public)")
         stopAudio()
         session?.clear()
