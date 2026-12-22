@@ -6,6 +6,8 @@ extension AskController {
     /// Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without them.
     func send() {
         let id = answer.begin()
+        askedCall = call
+        flow.answerLimit = Double(settings().askAssistant.timeoutSeconds)
         if callEnded { history.clear(); chats.reset(); callEnded = false }   // the recap's call is over: this Ask is the new call's first
         history.stopViewing()
         recorded = false
@@ -101,11 +103,16 @@ extension AskController {
     }
 
     private func claudeEvent(_ e: ClaudeEvent, _ id: Int) {
-        if case .session(let chat) = e, answer.isCurrent(id), !askedWithScreen { chats.reported(chat) }
+        // Another script was loaded since it was sent: the card still shows the answer, but nothing of the old call goes
+        // into the new call's memory, recap, history or chat.
+        let thisCall = askedCall == call
+        if case .session(let chat) = e, answer.isCurrent(id), !askedWithScreen, thisCall { chats.reported(chat) }
         let outcome = answer.take(e, for: id, assistant: chats.assistant)
-        memory.record(question: askedQuestion, heard: askedHeard, outcome)
-        callLog.record(question: askedQuestion, heard: askedHeard, outcome)
-        history.record(question: question, outcome)
+        if thisCall {
+            memory.record(question: askedQuestion, heard: askedHeard, outcome)
+            callLog.record(question: askedQuestion, heard: askedHeard, outcome)
+            history.record(question: question, outcome)
+        }
         // The assistant wrote a tool call out as text: the card has the clean part (or the failure), and the process
         // stops now, so it does not loop on tokens.
         if outcome != .ignore, answer.stoppedToolCall { runner.cancel() }
@@ -113,8 +120,11 @@ extension AskController {
         case .ignore: return
         case .text: event(.answerStarted)
         case .done, .cutOff:   // a cut-off answer keeps its text, marked, on the answer card
-            if askedWithScreen { unseen.add() } else { chats.finished(outcome); unseen.clear() }   // a screen Ask is never the call's chat
-            if sentFromWindow { ears.answered(); sentFromWindow = false }   // keep listening's next window starts after it
+            if thisCall {
+                if askedWithScreen { unseen.add() } else { chats.finished(outcome); unseen.clear() }   // a screen Ask is never the call's chat
+                if sentFromWindow { ears.answered() }   // keep listening's next window starts after it
+            }
+            sentFromWindow = false
             recorded = true
             event(.answerDone)
         case .failed(let message): event(.failed(message + (answer.stoppedToolCall && resumedPickedChat ? AskAnswer.toolCallAdvice : "")))

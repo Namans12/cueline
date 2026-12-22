@@ -46,11 +46,12 @@ public struct AskFlow {
     public static let holdToCancel = 0.8
     public static let listenLimit = 60.0
     public static let callNoteAfter = 10.0
-    public static let answerLimit = 30.0
     /// The error card when a chip is tapped and there is nothing to work from.
     public static let nothingHeardYet = "Nothing heard yet. Press Ask and let the caller speak first."
 
     public private(set) var state: State = .idle
+    /// Seconds from the send to wait for an answer: the assistant's own limit (`Assistant.timeoutSeconds`), set at each send.
+    public var answerLimit = Double(Assistant.claude.timeoutSeconds)
     public private(set) var live = Live(on: false, hasWords: false)
     /// The Keep listening switch is on: the send that ends a listen keeps the listener going (`.keepListening`).
     public var keepOnSend = false
@@ -230,8 +231,8 @@ public struct AskFlow {
             }
             return []
         case .thinking(let since):
-            guard t - since >= Self.answerLimit else { return [] }
-            state = .error("No answer in 30 s")
+            guard t - since >= answerLimit else { return [] }
+            state = .error("No answer in \(Int(answerLimit)) s")
             return [.cancelAnswer]
         default:
             return []

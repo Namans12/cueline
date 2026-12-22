@@ -78,6 +78,8 @@ extension AskListener: AskEars {}
     var history = AskHistory()        // this call's answers the presenter can page back to, in memory only (AskController+History.swift)
     var recorded = false              // the answer on the card is whole and in `history`
     var callLog = CallLog()           // this call's answered Asks with all the words heard, for the recap (AskController+Recap.swift)
+    var call = 0                      // which call this is: goes up when another script is loaded
+    var askedCall = 0                 // the call the Ask being answered was sent in; its answer counts only for that call
     var callTitle = ""                // the script's title as the page last said it
     var callEnded = false             // the recap ended the call: history stays to read until the next call's first Ask
     var recapJob: RecapJob?           // the recap being written
@@ -180,6 +182,7 @@ extension AskListener: AskEars {}
         // A card the presenter paged to keeps the answer it shows, as a plain card with no pager or chips (it belongs to
         // the old call), instead of turning into the live card once the history is gone.
         if case .answer = flow.state, shown == nil, let e = history.shown { shown = e.answer }
+        call += 1   // an Ask still running keeps its card, but its answer is not part of the new call
         memory.clear()
         unseen.clear()
         callLog.clear()
