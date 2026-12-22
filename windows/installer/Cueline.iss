@@ -87,6 +87,9 @@ Filename: "{app}\Cueline.exe"; Description: "Open Cueline now"; Flags: nowait po
 [UninstallDelete]
 ; The .NET runtime's copy of the app's native helpers (a cache it remakes on the next start).
 Type: filesandordirs; Name: "{%TEMP}\.net\Cueline"
+; The copy of the plugin's helper that Cueline keeps for Claude Code.
+Type: files; Name: "{localappdata}\Cueline\cueline-mcp.exe"
+Type: files; Name: "{localappdata}\Cueline\.cueline-mcp.exe-*"
 
 [Code]
 const

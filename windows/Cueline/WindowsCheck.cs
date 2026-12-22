@@ -8,7 +8,8 @@ namespace Cueline;
 /// and the dialogs take focus while they are up (`--no-focus` leaves those out). It never clicks or types anywhere;
 /// every window is closed by the check itself, and only the strip's own WebView2 processes are ended. The settings
 /// are never written. `--only ask-live` (WindowsCheck.AskLive.cs) is left out unless named: it makes a sound and
-/// presses a key. Exits 0 only when every required item is right.
+/// presses a key. So is `--only plugin-install`, which installs the plugin into the Claude Code folder that
+/// CLAUDE_CONFIG_DIR names, and does nothing without one. Exits 0 only when every required item is right.
 /// </summary>
 static partial class WindowsCheck
 {
@@ -27,6 +28,8 @@ static partial class WindowsCheck
         if (Part("recovery")) await CheckRecovery(items);
         if (Part("choices")) await CheckChoices(items);
         if (Part("ask")) await CheckAsk(items);
+        if (Part("plugin")) await CheckPlugin(items);
+        if (only == "plugin-install") await CheckPluginInstall(items);
         if (only == "ask-live") await CheckAskLive(items);
         if (Part("displays")) await CheckDisplays(items);
         if (Part("startup")) await CheckNoRuntime(items);

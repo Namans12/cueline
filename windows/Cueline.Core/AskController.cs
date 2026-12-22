@@ -79,6 +79,7 @@ public sealed class AskController
     public void Press() => Event(new AskEvent.PillClick(host.Now));
     public void Cancel() => Event(new AskEvent.Cancel());
     public void Close() => Event(new AskEvent.Close());
+
     /// <summary>The plugin's card: plain text with no question, in place of any card. Null when it shows, else why not.</summary>
     public string? ShowCard(string text)
     {

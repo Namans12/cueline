@@ -80,6 +80,9 @@ static partial class SelfCheck
         foreach (var line in app.Tray.Describe()) items.Add(new("tray menu", line, true, false));
         CheckKeysAndSettings(app, items);
 
+        var helper = File.Exists(Path.Combine(AppContext.BaseDirectory, Core.PluginWire.HelperName));
+        items.Add(new("plugin helper beside the exe", helper ? "present" : "MISSING", helper));
+
         // Follow my voice: the model is beside the exe and libvosk (beside it too) loads it. No microphone here.
         Speech.SpeechCheck.Files((ok, name, value) => items.Add(new(name, value, ok)));
 

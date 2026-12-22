@@ -13,6 +13,12 @@ public sealed partial class PresenterApp : IAskHost
 
     internal AskController Ask => ask;
 
+    Plugin.PluginActions? plugin;
+
+    /// <summary>The Claude Code plugin's pipe. Not in the checks unless they ask, with a name of their own, so they
+    /// never get a call meant for the Cueline that is open.</summary>
+    internal void StartPlugin(string? pipeName = null) => plugin ??= new(this, pipeName ?? Plugin.PluginPipe.DefaultName);
+
     double IAskHost.Now => Stopwatch.GetElapsedTime(0).TotalSeconds;
     void IAskHost.Pause() => Send("pause");
     void IAskHost.Resume() => Send("play");

@@ -62,6 +62,8 @@ static class Program
         return RunLoop(async () =>
         {
             app = new PresenterApp(PresenterParts.Default);
+            app.StartPlugin();
+            Plugin.PluginHelper.InstallInBackground();
             await app.StartAsync();
             return -1;   // keep running until Quit
         });

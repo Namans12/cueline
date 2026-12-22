@@ -38,6 +38,14 @@ Invoke-Step 'Publish Cueline.exe' {
         -o $out -nologo -v minimal
 }
 
+# The helper Claude Code starts for the plugin, beside Cueline.exe, which copies it to %LOCALAPPDATA%\Cueline.
+$helper = Join-Path $root 'build/mcp'
+Invoke-Step 'Publish cueline-mcp.exe' {
+    dotnet publish (Join-Path $root 'Cueline.Mcp/Cueline.Mcp.csproj') -c $configuration -r win-x64 --self-contained true `
+        -p:PublishSingleFile=true -p:PublishTrimmed=true -o $helper -nologo -v minimal
+}
+Copy-Item (Join-Path $helper 'cueline-mcp.exe') $out
+
 # The published exe checks its own strip window and page (see SelfCheck.cs) and fails if anything required is wrong.
 $report = Join-Path $out 'self-check.txt'
 Invoke-Step 'Self-check the published app' {

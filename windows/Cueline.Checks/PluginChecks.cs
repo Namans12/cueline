@@ -156,6 +156,31 @@ static class PluginChecks
             Equal("Not found - try again - later", PluginInstall.FailureMessage("", "Not found \u2014 try again \u2013 later"));
         });
 
+        Check("the page session knows the line and says how each load ended, for the plugin", () =>
+        {
+            var set = new PresenterSettings();
+            var s = new PageSession(() => set);
+            var ended = new List<string>();
+            s.LoadEnded += (name, error) => ended.Add($"{name}|{error}");
+            Expect(!s.TakesScript, "not before the page is there");
+            s.Message("""{"type":"loaded","lines":3}""");
+            Expect(s.TakesScript && s.Lines == 3 && s.Line == 0 && ended.Count == 0, "the sample is nobody's load");
+            s.Message("""{"type":"position","line":2,"playing":true}""");
+            Equal(2, s.Line);
+            s.Load("a.md", "x");
+            Expect(!s.TakesScript);
+            s.Message("""{"type":"loaded","lines":7}""");
+            Expect(s.TakesScript && s.Lines == 7 && s.Line == 0);
+            s.Load("b.md", "");
+            s.Message("""{"type":"error","message":"No lines."}""");
+            s.Load("c.md", new string('a', ScriptFile.MaxTextChars + 1));
+            s.Load("d.md", "x");
+            s.Load("e.md", "x");   // the user's newer choice wins: only that one is recorded
+            s.Message("""{"type":"loaded","lines":1}""");
+            s.Message("""{"type":"loaded","lines":1}""");
+            Equal(new[] { "a.md|", "|No lines.", "|" + ScriptFile.TooBigMessage, "e.md|" }, ended.ToArray());
+        });
+
         Check("a plugin card pauses what runs, replaces a card, and is refused while Ask is busy", () =>
         {
             var f = new AskFlow();

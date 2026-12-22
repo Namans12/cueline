@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cueline.Checks", "Cueline.C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cueline", "Cueline\Cueline.csproj", "{6820234F-48A6-4088-B236-B9A0C97086F8}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Cueline.Mcp", "Cueline.Mcp\Cueline.Mcp.csproj", "{B78235EB-FCC2-42D0-A517-07F985908D99}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -30,5 +32,9 @@ Global
 		{6820234F-48A6-4088-B236-B9A0C97086F8}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6820234F-48A6-4088-B236-B9A0C97086F8}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6820234F-48A6-4088-B236-B9A0C97086F8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B78235EB-FCC2-42D0-A517-07F985908D99}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B78235EB-FCC2-42D0-A517-07F985908D99}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B78235EB-FCC2-42D0-A517-07F985908D99}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B78235EB-FCC2-42D0-A517-07F985908D99}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -27,7 +27,7 @@ if (-not $NoBuild) {
     & (Join-Path $root 'build.ps1')
     if ($LASTEXITCODE -ne 0) { Stop-Package "build.ps1 failed (exit code $LASTEXITCODE)" }
 }
-foreach ($need in 'Cueline.exe', 'libvosk.dll', 'web/strip.html', 'models/vosk-model-small-en-us-0.15/am/final.mdl', 'licenses/README.txt') {
+foreach ($need in 'Cueline.exe', 'cueline-mcp.exe', 'libvosk.dll', 'web/strip.html', 'models/vosk-model-small-en-us-0.15/am/final.mdl', 'licenses/README.txt') {
     if (-not (Test-Path (Join-Path $app $need))) { Stop-Package "missing $need in $app (run build.ps1 first)" }
 }
 $built = (Get-Item (Join-Path $app 'Cueline.exe')).VersionInfo.ProductVersion

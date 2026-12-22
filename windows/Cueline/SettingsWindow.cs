@@ -7,8 +7,8 @@ namespace Cueline;
 
 /// <summary>
 /// The Settings window, titled "Cueline" (SettingsWindow.swift): the control panel. Everything the tray menu offers
-/// is here too, in sections from top to bottom: Script, Playback, Ask, Look, Speech and Keys (built in
-/// SettingsSections.cs, SettingsAsk.cs and SettingsKeys.cs). It reads and changes everything through PresenterApp and follows it
+/// is here too, on two pages: Strip (Script, Playback, Speech, Look and Keys) and Ask (Ask and Plugin), built in
+/// SettingsSections.cs, SettingsKeys.cs, SettingsAsk.cs and SettingsPlugin.cs. It reads and changes everything through PresenterApp and follows it
 /// through Changed, so it stays in step with the strip, the keys, the tray and the pill.
 /// A normal window that takes focus (the key recorder needs it), hidden from screen capture, never in the taskbar.
 /// While Cueline is in front it sits above the strip; when another app comes to the front it drops below that app
@@ -17,13 +17,10 @@ namespace Cueline;
 sealed partial class SettingsWindow : Form, ISettingsWindow
 {
     readonly PresenterApp app;
-    /// <summary>Two columns, so the window fits a laptop screen at 250%: Script, Playback and Ask on the left, Look,
-    /// Speech and Keys on the right. Rows go into `grid`, the column being built.</summary>
-    readonly TableLayoutPanel page = new()
-    {
-        ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-        Padding = new Padding(14, 4, 18, 16), Location = Point.Empty,
-    };
+    /// <summary>Two pages of two columns each, so the window fits a laptop screen at 250%: Strip (Script, Playback
+    /// and Speech, then Look and Keys) and Ask (Ask, then Plugin). Rows go into `grid`, the column being built.</summary>
+    readonly TableLayoutPanel stripPage = Page(), askPage = Page();
+    readonly RadioButton stripTab = Tab("Strip"), askTab = Tab("Ask");
     TableLayoutPanel grid = Column();
     readonly ToolTip tips = new();
     bool placed;
@@ -52,15 +49,24 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
 
         BuildScript();
         BuildPlayback();
-        BuildAsk();
-        page.Controls.Add(grid, 0, 0);
-        grid = Column();
-        grid.Margin = new Padding(24, 0, 0, 0);
-        BuildLook();
         BuildSpeech();
+        NextColumn(stripPage, 0);
+        BuildLook();
         BuildKeys();
-        page.Controls.Add(grid, 1, 0);
-        Controls.Add(page);
+        NextColumn(stripPage, 1);
+        BuildAsk();
+        NextColumn(askPage, 0);
+        BuildPlugin();
+        NextColumn(askPage, 1);
+        var tabs = Line(stripTab, askTab);
+        tabs.Margin = new Padding(14, 12, 0, 0);
+        stripTab.Checked = true;
+        askPage.Visible = false;
+        BoldTab();
+        stripTab.CheckedChanged += (_, _) => ShowPage(askTab.Checked);
+        var all = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.TopDown, WrapContents = false, Location = Point.Empty };
+        all.Controls.AddRange([tabs, stripPage, askPage]);
+        Controls.Add(all);
         ResumeLayout(false);
         PerformLayout();
 
@@ -71,6 +77,47 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
     }
 
     // ---- layout ----
+
+    static TableLayoutPanel Page() => new()
+    {
+        ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Padding = new Padding(14, 0, 18, 16), Margin = Padding.Empty,
+    };
+
+    /// <summary>The two at the top work as one choice: click, or the arrow keys.</summary>
+    static RadioButton Tab(string title) => new()
+    {
+        Text = title, Appearance = Appearance.Button, AutoSize = true, MinimumSize = new Size(90, 0), Margin = new Padding(0, 0, 6, 0),
+        TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(8, 2, 8, 2), AccessibleRole = AccessibleRole.PageTab, UseMnemonic = false,
+    };
+
+    void BoldTab()
+    {
+        foreach (var t in new[] { stripTab, askTab }) t.Font = new Font(Font, t.Checked ? FontStyle.Bold : FontStyle.Regular);
+    }
+
+    /// <summary>Puts the finished column on its page and starts a new one.</summary>
+    void NextColumn(TableLayoutPanel on, int at)
+    {
+        if (at > 0) grid.Margin = new Padding(24, 3, 3, 3);
+        on.Controls.Add(grid, at, 0);
+        grid = Column();
+    }
+
+    /// <summary>The pages differ in size, so the window is kept on its screen.</summary>
+    internal void ShowPage(bool ask)
+    {
+        StopRecording();
+        SuspendLayout();
+        stripPage.Visible = !ask;
+        askPage.Visible = ask;
+        askTab.Checked = ask;
+        BoldTab();
+        ResumeLayout();
+        if (!placed) return;
+        var area = Screen.FromControl(this).WorkingArea;
+        Location = new Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)));
+    }
 
     static TableLayoutPanel Column() => new()
     {
@@ -178,6 +225,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
             placed = true;
         }
         LookForClaude();
+        LookForPlugin();
         Show();
         Raise();
         Activate();

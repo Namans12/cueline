@@ -275,6 +275,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     public void Dispose()
     {
         StopWatchingDisplays();
+        plugin?.Dispose();
         ask.Quit();   // stops listening and ends a running Claude Code
         (ears as IDisposable)?.Dispose();
         statusClear.Dispose();
