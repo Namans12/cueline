@@ -219,7 +219,7 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
     public void Heard(SpeechPump run, int epoch, Heard heard)
     {
         if (Of(run) is not { } side) return;
-        VoskResults.Apply(heard, side.Run);
+        VoskResults.Apply(VoskResults.WithoutNoise(heard), side.Run);
         side.Words.Update(side.Run.Text);
         transcript.Update(side == them ? Speaker.Them : Speaker.Me, side.Words.Text, clock.Elapsed.TotalSeconds - startedAt);
         Updated?.Invoke(transcript);

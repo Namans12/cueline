@@ -1,5 +1,37 @@
 # Cueline for Windows: verification
 
+## Ask, the basic part (22 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below.
+
+Run on this PC:
+
+- **Checks:** 206 logic checks and all 24 Node test files pass; `--self-check` and every part of `--windows-check` pass. The prompt rules are compared with the Mac's source, word for word.
+- **Hearing the call** (`--hear-check`): a sentence said by another program was heard whole (8 of 8 words); Cueline's own was not (0 of 6). With the caller icon the microphone was not opened. With the microphone icon, the call's echo on the microphone was dropped. The fallback works too, and hears Cueline's own sound, as expected. 15 seconds of a quiet room gave no words, twice.
+- **On the strip** (`--windows-check --only ask`): listening, thinking, the streamed answer, the x, Cancel and the hear pill, by clicks on the real page. The strip pauses and plays on. When the page's process is ended during an Ask, Ask stops and the strip comes back playing.
+- **A whole Ask** (`--windows-check --only ask-live`), with a stand-in for Claude Code: the real global key, a sentence from another program, the answer on the card; Follow my voice pauses and listens again; holding the key cancels; nothing said sends nothing.
+- **Hidden from capture:** with an answer card on the screen, 0.0% of a screen capture of that place changed. With `--show-in-capture`, 99.8% did.
+- **Running Claude Code,** with a stand-in started through an npm-style `claude.cmd`: accents arrive whole, API keys are not passed on, an early exit and a reached limit give their messages, and a run that hangs is ended after 30 s with the program it had started.
+
+**Not checked: a real answer from Claude.** Claude Code on this PC is signed out (its sign-in expired; `claude auth status` says so too). Cueline says "Claude Code is not signed in. Open a terminal, run claude and type /login."
+
+Also not checked: a real call, Bluetooth earbuds, changing the headset while Ask listens, a PC without process loopback, and a real npm install of Claude Code.
+
+### By hand
+
+1. Open a terminal, run `claude`, type `/login` and sign in. In Cueline, open Settings and press **Check connection**. It should say "Connected (Claude Code ...)".
+2. Play any video where someone asks a question. Press Ctrl+Alt+A, let the question play, and press it again. The answer should be about that question. Try Faster and Smarter.
+3. Load your script, go to a line, and ask about something written near it. The answer should use your script.
+4. Ask a follow-up, such as "and how much does it cost?". It should know what "it" is.
+5. Join a real Teams call with a second person. Let them ask, once with the phone icon and once with the microphone icon, on headphones and on speakers.
+6. With the phone icon, check that Windows shows no microphone icon in the taskbar for Cueline while it listens (Teams shows its own).
+7. While Ask listens, unplug or switch your headset. It should keep listening, and the words from before should still count.
+8. Try Bluetooth earbuds with the microphone icon. The sound drops to call quality while Ask listens, then comes back.
+9. Hold Ctrl+Alt+A for a second while it listens. It should cancel and send nothing.
+10. In Follow my voice, ask something, then close the card. The strip should follow you again.
+11. Share your whole screen or record it with an answer card up. The strip and the card must not be there.
+12. Choose another Ask key in Settings, Keys, and use it.
+
 ## 0.2.3 (22 Dec 2026)
 
 Branch `fix/windows-0.2.3`, on the same PC as below: Windows 11 Home build 26320, WebView2 Runtime 160.0.4443.27, .NET 8 SDK 8.0.319, two monitors (250% and 150%), built-in Realtek microphone array. The 0.1.0 results further down still stand except where this section says otherwise; they were not all run again.

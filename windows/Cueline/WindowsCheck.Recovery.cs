@@ -27,11 +27,12 @@ static partial class WindowsCheck
             app.Settings.LastScript = new LastScript("check.md", RecoveryScript, RecoveryLine);   // in memory only (DryRun)
         }
 
-        public static async Task<TestStrip> Start(Func<PresenterParts, PresenterParts>? change = null)
+        public static async Task<TestStrip> Start(Func<PresenterParts, PresenterParts>? change = null, Action<PresenterSettings>? set = null)
         {
             var parts = PresenterParts.Default with { HotKeys = _ => new NoHotKeys(), Voice = (page, _) => new SteadyOnlyVoice(page) };
             if (change is not null) parts = change(parts);
             var s = new TestStrip(new PresenterApp(parts) { DryRun = true });
+            set?.Invoke(s.App.Settings);   // in memory only (DryRun)
             s.App.Web.Message += s.Note;
             await s.App.StartAsync(show: false, frame: new Rectangle(-32000, -32000, 760, 200));
             s.App.Window.ShowStrip();

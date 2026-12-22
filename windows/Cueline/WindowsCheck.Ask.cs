@@ -4,7 +4,8 @@ using Microsoft.Web.WebView2.Core;
 namespace Cueline;
 
 /// <summary>The windows check's Ask items: whole Asks on the real page, by clicks on its pills and cards, with
-/// stand-ins for the ears and Claude Code (no microphone, nothing sent). Off every screen, settings never written.</summary>
+/// stand-ins for the ears and Claude Code (no microphone, nothing sent). Off every screen (but for a second, for a screen
+/// capture), settings never written.</summary>
 static partial class WindowsCheck
 {
     /// <summary>Hears what it is told to and answers what it is told to.</summary>
@@ -25,6 +26,32 @@ static partial class WindowsCheck
     }
 
     const string Card = "(e=>e?e.className.replace('askcard ','')+': '+e.innerText.replace(/\\s+/g,' ').trim():'none')(document.querySelector('.askcard'))";
+
+    /// <summary>The answer card on a real screen for a second: a screen capture of that place must look as it did
+    /// without the strip. (With --show-in-capture this item fails, which shows that it can.)</summary>
+    static async Task CardInCapture(List<Item> items, Cueline.Strip.StripWindow w)
+    {
+        var area = Screen.PrimaryScreen!.WorkingArea;
+        var at = new Rectangle(area.X + 40, area.Y + 40, w.Width, w.Height);
+        Bitmap Capture()
+        {
+            var b = new Bitmap(at.Width, at.Height);
+            using var g = Graphics.FromImage(b);
+            g.CopyFromScreen(at.Location, Point.Empty, at.Size);
+            return b;
+        }
+        var off = w.Bounds;
+        using var before = Capture();
+        w.SetFrame(at);
+        await Pump(700);
+        using var during = Capture();
+        w.SetFrame(off);
+        int changed = 0, all = 0;
+        for (var y = 2; y < at.Height; y += 5)
+            for (var x = 2; x < at.Width; x += 5, all++)
+                if (before.GetPixel(x, y) != during.GetPixel(x, y)) changed++;
+        items.Add(new("ask: an answer card on the screen is not in a screen capture", $"{100.0 * changed / all:0.0}% of the captured place changed", changed < all / 50));
+    }
 
     static async Task CheckAsk(List<Item> items)
     {
@@ -60,6 +87,7 @@ static partial class WindowsCheck
         await Step("the answer streams onto the card", () => { who.Answer!(new ClaudeEvent.Text("It ships")); who.Answer(new ClaudeEvent.Text(" in June.\n")); return Task.CompletedTask; },
             c => c.Contains("when is the launch") && c.Contains("It ships in June."), () => !Playing());
         who.Answer!(new ClaudeEvent.Done());
+        await CardInCapture(items, w);
         await Step("the x closes it, and the strip plays on", () => Click("askClose"), c => c == "none", Playing);
 
         await Step("the key does what the pill does", () => { s.App.Perform(KeyAction.Ask); return Task.CompletedTask; }, c => c.StartsWith("listening"), () => who.Listening);

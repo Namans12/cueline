@@ -8,7 +8,8 @@ namespace Cueline.Ask;
 /// `Cueline.exe --hear-check [file] [--mic] [--plain]`: plays one spoken sentence from Cueline itself, which Ask must
 /// not hear, and one from a program outside Cueline, as a call would be, which it must. You hear both. Without --mic
 /// the microphone is never opened. `--plain` tests the fallback, which hears both. Only the words of the two sentences
-/// are printed: whatever else was playing or said is only counted.
+/// are printed: whatever else was playing or said is only counted. `--quiet` plays nothing and listens for 15 s: in a
+/// quiet room nothing must be heard.
 /// </summary>
 static class HearCheck
 {
@@ -36,6 +37,16 @@ static class HearCheck
         Add(ears.Call is { Mode: not "off" }, $"the call's audio opened after {clock.Elapsed.TotalSeconds - 0.5:0.0} s: {ears.Call?.Mode}");
         Add(ears.MicOpen == mic, mic ? "the microphone is open" : "the microphone is not opened with the caller icon");
 
+        if (args.Contains("--quiet"))
+        {
+            await Task.Delay(15000);
+            var quiet = ears.Stop();
+            Add(!quiet.HasWords, $"15 s with nothing playing: {quiet.Text.Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries).Count(w => w is not ("Them:" or "Me:"))} words, sound that came {ears.Call?.SecondsHeard:0.0} s" +
+                $"; noise words among them: {string.Join(" ", quiet.Text.Split([' ', '\n']).Where(w => w is "the" or "huh" or "a" or "oh" or "hm" or "uh"))}");
+            SelfCheck.Report(lines, outFile);
+            return failed == 0 ? 0 : 1;
+        }
+
         // Cueline's own sound: Windows speech runs inside this process.
         dynamic voice = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice")!)!;
         voice.Speak(Ours, 1);   // asynchronously
@@ -43,16 +54,8 @@ static class HearCheck
         var own = Common(Side(now?.Text ?? "", "Them"), Ours);
         Add(plain ? own >= 3 : own == 0, $"Cueline's own sentence: {own} of its {Words(Ours).Count} words heard on the call" + (plain ? " (the fallback hears it)" : ""));
 
-        // Started through WMI, so it is not a child of Cueline.
         clock.Restart();
-        var speak = $"(New-Object -ComObject SAPI.SpVoice).Speak('{Theirs}')";
-        var command = "powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(speak));
-        using (var p = Process.Start(new ProcessStartInfo("powershell.exe")
-               {
-                   ArgumentList = { "-NoProfile", "-Command", $"(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{{ CommandLine = '{command}' }}).ReturnValue" },
-                   CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
-               })!)
-            Add((await p.StandardOutput.ReadToEndAsync()).Trim() == "0", "another program speaks");
+        Add(await SpeakOutside(Theirs), "another program speaks");
         await Until(() => Common(Side(now?.Text ?? "", "Them"), Theirs) >= Words(Theirs).Count, 12);
         await Task.Delay(700);
 
@@ -68,6 +71,20 @@ static class HearCheck
         lines.Add(failed == 0 ? "hear-check: all ok" : $"hear-check: {failed} failed");
         SelfCheck.Report(lines, outFile);
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Windows speech says `sentence` out loud from a program that is not a child of Cueline (started through
+    /// WMI), as a call would sound. True when it started.</summary>
+    internal static async Task<bool> SpeakOutside(string sentence)
+    {
+        var speak = $"(New-Object -ComObject SAPI.SpVoice).Speak('{sentence}')";
+        var command = "powershell.exe -NoProfile -WindowStyle Hidden -EncodedCommand " + Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(speak));
+        using var p = Process.Start(new ProcessStartInfo("powershell.exe")
+        {
+            ArgumentList = { "-NoProfile", "-Command", $"(Invoke-CimMethod Win32_Process -MethodName Create -Arguments @{{ CommandLine = '{command}' }}).ReturnValue" },
+            CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true,
+        })!;
+        return (await p.StandardOutput.ReadToEndAsync()).Trim() == "0";
     }
 
     static async Task Until(Func<bool> done, double seconds)

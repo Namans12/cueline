@@ -52,6 +52,7 @@ Default keys, which work while any app is in front:
 - Ctrl+Alt+Left: slower
 - Ctrl+Alt+Right: faster
 - Ctrl+Alt+H: show or hide the strip
+- Ctrl+Alt+A: Ask (hold it for a second while it listens to cancel)
 
 **If your screen turns sideways** when you press Ctrl+Alt and an arrow key, your graphics driver (some Intel drivers do this) is using those keys to rotate the screen. Turn it back in Windows Settings, System, Display, Display orientation, then choose other keys for Cueline (or turn off the driver's own hot keys in its control panel). To change a key, open Settings, Keys, click the key and press the new keys (Escape cancels); Reset to Defaults puts them all back. A key that another app already uses is refused, and so is one used twice.
 
@@ -63,7 +64,23 @@ Speech is recognised on this PC only, by Vosk with a small US English model that
 
 If Windows blocks the microphone, the strip says so and Steady pace still works. To allow it: Windows Settings, Privacy & security, Microphone, turn on **Microphone access**, **Let apps access your microphone** and **Let desktop apps access your microphone**.
 
+### Ask during a call
+
+Not in 0.2.3; it comes with the next version. Ask needs [Claude Code](https://claude.com/claude-code) on this PC, signed in with your own Claude plan. No API key is used.
+
+1. Press Ctrl+Alt+A, or click **Ask** on the strip. The strip pauses and Cueline listens to the call.
+2. When the question has been asked, press it again. The answer appears on the strip.
+3. Click the **x**, or press the pause key, to go back to your script.
+
+The icon beside Ask says who is heard: the phone is the caller only, and then the microphone is never opened; the microphone is the caller and you. Click it to switch. The call is heard whether you use headphones or speakers.
+
+**What leaves the PC:** speech is turned into words on this PC, and audio never leaves it. When you press Ask the second time, the words heard since the first press, the script lines around your place and this call's last 5 questions and answers go to Claude through your own Claude Code. Cancel, or nothing heard, sends nothing. Cueline keeps none of it after you quit.
+
+Settings, Ask has **Check connection**, who is heard, and Faster or Smarter answers. If it says Claude Code is not signed in, open a terminal, run `claude` and type `/login`.
+
 ## How it differs from the Mac
+
+- **Ask** hears the call with Windows' process loopback, which leaves out Cueline's own sound. If a PC does not offer that, it hears everything the default output device plays. The Mac's chips, history, typed follow-ups, chats, recap, screen pictures, Keep listening, other assistants and the Claude Code plugin are not on Windows yet.
 
 - **Glass** is see-through but has no blur behind it. Windows cannot fade a blur with the strip's opacity or clip it to the strip's rounded corners.
 - **Old Word `.doc` files** are not read. Save them as `.docx`.
@@ -79,6 +96,9 @@ Each prints a report (to the file if you give one) and exits 0 when all is well:
 - `Cueline.exe --self-check [file]`: checks the strip window (hidden from capture, never takes focus, always on top), the WebView2 runtime, the page, the tray menu, the keys and the speech model.
 - `Cueline.exe --speech-check [file]`: what Follow my voice would use: the model, whether the speech library loads it, the microphone privacy settings and the default microphone (opened and closed at once; nothing is recorded).
 - `Cueline.exe --windows-check [file] [--no-focus]`: opens Cueline's own menus, a drop-down, a tooltip, an alert and the Open dialog for a moment, closes them by itself, and checks that each was hidden from capture before it first showed. It opens the tray menu as a tray click does, chooses Resume, and checks that focus goes back to the window that was in front (skipped when Windows does not let it put its own test window in front). It opens the tray menu and its submenus 25 times and checks that no window handles are left behind. Then it ends the strip's own WebView2 processes and checks that the strip comes back on the same line, and that it gives up after 3 restarts in a minute. It sends a display change to its own process with the strip on no screen, and checks that the strip moves to the primary screen with the same size. Last it points WebView2 at an empty folder (in its own process only) and checks that the strip says to install the WebView2 Runtime. The dialogs take focus while they are up, so run it when you are not typing, or add `--no-focus` to leave them out.
+- `Cueline.exe --ask-check "question" [file] [--model sonnet]`: asks your own Claude Code that question, as Ask would, and prints where it is, its version, the answer and the times.
+- `Cueline.exe --hear-check [file] [--mic] [--plain] [--quiet]`: says one sentence out loud from Cueline, which Ask must not hear, and one from another program, which it must. `--mic` opens the microphone too, `--plain` tests the fallback, and `--quiet` plays nothing and listens for 15 seconds.
+- `Cueline.exe --windows-check [file] --only ask-live`: one whole Ask from the global key to the card, with a sentence said out loud. Not part of the plain `--windows-check`.
 - `Cueline.exe --settings-snapshot settings.png`: draws the Settings window into a PNG without showing it.
 
 ## Build from source

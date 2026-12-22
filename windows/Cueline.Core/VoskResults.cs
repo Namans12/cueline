@@ -49,6 +49,11 @@ public sealed class VoskResults
         catch (JsonException) { return ""; }
     }
 
+    /// <summary>The small model turns a cough, a click or hum into one of these on their own. Alone they are never a
+    /// question, so Ask takes them as nothing heard (Follow my voice only looks for the script's words).</summary>
+    public static Heard WithoutNoise(Heard h) =>
+        h.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => w is "the" or "huh") ? h with { Text = "" } : h;
+
     /// <summary>Into the running transcript. A Vosk final covers all the audio fed so far, so it ends where the audio
     /// does and replaces the whole partial; a partial (no word times) is one piece ending there too.</summary>
     public static void Apply(Heard h, RunningTranscript t)

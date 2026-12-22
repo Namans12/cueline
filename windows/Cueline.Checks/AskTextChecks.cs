@@ -110,6 +110,22 @@ static class AskTextChecks
             Equal("Them: what is the launch timeline",
                 Transcript((Them, "what is the launch", 0), (Me, "what is", 1), (Me, "what is the launch", 1.3), (Them, "what is the launch timeline", 1.5)).Text));
 
+        Check("a cough or a click, heard as \"the\" or \"huh\" alone, is nothing heard", () =>
+        {
+            static string Hear(params (bool Final, string Text)[] all)
+            {
+                var r = new RunningTranscript(int.MaxValue);
+                var at = 0.0;
+                foreach (var (final, text) in all) VoskResults.Apply(VoskResults.WithoutNoise(new Heard(final, text, at += 1)), r);
+                return r.Text.Trim();
+            }
+            Equal("", Hear((false, "the")));
+            Equal("", Hear((false, "the"), (true, "the")));
+            Equal("", Hear((false, "huh"), (true, "the huh")));
+            Equal("the launch", Hear((false, "the"), (false, "the launch"), (true, "the launch")), "the start of a real sentence");
+            Equal("when is it", Hear((true, "when is it"), (false, "huh"), (true, "huh")));
+        });
+
         Check("Ask keeps every word heard, past the strip's limits and across recogniser restarts", () =>
         {
             var r = new RunningTranscript(int.MaxValue);
