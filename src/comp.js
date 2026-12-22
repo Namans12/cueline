@@ -9,19 +9,27 @@
   const FADE = 0.02;        // seconds of crossfade at a join that falls in silence (inaudible there)
   const FADE_BUSY = 0.08;   // longer, smoother crossfade when there is no silence to cut in
   const MARGIN = 0.15;      // a take must run this far past a line's edges to count as covering it
+  const END_SLACK = 0.05;   // a take that stopped this close to the video's end reached it
   const FRAME = 0.01;       // seconds per loudness frame
   const REACH = 0.4;        // a join may move this far into each neighbouring line from the gap between them
   const GUARD = 0.03;       // keep fades this far from detected speech: soft word edges sit below the speech level
   const BRIDGE = 0.2;       // pauses shorter than this inside speech are part of it (between words)
   const MIN_WORD = 0.05;    // sounds shorter than this are clicks or bumps, not words
 
-  /** Can this take be used for the cue? takes carry { from, until } in video seconds. */
-  const covers = (take, cue) => take.from <= Math.max(0, cue.start - MARGIN) && take.until >= cue.end + MARGIN;
+  /**
+   * Can this take be used for the cue? takes carry { from, until } in video seconds; total is the video's length.
+   * No take can run past the video's end, so a line that ends there needs only a take that reached it.
+   */
+  function covers(take, cue, total = Infinity) {
+    const atEnd = cue.end - MARGIN <= total;
+    const until = atEnd ? Math.min(cue.end + MARGIN, total - END_SLACK) : cue.end + MARGIN;
+    return take.from <= Math.max(0, cue.start - MARGIN) && take.until >= until;
+  }
 
   /** Default choice: for each line, the newest take that covers it (a re-recorded line wins), or null. */
-  function defaultChoice(cues, takes) {
+  function defaultChoice(cues, takes, total) {
     const newestFirst = [...takes].sort((a, b) => b.n - a.n);
-    return cues.map(c => { const t = newestFirst.find(t => covers(t, c)); return t ? t.n : null; });
+    return cues.map(c => { const t = newestFirst.find(t => covers(t, c, total)); return t ? t.n : null; });
   }
 
   /** The script's own split between lines: halfway through the gap between them. */
