@@ -1,5 +1,24 @@
 # Cueline for Windows: verification
 
+## The Claude Code plugin (22 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
+
+- **Checks:** 220 logic checks pass. The tools' descriptions and the marketplace are compared with the Mac's source.
+- **The helper and the app** (`--windows-check --only plugin`): the real `cueline-mcp.exe`, spoken to as Claude Code does, with a strip off the screen. All three tools, every refusal (too long, wrong file type, no lines, Ask busy, over 1 MB, Cueline not open), and accents and HTML shown as plain text. Only this user may open the pipe, not over the network. Half a request is given up after 5 s, a second program cannot take the pipe's name, eight calls at once all get an answer, and the helper ends when Claude Code closes it. A new helper takes the place of one that is running.
+- **Real Claude Code 2.1.296** called `strip_status` and `show_on_strip` in the open Cueline, once through a scratch `mcp.json` and once through a scratch copy of the plugin. The app's log shows all four calls.
+- **Install** (`--only plugin-install`) worked in a scratch `CLAUDE_CONFIG_DIR`, from the repo on GitHub, and a second Install did no harm. Nothing was installed in the user's own Claude Code.
+
+**The plugin on `main` does not connect on Windows yet:** its `.mcp.json` names the Mac's folder. A copy with a small launcher (`bin/cueline-mcp` for the Mac, `bin/cueline-mcp.cmd` for Windows) installs and connects here, also from a folder with spaces and `&` in its name. The Mac half was only run with a stand-in helper in Git Bash, not on a Mac.
+
+Not checked: another Windows account trying the pipe (only its rights were read), Cueline or Claude Code run as administrator, and the changed uninstaller line that removes the helper.
+
+### By hand
+
+1. Settings, Ask: the Claude plugin row says "Not installed" or "Installed".
+2. Once the shared plugin is changed on `main`: press **Install**, start a new Claude Code session, run `/mcp` (`cueline` is connected), and ask "what is on my Cueline strip".
+3. Ask Claude Code to write a short script and put it on the strip.
+
 ## Ask, the basic part (22 Dec 2026, not released)
 
 Branch `feat/windows-ask`, on the same PC as below.
@@ -13,9 +32,9 @@ Run on this PC:
 - **Hidden from capture:** with an answer card on the screen, 0.0% of a screen capture of that place changed. With `--show-in-capture`, 99.8% did.
 - **Running Claude Code,** with a stand-in started through an npm-style `claude.cmd`: accents arrive whole, API keys are not passed on, an early exit and a reached limit give their messages, and a run that hangs is ended after 30 s with the program it had started.
 
-**Not checked: a real answer from Claude.** Claude Code on this PC is signed out (its sign-in expired; `claude auth status` says so too). Cueline says "Claude Code is not signed in. Open a terminal, run claude and type /login."
+- **A real answer** (`--ask-check`, one question each): Faster 2.6 s to the first word, 4.1 s for all of it; Smarter 3.8 s and 6.6 s. The user also tried Ask by hand, and it works. Before they signed in, Cueline said "Claude Code is not signed in. Open a terminal, run claude and type /login."
 
-Also not checked: a real call, Bluetooth earbuds, changing the headset while Ask listens, a PC without process loopback, and a real npm install of Claude Code.
+Not checked: a real call, Bluetooth earbuds, changing the headset while Ask listens, a PC without process loopback, and a real npm install of Claude Code.
 
 ### By hand
 

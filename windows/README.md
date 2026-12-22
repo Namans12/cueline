@@ -30,7 +30,7 @@ You only need to do this once per download. Your browser may also warn that the 
 Settings, Apps, Installed apps, Cueline, **Uninstall**. If Cueline is open, the uninstaller closes it. It removes the app, the Start menu shortcut and the start with Windows entry. It leaves two folders, so a reinstall picks up where you left off; delete them by hand to remove everything:
 
 - `%APPDATA%\Cueline`: your settings (`settings.json`: the script and line, pace, look, size, strip position, keys and recent scripts).
-- `%LOCALAPPDATA%\Cueline`: the log and the strip's browser data.
+- `%LOCALAPPDATA%\Cueline`: the log and the strip's browser data. (The plugin's helper there is removed.)
 
 For the portable copy, quit Cueline and delete its folder; the same two folders hold its settings and data.
 
@@ -78,9 +78,17 @@ The icon beside Ask says who is heard: the phone is the caller only, and then th
 
 Settings, Ask has **Check connection**, who is heard, and Faster or Smarter answers. If it says Claude Code is not signed in, open a terminal, run `claude` and type `/login`.
 
+### The Claude Code plugin
+
+Not in 0.2.3; it comes with the next version. The plugin lets Claude Code show a text on your strip, load a script into it, and see which line you are on. Open Settings, Ask, and press **Install** beside Claude plugin; it runs your own Claude Code's plugin commands. Then start a new Claude Code session and try "what is on my Cueline strip". Cueline must be open.
+
+Each time it starts, Cueline puts a small helper at `%LOCALAPPDATA%\Cueline\cueline-mcp.exe`, which Claude Code runs. The helper talks to Cueline over a named pipe that only your Windows account can open, and never from another PC. What Claude Code sends to the strip, and the script's name and line, stay between the two programs and your own Claude Code session.
+
+To take it away: `claude plugin uninstall cueline@cueline`, then `claude plugin marketplace remove cueline`.
+
 ## How it differs from the Mac
 
-- **Ask** hears the call with Windows' process loopback, which leaves out Cueline's own sound. If a PC does not offer that, it hears everything the default output device plays. The Mac's chips, history, typed follow-ups, chats, recap, screen pictures, Keep listening, other assistants and the Claude Code plugin are not on Windows yet.
+- **Ask** hears the call with Windows' process loopback, which leaves out Cueline's own sound. If a PC does not offer that, it hears everything the default output device plays. The Mac's chips, history, typed follow-ups, chats, recap, screen pictures, Keep listening and other assistants are not on Windows yet.
 
 - **Glass** is see-through but has no blur behind it. Windows cannot fade a blur with the strip's opacity or clip it to the strip's rounded corners.
 - **Old Word `.doc` files** are not read. Save them as `.docx`.
@@ -99,7 +107,8 @@ Each prints a report (to the file if you give one) and exits 0 when all is well:
 - `Cueline.exe --ask-check "question" [file] [--model sonnet]`: asks your own Claude Code that question, as Ask would, and prints where it is, its version, the answer and the times.
 - `Cueline.exe --hear-check [file] [--mic] [--plain] [--quiet]`: says one sentence out loud from Cueline, which Ask must not hear, and one from another program, which it must. `--mic` opens the microphone too, `--plain` tests the fallback, and `--quiet` plays nothing and listens for 15 seconds.
 - `Cueline.exe --windows-check [file] --only ask-live`: one whole Ask from the global key to the card, with a sentence said out loud. Not part of the plain `--windows-check`.
-- `Cueline.exe --settings-snapshot settings.png`: draws the Settings window into a PNG without showing it.
+- `Cueline.exe --windows-check [file] --only plugin`: runs the plugin's helper as Claude Code does, against a strip off the screen. It is part of the plain `--windows-check` too. `--only plugin-install` runs Install in the scratch Claude Code folder that `CLAUDE_CONFIG_DIR` names, and does nothing without one.
+- `Cueline.exe --settings-snapshot settings.png`: draws the Settings window's two pages into `settings.png` and `settings.ask.png` without showing it.
 
 ## Build from source
 
