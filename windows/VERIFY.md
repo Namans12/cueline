@@ -18,11 +18,17 @@ Each bug was confirmed before it was fixed:
 | A script chosen while the page starts or restarts was dropped | Failing checks | Checks, and `--windows-check` in the real page. Two scripts chosen quickly no longer restart the page |
 | The strip's size ignored a new display scale | Read in code | Checks, and a frame saved as 800 x 250 at 100% opened as 2000 x 625 on the 250% monitor |
 | Tracked moves appeared twice | A move made by real Word has the text in `w:moveFrom` and `w:moveTo` | Check with the same XML |
-| No size limit on scripts | Failing checks | 1 million characters, also for a `.docx` that unpacks to 300 MB for pasted text, and for a script saved by an older version (it stays in the settings, and the strip says why it is not shown) |
-| Uninstall, then No, still closed Cueline | A throwaway installer with the old code | The same installer with the new code: No leaves it running, Yes closes it. The real installer was not run |
+| No size limit on scripts | Failing checks | 1 million characters, also for a `.docx` that unpacks to 300 MB, for pasted text, and for a script saved by an older version (it stays in the settings, and the strip says why it is not shown) |
+| Uninstall, then No, still closed Cueline | A throwaway installer with the old code | The same installer with the new code: No leaves it running, Yes closes it. Then the real installer, see below |
 | The look pill did nothing | Failing check | `--windows-check`: a click switches Paper and Glass in the page, the settings and the open Settings window |
 
 Also found and fixed: half a surrogate pair in `settings.json` stopped Cueline from starting.
+
+**The real installer** (SHA-256 `8643fab5...`, the file on the release), driven through its own windows on 22 Dec, starting from the published 0.2.1 (installed silently):
+
+- Upgrade with 0.2.1 open: it says Cueline will be closed, installs, and opens 0.2.3. Every setting is the same, the strip is in the same place, and every installed file matches the build.
+- Uninstall, No: the same Cueline keeps running. Uninstall, Yes: it closes, and the app folder, the Start menu shortcut and the entry in Settings, Apps are gone. The settings file stays.
+- The uninstaller was started directly, not from Settings, Apps.
 
 Found by the user's own hand test on 22 Dec, and fixed:
 
@@ -244,8 +250,6 @@ New in 0.2.3:
 
 - **Glass.** In Settings, move Glass from 85% down to 10%. The screen behind should show more and more, evenly.
 - **Display scaling.** Quit Cueline, change Windows display scaling (for example 150% to 200%), open Cueline: the strip should look the same size against other apps.
-- **Uninstall.** Install 0.2.3 with its installer, open Cueline, then uninstall from Settings, Apps. Answer No: Cueline should still be running. Uninstall again and answer Yes: it should close and be removed.
-- **Upgrade.** Install 0.2.3 over 0.2.1. Your script, line, look and keys should still be there.
 
 Everything from 0.1.0 not yet done by a person:
 

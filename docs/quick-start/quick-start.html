@@ -49,7 +49,7 @@ td { padding: 6px 10px; border-top: 1px solid var(--border); vertical-align: top
 td.k { font-weight: 700; white-space: nowrap; }
 
 /* Command boxes: real text, monospace with no ligatures, one line each */
-code, .cmd { font-family: Menlo, Monaco, "Courier New", monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+code, .cmd { font-family: Menlo, Monaco, Consolas, "Courier New", monospace; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 code { font-size: 8.6pt; background: var(--pill); border: 1px solid var(--border); border-radius: 5px; padding: 0 4px; white-space: nowrap; }
 .cmd { display: block; user-select: text; white-space: pre; font-size: 9pt; line-height: 1.55; color: #F4F1EA; background: var(--ink); border-radius: 8px;
   padding: 6px 11px; margin: 5px 0; border-left: 3px solid var(--bright); overflow: hidden; }
@@ -86,7 +86,7 @@ svg.fig rect.frame { fill: none; stroke: #E7E0D3; stroke-width: 1; }
 svg.fig text.dim { fill: var(--note); font-weight: 500; }
 svg.fig line, svg.fig polyline { stroke: var(--bright); stroke-width: 1.1; fill: none; }
 svg.fig circle.dot { fill: var(--bright); }
-.keys td.kk { font: 600 8.6pt/1.4 Menlo, monospace; white-space: nowrap; }
+.keys td.kk { font: 600 8.6pt/1.4 Menlo, Consolas, monospace; white-space: nowrap; }
 .two { display: grid; grid-template-columns: 1.08fr 1fr; gap: 14px; align-items: start; }
 .na { color: var(--note); vertical-align: middle; font-size: 9pt; border-left: 1px solid var(--border); }
 .mini { font-size: 8.5pt; color: var(--note); margin-top: 5px; }
@@ -102,7 +102,7 @@ svg.fig circle.dot { fill: var(--bright); }
       <span class="wm">Cueline</span>
       <div class="tag">Presenter quick start</div>
     </div>
-    <span class="pill hot ver">Mac 0.2.3, Windows 0.2.1</span>
+    <span class="pill hot ver">Mac and Windows 0.2.3</span>
   </div>
 
   <h1>Your script, at the top of the screen.<br><span style="color:var(--note)">Read it while you present.</span></h1>
@@ -121,10 +121,10 @@ svg.fig circle.dot { fill: var(--bright); }
     <tr><th style="width:15%">Computer</th><th style="width:43%">File</th><th>Needs</th></tr>
     <tr><td class="k">Mac</td><td><code>Cueline-0.2.3-mac.dmg</code><br><span class="mini">or <code>Cueline-0.2.3-mac.zip</code></span></td>
       <td>macOS 14 or later<br>Apple silicon (M1 or later)<br>Ask needs macOS 26</td></tr>
-    <tr><td class="k">Windows</td><td><code>Cueline-0.2.1-windows-x64-setup.exe</code><br><span class="mini">or portable <code>Cueline-0.2.1-windows-x64.zip</code></span></td>
+    <tr><td class="k">Windows</td><td><code>Cueline-0.2.3-windows-x64-setup.exe</code><br><span class="mini">or portable <code>Cueline-0.2.3-windows-x64.zip</code></span></td>
       <td>Windows 10 version 2004 or later, or Windows 11<br>64-bit x64<br>No Ask yet</td></tr>
   </table>
-  <p style="margin-top:9px">Mac: <a class="link" href="https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.3">github.com/Namans12/cueline/releases/tag/presenter-v0.2.3</a><br>Windows: <a class="link" href="https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.1">github.com/Namans12/cueline/releases/tag/presenter-v0.2.1</a></p>
+  <p style="margin-top:9px">Mac: <a class="link" href="https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.3">github.com/Namans12/cueline/releases/tag/presenter-v0.2.3</a><br>Windows: <a class="link" href="https://github.com/Namans12/cueline/releases/tag/presenter-v0.2.3">github.com/Namans12/cueline/releases/tag/presenter-v0.2.3</a></p>
 
   <div class="sub" style="margin-top:16px">First run</div>
   <div class="grid2">
@@ -281,7 +281,7 @@ svg.fig circle.dot { fill: var(--bright); }
   <div class="head"><img src="icon.png" alt=""><span class="wm">Cueline</span><span class="pg">Windows, problems, removal</span></div>
   <h1>Windows</h1>
   <ol class="steps">
-    <li>Download <code>Cueline-0.2.1-windows-x64-setup.exe</code>, run it</li>
+    <li>Download <code>Cueline-0.2.3-windows-x64-setup.exe</code>, run it</li>
     <li>"Windows protected your PC"? <span class="pill hot">More info</span> then <span class="pill hot">Run anyway</span>. Browser asks? Keep</li>
     <li>No admin rights needed. Optional: tick <b>Start Cueline when Windows starts</b></li>
     <li>Find it in the tray (maybe under <b>^</b>). Drop a script on the strip, or Open Script</li>
