@@ -38,6 +38,8 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>The chat picked to continue, for each assistant that has one.</summary>
     public Dictionary<Assistant, ChatRef> AskChats { get; set; } = [];
     public ChatRef? PickedChat => AskChats.GetValueOrDefault(AskAssistant);
+    /// <summary>Where recaps are saved as files; null (no file) until the user picks a folder.</summary>
+    public string? AskRecapFolder { get; set; }
     /// <summary>The strip's frame: x, y, width, height in Windows screen coordinates (y down).</summary>
     public double[]? Frame { get; set; }
     /// <summary>The display scale (1.5 for 150%) of the monitor when Frame was saved; null in files from before 0.2.3.
@@ -138,7 +140,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions && AskRecapFolder == o.AskRecapFolder &&
         AskAssistant == o.AskAssistant && AskSaveChats == o.AskSaveChats && AskChatInPlace == o.AskChatInPlace &&
         AskChats.Count == o.AskChats.Count && AskChats.All(c => o.AskChats.GetValueOrDefault(c.Key) == c.Value) &&
         (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&

@@ -64,10 +64,24 @@ sealed class World : IAskHost, IAskEars, IAskRunner
         (Prompt, Model, Answer, Asked) = (ask.User, ask.Model, events, ask);
         Log.Add("claude " + ask.Model);
     }
+    /// <summary>The recap's own runner.</summary>
+    public readonly RecapWorld Recap = new();
+    public readonly List<string> Saved = [];
+    public string? SaveFailure;
+    public void SaveRecap(string folder, string title, DateTime at, string markdown, Action<string?> then) { Saved.Add($"{folder}|{title}|{markdown}"); then(SaveFailure); }
     public AssistantAsk? Asked;
     /// <summary>A Claude chat being read for its text: call it with what was found.</summary>
     public Action<string?>? Excerpt;
     public void ReadChat(string id, Action<string?> then) { Log.Add("read " + id); Excerpt = then; }
     public void ChatChanged() => Log.Add("chat");
     void IAskRunner.Cancel() { if (Answer is not null) Log.Add("claude cancel"); Answer = null; }
+}
+
+sealed class RecapWorld : IAskRunner
+{
+    public AssistantAsk? Asked;
+    public Action<ClaudeEvent>? Answer;
+    public int Runs;
+    public void Ask(AssistantAsk ask, Action<ClaudeEvent> events) => (Asked, Answer, Runs) = (ask, events, Runs + 1);
+    public void Cancel() => Answer = null;
 }

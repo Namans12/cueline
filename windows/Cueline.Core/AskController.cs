@@ -30,9 +30,9 @@ public sealed partial class AskController
     int? waitingForContext;              // the question waiting for the page's script lines
     int call, askedCall;                 // which call this is, and the one the Ask being answered was sent in
 
-    public AskController(IAskHost host, IAskEars ears, IAskRunner runner)
+    public AskController(IAskHost host, IAskEars ears, IAskRunner runner, IAskRunner recapRunner)
     {
-        (this.host, this.ears, this.runner) = (host, ears, runner);
+        (this.host, this.ears, this.runner, this.recapRunner) = (host, ears, runner, recapRunner);
         chats = new(() => host.Settings, Directory.Exists);
         chats.Changed += host.ChatChanged;
         ears.Updated += HeardUpdate;
@@ -45,11 +45,11 @@ public sealed partial class AskController
 
     // ---- input ----
 
-    public void KeyDown() { if (key.Down(host.Now)) Event(new AskEvent.KeyDown(host.Now)); }
-    public void KeyUp() { if (key.Up()) Event(new AskEvent.KeyUp(host.Now)); }
+    public void KeyDown() { if (!RecapRefuses() && key.Down(host.Now)) Event(new AskEvent.KeyDown(host.Now)); }
+    public void KeyUp() { if (key.Up() && !Recapping) Event(new AskEvent.KeyUp(host.Now)); }
 
     /// <summary>The Ask pill (or the self-check): a press with no hold.</summary>
-    public void Press() => Event(new AskEvent.PillClick(host.Now));
+    public void Press() { if (!RecapRefuses()) Event(new AskEvent.PillClick(host.Now)); }
     public void Cancel() => Event(new AskEvent.Cancel());
     public void Close() => Event(new AskEvent.Close());
 
@@ -57,7 +57,7 @@ public sealed partial class AskController
     /// heard, without listening again (AskController+Request.swift).</summary>
     public void Request(AskPreset preset)
     {
-        if (pluginCard is not null || flow.State is AskState.Idle or AskState.Thinking) return;   // a plugin card has no call to work from
+        if (pluginCard is not null || OnRecapCard || flow.State is AskState.Idle or AskState.Thinking) return;   // such a card has no call to work from
         request = AskRequest.Preset(preset);
         reusesHeard = flow.State is not AskState.Listening;
         Event(new AskEvent.Requested(host.Now, heard.HasWords || lastHeard.Length > 0 || memory.Exchanges.Count > 0));
@@ -67,14 +67,21 @@ public sealed partial class AskController
     /// <summary>The plugin's card: plain text with no question, in place of any card. Null when it shows, else why not.</summary>
     public string? ShowCard(string text)
     {
+        if (Recapping) return RecapBusy;
         if (flow.State is AskState.Listening or AskState.Thinking) return PluginTool.Busy;
+        Put(text);
+        return null;
+    }
+
+    /// <summary>A plain card in place of any card.</summary>
+    void Put(string text)
+    {
         EndAnswer();   // an answer still streaming in must not write over it
         CloseTyping(closeBlank: false);   // this card replaces the one the field was on
         questionCard = false;
         LiveCard();
         pluginCard = text;
         Event(new AskEvent.Show());
-        return null;
     }
 
     public void HearSwitch() => SetHearing(host.Settings.AskHearing == Hearing.Caller ? Hearing.CallerAndMe : Hearing.Caller);
@@ -103,9 +110,8 @@ public sealed partial class AskController
         if (flow.State is AskState.Answer && pluginCard is null && history.Shown is { } old) pluginCard = old.Answer;
         call++;   // an Ask still running keeps its card, but its answer is not part of the new call
         memory.Clear();
-        heard = new AskTranscript();   // nothing of the old call is left to work from
-        lastHeard = "";
-        request = null;
+        ForgetWords();
+        callEnded = false;
         history.Clear();
         recorded = false;
         chats.Reset();
@@ -127,6 +133,8 @@ public sealed partial class AskController
     {
         ears.Stop();
         EndAnswer();
+        job = null;
+        recapRunner.Cancel();
         ticker?.Dispose();
         ticker = null;
     }

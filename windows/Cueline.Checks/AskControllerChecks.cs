@@ -12,7 +12,7 @@ static partial class AskControllerChecks
     static (World, AskController) New(bool playing = true)
     {
         var w = new World();
-        var c = new AskController(w, w, w);
+        var c = new AskController(w, w, w, w.Recap);
         c.Position("steady", playing);
         return (w, c);
     }

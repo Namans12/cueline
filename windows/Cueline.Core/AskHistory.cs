@@ -1,7 +1,8 @@
 namespace Cueline.Core;
 
-/// <summary>One answered Ask of this call, as its card showed it. `Question`: the caller's line or a chip's label.</summary>
-public sealed record AskHistoryEntry(string Question, string Answer);
+/// <summary>One answered Ask of this call, as its card showed it. `Question`: the caller's line a chip's label or what was typed.
+/// `Recap`: the call's recap, not an answer.</summary>
+public sealed record AskHistoryEntry(string Question, string Answer, bool Recap = false);
 
 /// <summary>
 /// The answers of this call that the presenter can page back to (AskHistory.swift): the last 20, oldest first, kept only

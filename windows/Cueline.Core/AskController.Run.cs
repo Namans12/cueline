@@ -7,6 +7,12 @@ public sealed partial class AskController
     void Send()
     {
         var id = answer.Begin();
+        if (callEnded)   // this Ask is the new call's first
+        {
+            history.Clear();
+            chats.Reset();
+            callEnded = false;
+        }
         LiveCard();
         askedCall = call;
         flow.AnswerLimit = host.Settings.AskAssistant.TimeoutSeconds();
@@ -32,6 +38,7 @@ public sealed partial class AskController
     {
         if (waitingForContext is not { } id) return;
         StopWaiting();
+        if (script.Title.Length > 0) callTitle = script.Title;
         if (!answer.IsCurrent(id)) return;
         var plan = chats.Begin();
         if (plan.ExcerptOf is { } picked) host.ReadChat(picked, text => { if (answer.IsCurrent(id)) Ask(id, script, plan, text); });
@@ -52,6 +59,7 @@ public sealed partial class AskController
         {
             memory.Record(askedQuestion, outcome, askedHeard);
             history.Record(question, outcome);
+            callLog.Record(askedQuestion, askedHeard, outcome, DateTime.Now);
         }
         if (outcome.Kind is AskOutcomeKind.Done or AskOutcomeKind.CutOff)
         {

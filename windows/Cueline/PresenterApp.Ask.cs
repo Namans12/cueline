@@ -32,6 +32,9 @@ public sealed partial class PresenterApp : IAskHost
     /// <summary>The file can be up to 4 MB of text, so it is read off the UI thread.</summary>
     async void IAskHost.ReadChat(string id, Action<string?> then) => then(await Task.Run(() => Cueline.Ask.ChatFiles.Excerpt(id).Text));
 
+    async void IAskHost.SaveRecap(string folder, string title, DateTime at, string markdown, Action<string?> then) =>
+        then(await Task.Run(() => Cueline.Ask.RecapWriter.Write(markdown, title, at, folder).Failure));
+
     IDisposable IAskHost.After(double seconds, Action action)
     {
         var t = new System.Windows.Forms.Timer { Interval = Math.Max(1, (int)(seconds * 1000)) };

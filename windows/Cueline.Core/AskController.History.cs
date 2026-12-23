@@ -14,14 +14,16 @@ public sealed partial class AskController
     public void PageHistory(int dir)
     {
         if (flow.State is not AskState.Answer || pluginCard is not null || questionCard || Streaming) return;
-        if (history.Page(dir)) Render();
+        if (!history.Page(dir)) return;
+        if (typing && OnRecapCard) CloseTyping(closeBlank: false);   // nothing is typed from the recap card
+        else Render();
     }
 
     /// <summary>The Show last answer key. With an answer card up it steps one older, like Left. Otherwise it opens the
     /// newest answer, over a plugin card, an error card or one that holds only the field. Nothing while Ask listens or thinks.</summary>
     public void HistoryKey()
     {
-        if (flow.State is AskState.Listening or AskState.Thinking) return;
+        if (flow.State is AskState.Listening or AskState.Thinking || Recapping) return;
         if (flow.State is AskState.Answer && pluginCard is null && !questionCard) { PageHistory(-1); return; }
         if (!history.OpenNewest()) return;
         CloseTyping(closeBlank: false);

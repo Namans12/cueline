@@ -23,6 +23,8 @@ public interface IAskHost
     void ReadChat(string id, Action<string?> then);
     /// <summary>The call's chat (AskController.CallChat) is another one, or none.</summary>
     void ChatChanged();
+    /// <summary>Writes a recap file, off the UI thread, and says on it why it could not (null: it is saved).</summary>
+    void SaveRecap(string folder, string title, DateTime at, string markdown, Action<string?> then);
     /// <summary>Runs `action` once after `seconds`, on the same thread; disposing it first stops that.</summary>
     IDisposable After(double seconds, Action action);
 }

@@ -19,7 +19,8 @@ public sealed partial class AskController
     /// <summary>The Type chip or the key. Nothing while Ask listens or thinks, or while the strip is hidden.</summary>
     public void OpenTyping()
     {
-        if (flow.State is AskState.Listening or AskState.Thinking) return;
+        // Not from the recap card: it would start a new call from a card that looks like part of this one.
+        if (flow.State is AskState.Listening or AskState.Thinking || Recapping || OnRecapCard) return;
         var onAnswer = flow.State is AskState.Answer && pluginCard is null;
         if (!host.BeginTyping()) return;
         typing = true;

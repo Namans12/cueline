@@ -107,6 +107,8 @@ sealed class TrayMenu : IDisposable
         foreach (var (title, h) in new[] { ("Caller only", Hearing.Caller), ("Caller and me", Hearing.CallerAndMe) })
             hears.DropDownItems.Add(new ToolStripMenuItem(title, null, (_, _) => app.SetHearing(h)) { Checked = s.AskHearing == h });
         menu.Items.Add(hears);
+        Add(app.Ask.Recapping ? "Writing Recap..." : "End Call and Write Recap", app.Ask.EndCall);
+        menu.Items[^1].Enabled = app.Ask.CanEndCall;
 
         // Voice mode moves with the voice, so pace does not apply there.
         menu.Items.Add(new ToolStripMenuItem(st.PaceTitle) { Enabled = false });

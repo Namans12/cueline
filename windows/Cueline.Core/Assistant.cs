@@ -121,5 +121,5 @@ public static class Assistants
 }
 
 /// <summary>One question for an assistant: who answers, the prompt, "haiku" (Faster) or "sonnet" (Smarter), what to do
-/// about chats, and the rules.</summary>
-public sealed record AssistantAsk(Assistant Assistant, string User, string Model, ChatPlan Plan, string Rules);
+/// about chats, the rules, and the seconds it may take when not the assistant's usual.</summary>
+public sealed record AssistantAsk(Assistant Assistant, string User, string Model, ChatPlan Plan, string Rules, int? Timeout = null);

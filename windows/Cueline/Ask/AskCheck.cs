@@ -4,8 +4,9 @@ using Cueline.Core;
 namespace Cueline.Ask;
 
 /// <summary>`Cueline.exe --ask-check "question" [file] [--model sonnet] [--assistant claude|codex|antigravity] [--save]
-/// [--twice] [--second "question"] [--chat id] [--in-place]`: asks the user's own assistant one question, or two as one
-/// call, as Ask would, and prints the plan, the chat, the answer and the times. Exits 0 when all were answered.</summary>
+/// [--twice] [--second "question"] [--chat id] [--in-place]
+/// [--recap]`: asks the user's own assistant one question, or two as one
+/// call, as Ask would (`--recap`: then a recap of them), and prints the plan, the chat, the answer and the times. Exits 0 when all were answered.</summary>
 static class AskCheck
 {
     public static int Run(string question, string[] args, string? outFile)
@@ -36,14 +37,16 @@ static class AskCheck
         if (Value("--chat") is { } chat) settings.AskChats[a] = new(chat, "", DateTimeOffset.Now, a == Assistant.Claude ? ChatFiles.Folder(chat) : null);
         var chats = new AskChats(() => settings, Directory.Exists);
         var memory = new AskMemory();
+        var log = new CallLog();
         var all = true;
         string[] questions = args.Contains("--twice") || args.Contains("--second") ? [question, Value("--second") ?? question] : [question];
-        foreach (var q in questions) all &= One(q, settings, chats, memory, lines);
+        foreach (var q in questions) all &= One(q, settings, chats, memory, log, lines);
+        if (all && args.Contains("--recap")) all = Recap(settings, chats, log, lines);
         if (chats.Current is { } kept) lines.Add("     open later: " + kept.OpenLater(AssistantCli.Folder));
         return Report(all);
     }
 
-    static bool One(string question, PresenterSettings settings, AskChats chats, AskMemory memory, List<string> lines)
+    static bool One(string question, PresenterSettings settings, AskChats chats, AskMemory memory, CallLog log, List<string> lines)
     {
         var plan = chats.Begin();
         string? excerpt = null;
@@ -70,10 +73,25 @@ static class AskCheck
             if (answer.StoppedToolCall) child?.Kill();
         });
         memory.Record(question, last);
+        log.Record(question, "Them: " + question, last, DateTime.Now);
         chats.Finished(last);
         var ok = last.Kind == AskOutcomeKind.Done;
         lines.Add($"{(ok ? "ok  " : "FAIL")} {(settings.AskModel == ClaudeLaunch.Smarter ? "Smarter" : "Faster")}: {last.Text}{(answer.StoppedToolCall ? " (tool call stopped)" : "")}");
         lines.Add($"     first word {(first is { } t ? $"{t:0.0} s" : "never")}, all of it {clock.Elapsed.TotalSeconds:0.0} s");
+        return ok;
+    }
+
+    static bool Recap(PresenterSettings settings, AskChats chats, CallLog log, List<string> lines)
+    {
+        var plan = RecapPrompt.Plan(chats.Begin());
+        var clock = Stopwatch.StartNew();
+        var answer = new AskAnswer();
+        var ask = answer.Begin();
+        AskOutcome last = default;
+        AssistantCli.Run(new(chats.Assistant, RecapPrompt.User(log, "Kettle launch"), settings.AskModel, plan, RecapPrompt.RulesFor(settings.AskMode, ""), RecapPrompt.TimeoutSeconds),
+            _ => { }, e => { if (answer.Take(e, ask, chats.Assistant) is { Kind: not AskOutcomeKind.Ignore } o) last = o; });
+        var ok = last.Kind == AskOutcomeKind.Done && RecapFile.Split(last.Text) is not null;
+        lines.Add($"{(ok ? "ok  " : "FAIL")} recap ({(plan.ContinueId is null ? "a chat of its own, not saved" : "in the call's chat")}), {clock.Elapsed.TotalSeconds:0.0} s:\n{last.Text}");
         return ok;
     }
 

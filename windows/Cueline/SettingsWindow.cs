@@ -60,6 +60,8 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         NextColumn(AskPage, 1);
         BuildChats();
         NextColumn(ChatsPage, 0);
+        BuildRecap();
+        NextColumn(ChatsPage, 1);
         BuildPlugin();
         NextColumn(PluginsPage, 0);
         var row = Line(tabs);

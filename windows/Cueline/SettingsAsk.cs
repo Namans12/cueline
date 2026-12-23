@@ -31,7 +31,7 @@ sealed partial class SettingsWindow
         Assistant.Codex => "Codex, through your own ChatGPT login",
         Assistant.Antigravity => "Antigravity, through your own Google login",
         _ => "Claude, through your own Claude Code",
-    } + ". Audio never leaves this PC.";
+    } + ". Audio never leaves this PC. If you choose End Call and Write Recap, the call's questions, answers and heard words are sent the same way, each time you choose it.";
 
     void BuildAsk()
     {
@@ -58,6 +58,7 @@ sealed partial class SettingsWindow
         (s.AskModel == ClaudeLaunch.Smarter ? answerSmarter : answerFaster).Checked = true;
         SyncMode();
         SyncChats();
+        SyncRecap();
     }
 
     void ShowAssistant()

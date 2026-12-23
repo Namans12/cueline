@@ -108,19 +108,19 @@ static class AssistantCli
     public static void Run(AssistantAsk ask, Action<ChildProcess> started, Action<ClaudeEvent> events)
     {
         var a = ask.Assistant;
-        var seconds = a.TimeoutSeconds();
+        var seconds = ask.Timeout ?? a.TimeoutSeconds();
         var ended = false;
         void Fail(string message) { if (!ended) events(new ClaudeEvent.Failed(message)); ended = true; }
         try
         {
             if (Find(a) is not { } what) { Fail(AskFailure.NotInstalled(a)); return; }
-            var args = a.Arguments(ask.Plan, ask.Model, ask.Rules, ask.User);
+            var args = a.Arguments(ask.Plan, ask.Model, ask.Rules, ask.User, seconds);
             if (CommandLine.Join(args).Length > LongestLine) { Fail(AskFailure.TooMuch(a)); return; }
             using var child = Start(what, args, a.Input(ask.Rules, ask.User), ask.Plan.Folder);
             started(child);
             var late = false;
             using var limit = new System.Threading.Timer(_ => { late = true; child.Kill(); }, null, seconds * 1000, Timeout.Infinite);
-            var stream = AnswerStream.For(a);
+            var stream = AnswerStream.For(a, seconds);
             while (!ended && child.Output.ReadLine() is { } line)
                 foreach (var e in stream.Read(line))
                 {

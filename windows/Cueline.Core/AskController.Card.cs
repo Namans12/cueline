@@ -30,6 +30,7 @@ public sealed partial class AskController
         card["question"] = pluginCard is null ? shown.Question : "";
         card["answer"] = pluginCard ?? shown.Answer;
         if (pluginCard is null && (history.Viewing is not null || recorded) && history.Count > 0) card["history"] = new { index = at, count = history.Count };
+        if (pluginCard is null && OnRecapCard) card["recap"] = true;   // the page leaves the chips off
         if (typing) card["input"] = true;
         return card;
     }

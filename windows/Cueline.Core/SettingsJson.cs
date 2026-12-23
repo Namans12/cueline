@@ -44,6 +44,7 @@ public static class SettingsJson
             if (Get(r, "askChats", JsonValueKind.Object) is { } chats)   // a broken entry is dropped, the rest stays
                 foreach (var p in chats.EnumerateObject())
                     if (Assistants.Parse(p.Name) is { } a && Chat(p.Value) is { } chat) s.AskChats[a] = chat;
+            if (Str(r, "askRecapFolder") is { Length: > 0 } folder) s.AskRecapFolder = folder;
             s.Frame = Frame(r);
             s.FrameScale = Num(r, "frameScale");
             if (Get(r, "lastScript", JsonValueKind.Object) is { } last) s.LastScript = Script(last);
@@ -82,6 +83,7 @@ public static class SettingsJson
             foreach (var a in Assistants.All)
                 if (s.AskChats.TryGetValue(a, out var chat)) { w.WritePropertyName(a.Name()); Chat(w, chat); }
             w.WriteEndObject();
+            if (s.AskRecapFolder is not null) w.WriteString("askRecapFolder", s.AskRecapFolder);
             if (s.Frame is not null)
             {
                 w.WriteStartArray("frame");

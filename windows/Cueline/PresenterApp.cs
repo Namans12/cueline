@@ -49,7 +49,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         voice = parts.Voice(this, () => settings.SpeechLocale);
         voice.Changed += RaiseChanged;
         ears = parts.Ears();
-        ask = new AskController(this, ears, parts.Assistant());
+        ask = new AskController(this, ears, parts.Assistant(), parts.Assistant());
         hotKeys = parts.HotKeys(KeyPressed);
         tray = new TrayMenu(this);
         tray.MenuOpen += open => keeper.Held = open;
