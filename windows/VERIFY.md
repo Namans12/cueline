@@ -1,5 +1,32 @@
 # Cueline for Windows: verification
 
+## The rest of Ask (23 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below: prompts on the card, modes and My instructions, earlier answers, typed follow-ups, the recap, screen pictures and Keep listening. Run on this PC:
+
+- **Checks:** 363 logic checks and all 24 Node test files pass. Every part of `--windows-check` passes, one part at a time. For most parts the code was also broken on purpose, to see that a check fails.
+- **On the real page,** with a stand-in for the assistant: the card with its buttons and pager, typing with the keyboard going to the strip and back, the recap card and its file, the Screen tag, and the dot of Keep listening on the pill and the tray icon (hollow while locked, back after the page starts again).
+- **Real answers** (`--ask-check`), each from the user's own plan: Smarter with a follow-up from Claude Code 2.1.296 (first word 3.6 s and 1.9 s) and Codex 0.162.1 (7.3 s and 5.0 s). The recap from Claude Code (3.5 s), Codex (5.9 s) and Antigravity 1.6.3 (19.9 s). A picture of a made-up chart, read right by Claude Code (3.3 s) and Codex (6.5 s).
+- **The picture** (`--only screen`): 1600 x 1000 and 122 KB of a 3840 x 2400 screen. Cueline's own windows are left out, and it is refused when one of them would show. The file written for Codex was gone afterwards.
+- **Hearing** (`--hear-check`): a sentence from another program is heard, Cueline's own is not, and with the fallback it is, as expected. With `--fresh`, the next transcript has only the next sentence. With `--mic`, two of three runs passed. In the third the microphone also heard 10 other words, and 4 words of the caller's echo stayed as "Me". An echo mixed with other voices can be taken for you; the Mac has the same rule.
+
+Not checked: a real call; Bluetooth earbuds; a headset unplugged or changed while it listens; a real lock, sleep or user switch with Keep listening (the check only sends itself those events); hours of listening; typing with PowerPoint or Teams in front; and the buttons, modes and My instructions with a real assistant (their text is compared with the Mac's source).
+
+### By hand
+
+1. Ask something, then click **Sum up** on the answer, and **What should I say?**. Each sends at once.
+2. After two answers, press Ctrl+Alt+Left and Right. The number on the card changes. Close the card and press Ctrl+Alt+R: the newest comes back.
+3. Start a PowerPoint slideshow, ask something, press Ctrl+Alt+T, type a question and press Enter. The slides must not move while you type. Then press an arrow key: the slide changes.
+4. Settings, Ask: choose **Sales**, write "Answer in one sentence" in My instructions, and ask. The answer should follow it.
+5. Settings, Chats: choose a folder for recaps. After two Asks, choose **End Call and Write Recap** in the tray menu. The recap shows on the strip and a file is in the folder.
+6. Turn on **Ask can include my screen**, open a chart, press Ctrl+Alt+S, let a question about it play, and press it again. The answer should be about the chart.
+7. Turn on **Keep listening during a call** and ask once. The dot shows on the pill and the tray icon. Let another question play and press Ctrl+Alt+A once: it answers at once.
+8. With it on, lock the PC for a few seconds and unlock it. After about 2 seconds the dot is solid again. Try the same with sleep.
+9. With it on, unplug your headset and plug it in again. It should go on listening.
+10. Click the hear pill to the phone. The words from your microphone must not be in the next answer or in the recap.
+11. Choose **End Call and Write Recap**. The recap covers the whole call, and the dot goes.
+12. Do steps 1, 3 and 7 in a real Teams call while you share your screen. The other person must not see the strip. They can see the tray icon and its dot.
+
 ## Steps, other assistants and chats (22 Dec 2026, not released)
 
 Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
