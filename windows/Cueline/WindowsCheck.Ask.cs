@@ -13,12 +13,15 @@ static partial class WindowsCheck
     {
         public event Action<AskTranscript>? Updated;
         public event Action<string>? Noted { add { } remove { } }
+        public event Action<bool>? CallHeard;
+        public bool HearsCall => true;
+        public void Fresh() => heard = new();
         AskTranscript heard = new();
         public bool Listening;
         public string Prompt = "";
         public Action<ClaudeEvent>? Answer;
         public ScreenShot? Screen;
-        public void Start(Hearing h) { heard = new(); Listening = true; }
+        public void Start(Hearing h) { heard = new(); Listening = true; CallHeard?.Invoke(true); }
         public void SetHearing(Hearing h) { }
         public AskTranscript Stop() { Listening = false; return heard; }
         public void Hear(string them) { heard.Update(Speaker.Them, them, 1); Updated?.Invoke(heard); }

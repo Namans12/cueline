@@ -14,6 +14,12 @@ sealed partial class SettingsWindow
     readonly RadioButton hearBoth = new() { AutoSize = true, Text = "Caller and me", Margin = new Padding(3, 4, 3, 4) };
     readonly RadioButton answerFaster = new() { AutoSize = true, Text = "Faster", Margin = new Padding(3, 4, 14, 4) };
     readonly RadioButton answerSmarter = new() { AutoSize = true, Text = "Smarter", Margin = new Padding(3, 4, 3, 4) };
+    readonly CheckBox keepListening = new() { AutoSize = true, Text = "Keep listening during a call", Margin = new Padding(3, 4, 3, 4) };
+
+    /// <summary>What is heard and where the words go (SettingsListen.swift).</summary>
+    const string ListenNote = "From your first Ask until End Call, a new script or quitting, the call and your microphone (with Caller only, just the call) are heard the whole time. "
+        + "The words are kept only in memory on this PC until the call ends, and leave it only when you Ask or End Call: one press then sends the last 90 seconds at once. "
+        + "If your assistant keeps the call as a chat, what is sent is in that chat. It uses more battery, and Windows shows its microphone sign while your microphone is heard.";
     Button? connect;
     /// <summary>Which look-up or connection check the status line waits for: an older one's answer is not shown.</summary>
     int asking;
@@ -46,6 +52,9 @@ sealed partial class SettingsWindow
         foreach (var b in new[] { answerFaster, answerSmarter }) b.CheckedChanged += AnswersChosen;
         Row("Hears", Line(hearCaller, hearBoth));
         Note("With the mic icon, Bluetooth earbuds switch to call quality while Ask listens.");
+        keepListening.CheckedChanged += (_, _) => Change(s => s.AskKeepListening = keepListening.Checked);
+        Row("Listening", keepListening);
+        Note(ListenNote);
         Row("Answers", Line(answerFaster, answerSmarter));
         Row("", sentNote);
         ShowAssistant();
@@ -56,6 +65,7 @@ sealed partial class SettingsWindow
         var s = app.Settings;
         (s.AskHearing == Hearing.Caller ? hearCaller : hearBoth).Checked = true;
         (s.AskModel == ClaudeLaunch.Smarter ? answerSmarter : answerFaster).Checked = true;
+        keepListening.Checked = s.AskKeepListening;
         SyncMode();
         SyncChats();
         SyncRecap();

@@ -18,7 +18,14 @@ public sealed partial class AskController
         flow.AnswerLimit = host.Settings.AskAssistant.TimeoutSeconds();
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears `heard`
         // and `request`. A chip with no words in this listen works on the last words heard in this call.
-        var words = heard.Text;
+        var words = liveHeard ?? heard.Text;
+        liveHeard = null;
+        sentFromWindow = LiveOn && !typedFromIdle;
+        if (sentFromWindow)
+        {
+            kept.Asked(host.Now);
+            if (words.Length > 0) lastHeard = words;
+        }
         sentPicture = PictureToSend();
         askedWithScreen = sentPicture is not null;
         var plain = request?.Label ?? AskQuestion.Pick(words);
@@ -77,6 +84,7 @@ public sealed partial class AskController
                 chats.Finished(outcome);
                 unseen = 0;   // it carried them
             }
+            if (thisCall && sentFromWindow) kept.Answered();   // the next window begins after it
             recorded = true;
         }
         if (answer.StoppedToolCall) runner.Cancel();   // so it does not loop on tokens

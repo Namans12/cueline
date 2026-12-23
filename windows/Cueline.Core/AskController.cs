@@ -37,6 +37,7 @@ public sealed partial class AskController
         chats.Changed += host.ChatChanged;
         ears.Updated += HeardUpdate;
         ears.Noted += Show;
+        ears.CallHeard += CallHeard;
     }
 
     public AskState State => flow.State;
@@ -51,10 +52,10 @@ public sealed partial class AskController
         pressedAt = host.Now;
         Event(new AskEvent.KeyDown(host.Now));
     }
-    public void KeyUp() { if (key.Up() && !Recapping) Event(new AskEvent.KeyUp(host.Now)); }
+    public void KeyUp() { if (key.Up() && !Recapping) Pressed(new AskEvent.KeyUp(host.Now)); }
 
     /// <summary>The Ask pill (or the self-check): a press with no hold.</summary>
-    public void Press() { if (!RecapRefuses()) Event(new AskEvent.PillClick(host.Now)); }
+    public void Press() { if (!RecapRefuses()) Pressed(new AskEvent.PillClick(host.Now)); }
     public void Cancel() => Event(new AskEvent.Cancel());
     public void Close() => Event(new AskEvent.Close());
 
@@ -63,10 +64,15 @@ public sealed partial class AskController
     public void Request(AskPreset preset)
     {
         if (pluginCard is not null || OnRecapCard || flow.State is AskState.Idle or AskState.Thinking) return;   // such a card has no call to work from
+        var listening = flow.State is AskState.Listening;
+        var window = Window();
         request = AskRequest.Preset(preset);
-        reusesHeard = flow.State is not AskState.Listening;
-        Event(new AskEvent.Requested(host.Now, heard.HasWords || lastHeard.Length > 0 || memory.Exchanges.Count > 0));
+        reusesHeard = window is null ? !listening : window.Length == 0;
+        liveHeard = window;
+        Event(new AskEvent.Requested(host.Now, heard.HasWords || lastHeard.Length > 0 || memory.Exchanges.Count > 0 || window is { Length: > 0 }));
+        liveHeard = null;
         if (flow.State is AskState.Error) request = null;   // nothing to work from: the card says so, and nothing was sent
+        else if (!listening && host.Settings.AskKeepListening) Live(new LiveEvent.Start());   // it was the call's first Ask
     }
 
     /// <summary>The plugin's card: plain text with no question, in place of any card. Null when it shows, else why not.</summary>
@@ -104,7 +110,10 @@ public sealed partial class AskController
         var s = host.Settings.Clone();
         s.AskHearing = h;
         host.Apply(s);
-        if (flow.State is AskState.Listening) ears.SetHearing(h);
+        if (h == Hearing.Caller) kept.DropMe();
+        if (flow.State is not AskState.Listening && !LiveOn) return;
+        if (LiveOn && h == Hearing.CallerAndMe) NewChunk();   // this one has already forgotten the microphone for good
+        ears.SetHearing(h);
     }
 
     /// <summary>Another script was loaded: a new call, so the earlier exchanges are forgotten.</summary>
@@ -114,6 +123,7 @@ public sealed partial class AskController
         // A card the presenter paged to keeps the answer it shows, as a plain card: it belongs to the old call.
         if (flow.State is AskState.Answer && pluginCard is null && history.Shown is { } old) pluginCard = old.Answer;
         call++;   // an Ask still running keeps its card, but its answer is not part of the new call
+        Live(new LiveEvent.Stop());
         memory.Clear();
         ForgetWords();
         callEnded = false;
@@ -134,9 +144,17 @@ public sealed partial class AskController
         lastShown = "";   // a new page: show the state again
     }
 
+    /// <summary>The new page is ready: it shows a card or Keep listening's dot again.</summary>
+    public void PageReady()
+    {
+        if (LiveOn) Render();
+    }
+
     /// <summary>The app is quitting: the ears stop and a running assistant is ended.</summary>
     public void Quit()
     {
+        Live(new LiveEvent.Stop());
+        kept.Clear(host.Now);
         ears.Stop();
         EndAnswer();
         job = null;

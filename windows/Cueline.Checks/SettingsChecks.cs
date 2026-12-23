@@ -51,7 +51,7 @@ static class SettingsChecks
             using var doc = JsonDocument.Parse(s.ToJson());
             var names = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
             Equal(new[] { "visible", "theme", "textSize", "opacity", "paperOpacity", "defaultWpm", "factor", "keys",
-                          "speechLocale", "askHearing", "askModel", "askMode", "askInstructions", "askAssistant", "askSaveChats", "askChatInPlace", "askChats", "askIncludeScreen", "frame", "lastScript", "recents" }, names);
+                          "speechLocale", "askHearing", "askModel", "askMode", "askInstructions", "askAssistant", "askSaveChats", "askChatInPlace", "askChats", "askIncludeScreen", "askKeepListening", "frame", "lastScript", "recents" }, names);
             var last = doc.RootElement.GetProperty("lastScript");
             Equal(new[] { "name", "text", "line" }, last.EnumerateObject().Select(p => p.Name).ToArray());
             Equal("ctrl+alt+space", doc.RootElement.GetProperty("keys").GetProperty("toggle").GetString());

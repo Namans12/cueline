@@ -41,6 +41,7 @@ static partial class AskMoreChecks
         Typing();
         Recap();
         Screens();
+        LiveAsks();
     }
 
     static void History()

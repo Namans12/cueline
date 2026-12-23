@@ -6,6 +6,7 @@ public sealed partial class AskController
     /// <summary>`resume`: false to close a card without giving back what it paused.</summary>
     void Event(AskEvent e, bool resume = true)
     {
+        flow.KeepOnSend = host.Settings.AskKeepListening;
         foreach (var effect in flow.Handle(e, resume && playback.WasRunning))
             switch (effect)
             {
@@ -13,9 +14,11 @@ public sealed partial class AskController
                 case AskEffect.ResumePlayback: if (playback.Resume() is not null) host.Resume(); break;
                 case AskEffect.StartListening: StartListening(); break;
                 case AskEffect.StopListening: StopListening(); break;
+                case AskEffect.KeepListening: KeepListening(); break;
                 case AskEffect.Send: Send(); break;
                 case AskEffect.CancelAnswer: EndAnswer(); break;
-                case AskEffect.Note n: Show(n.Text); break;
+                case AskEffect.Note n when flow.State is AskState.Listening: Show(n.Text); break;
+                case AskEffect.Note n: host.SetStatus(n.Text, 5); break;
             }
         if (flow.State is not AskState.Answer) pluginCard = null;
         if (flow.State is AskState.Idle)
@@ -74,6 +77,8 @@ public sealed partial class AskController
         note = "";
         heardCallSent = false;
         heard = new AskTranscript();
+        hearing = null;
+        listenedAt = host.Now;
         picture = null;
         if (pictureArmed) TakePicture();
         ears.Start(host.Settings.AskHearing);
@@ -88,7 +93,9 @@ public sealed partial class AskController
 
     void HeardUpdate(AskTranscript t)
     {
+        if (LiveOn) kept.Heard(t, host.Now);
         if (flow.State is not AskState.Listening) return;
+        hearing = t;
         Event(new AskEvent.Sendable(t.HasWords));
         if (!t.HeardCall || heardCallSent) return;
         heardCallSent = true;

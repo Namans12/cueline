@@ -28,6 +28,7 @@ public sealed partial class PresenterApp
                 case PageCommand.Configure:
                     ApplyLook();
                     ConfigurePage();
+                    ask.PageReady();
                     ShowEarlyStatus();
                     break;
                 case PageCommand.VoicePageStarted:

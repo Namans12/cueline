@@ -9,7 +9,8 @@ namespace Cueline.Ask;
 /// not hear, and one from a program outside Cueline, as a call would be, which it must. You hear both. Without --mic
 /// the microphone is never opened. `--plain` tests the fallback, which hears both. Only the words of the two sentences
 /// are printed: whatever else was playing or said is only counted. `--quiet` plays nothing and listens for 15 s: in a
-/// quiet room nothing must be heard.
+/// quiet room nothing must be heard. `--fresh`: a new transcript is begun after the sentence, as Keep listening does, and the
+/// next sentence must be in it alone.
 /// </summary>
 static class HearCheck
 {
@@ -58,6 +59,23 @@ static class HearCheck
         Add(await SpeakOutside(Theirs), "another program speaks");
         await Until(() => Common(Side(now?.Text ?? "", "Them"), Theirs) >= Words(Theirs).Count, 12);
         await Task.Delay(700);
+
+        if (args.Contains("--fresh"))
+        {
+            const string Next = "please send seven copies of the green contract";
+            var before = now;
+            ears.Fresh();
+            Add(await SpeakOutside(Next), "a new transcript, and another sentence");
+            await Until(() => now != before && Common(Side(now?.Text ?? "", "Them"), Next) >= 6, 12);
+            await Task.Delay(700);
+            var fresh = Side(now?.Text ?? "", "Them");
+            Add(now != before && Common(fresh, Next) >= 5 && Common(fresh, "launch date kettle") == 0,
+                $"the new transcript has {Common(fresh, Next)} of its {Words(Next).Count} words, and {Common(fresh, "launch date kettle")} of the sentence before it");
+            Add(Common(Side(before?.Text ?? "", "Them"), Next) <= 1, "and the old one did not change");
+            ears.Stop();
+            SelfCheck.Report(lines, outFile);
+            return failed == 0 ? 0 : 1;
+        }
 
         var text = ears.Stop().Text;
         var them = Common(Side(text, "Them"), Theirs);

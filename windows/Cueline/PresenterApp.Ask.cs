@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Cueline.Core;
+using Microsoft.Win32;
 
 namespace Cueline;
 
@@ -9,6 +10,7 @@ public sealed partial class PresenterApp : IAskHost
 {
     readonly AskController ask;
     readonly IAskEars ears;
+    readonly SynchronizationContext ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
     int askPage;   // the page start (PageSession.Generation) Ask last knew
 
     internal AskController Ask => ask;
@@ -26,6 +28,47 @@ public sealed partial class PresenterApp : IAskHost
 
     bool IAskHost.BeginTyping() => window.IsShown && typing.Begin(front.CurrentVisible());
     void IAskHost.EndTyping(bool hiding) => typing.End();
+
+    void IAskHost.LiveChanged()
+    {
+        tray.ShowLive(ask.LiveOn, ask.LiveHearing);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Keep listening pauses while the PC sleeps, is locked or is another user's.</summary>
+    void WatchSystem()
+    {
+        SystemEvents.PowerModeChanged += PowerChanged;
+        SystemEvents.SessionSwitch += SessionSwitched;
+    }
+
+    void StopWatchingSystem()
+    {
+        SystemEvents.PowerModeChanged -= PowerChanged;
+        SystemEvents.SessionSwitch -= SessionSwitched;
+    }
+
+    void PowerChanged(object? sender, PowerModeChangedEventArgs e) => PcChanged(e.Mode switch
+    {
+        PowerModes.Suspend => new LiveEvent.Sleep(),
+        PowerModes.Resume => new LiveEvent.Wake(),
+        _ => null,
+    });
+
+    void SessionSwitched(object? sender, SessionSwitchEventArgs e) => PcChanged(e.Reason switch
+    {
+        SessionSwitchReason.SessionLock => new LiveEvent.Lock(),
+        SessionSwitchReason.SessionUnlock => new LiveEvent.Unlock(),
+        SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect => new LiveEvent.SwitchedOut(),
+        SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect => new LiveEvent.SwitchedIn(),
+        _ => null,
+    });
+
+    /// <summary>Windows may say it on another thread.</summary>
+    void PcChanged(LiveEvent? e)
+    {
+        if (e is not null) ui.Post(_ => ask.Live(e), null);
+    }
 
     void IAskHost.ChatChanged() => Changed?.Invoke();
 

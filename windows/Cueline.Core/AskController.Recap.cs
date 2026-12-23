@@ -22,11 +22,11 @@ public sealed partial class AskController
 
     public bool Recapping => job is not null;
 
-    /// <summary>The tray's item is on: there is an answered Ask, no recap is running, and no answer is still arriving (it is
+    /// <summary>The tray's item is on: there is an answered Ask or Keep listening heard words, no recap is running, and no answer is still arriving (it is
     /// in no log yet, so ending the call would lose it).</summary>
     public bool CanEndCall => job is null && HasCall && !Streaming;
 
-    bool HasCall => !callLog.IsEmpty;
+    bool HasCall => !callLog.IsEmpty || kept.HasWords;
     bool OnRecapCard => history.Shown is { Recap: true };
 
     /// <summary>A new Ask would start the next call under the recap.</summary>
@@ -42,11 +42,13 @@ public sealed partial class AskController
         if (!CanEndCall) return;
         if (flow.State is AskState.Listening or AskState.Thinking) Event(new AskEvent.Cancel());   // nothing answered yet
         Put(WritingText);
+        Live(new LiveEvent.Stop());   // nothing more is heard; the words stay until the recap is in
         var s = host.Settings;
         var plan = RecapPrompt.Plan(chats.Begin());
         var now = job = new(recapAnswer.Begin(), chats.Assistant, callLog.Copy(), callTitle, DateTime.Now, s.AskRecapFolder);
         var log = now.Assistant == Assistant.Antigravity ? now.Log.Copy(RecapPrompt.CommandLineLimit) : now.Log;
-        recapRunner.Ask(new(now.Assistant, RecapPrompt.User(log, now.Title), s.AskModel, plan,
+        var words = kept.Text(now.Assistant == Assistant.Antigravity ? RecapPrompt.CommandLineLimit : RecapPrompt.TranscriptLimit);
+        recapRunner.Ask(new(now.Assistant, RecapPrompt.User(log, now.Title, words), s.AskModel, plan,
             RecapPrompt.RulesFor(s.AskMode, s.AskInstructions), RecapPrompt.TimeoutSeconds), e => RecapEvent(e, now));
     }
 
@@ -98,6 +100,7 @@ public sealed partial class AskController
     void ForgetWords()
     {
         callLog.Clear();
+        kept.Clear(host.Now);
         callTitle = "";
         heard = new AskTranscript();
         lastHeard = "";

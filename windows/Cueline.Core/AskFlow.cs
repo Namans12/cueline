@@ -39,6 +39,8 @@ public abstract record AskEffect
 {
     public sealed record StartListening : AskEffect;
     public sealed record StopListening : AskEffect;
+    /// <summary>Keep listening: the listen that sends this Ask goes on for the rest of the call instead of stopping.</summary>
+    public sealed record KeepListening : AskEffect;
     public sealed record Send : AskEffect;
     public sealed record CancelAnswer : AskEffect;
     public sealed record PausePlayback : AskEffect;
@@ -61,6 +63,12 @@ public sealed class AskFlow
     public int AnswerLimit { get; set; } = Assistant.Claude.TimeoutSeconds();
     double? keyDownAt;
     bool sendable, heardCall, callNoteShown;
+    bool live, liveWords;
+
+    /// <summary>The Keep listening switch is on: the send that ends a listen keeps the listener going.</summary>
+    public bool KeepOnSend;
+    /// <summary>Before a press: Keep listening is on for this call, and there are words in the window it would send.</summary>
+    public void SetLive(bool on, bool hasWords) => (live, liveWords) = (on, hasWords);
 
     /// <summary>`playbackWasRunning` is what the caller remembered when listening began; it only decides whether to
     /// resume.</summary>
@@ -135,6 +143,13 @@ public sealed class AskFlow
     /// counts from there).</summary>
     AskEffect[] Press(double t, double start, AskEffect[] resume)
     {
+        if (live && State is not AskState.Listening)   // one press sends what was heard, with no listening card
+        {
+            if (!liveWords) return [new AskEffect.Note(AskWindow.NothingHeard)];
+            var idle = State is AskState.Idle;
+            State = new AskState.Thinking(t);
+            return [idle ? new AskEffect.PausePlayback() : new AskEffect.CancelAnswer(), new AskEffect.Send()];
+        }
         switch (State)
         {
             case AskState.Idle:
@@ -160,8 +175,10 @@ public sealed class AskFlow
             return [new AskEffect.StopListening(), new AskEffect.Note("Nothing heard"), .. resume];
         }
         State = new AskState.Thinking(t);
-        return [new AskEffect.StopListening(), new AskEffect.Send()];
+        return [EndOfListen, new AskEffect.Send()];
     }
+
+    AskEffect EndOfListen => KeepOnSend ? new AskEffect.KeepListening() : new AskEffect.StopListening();
 
     /// <summary>A chip needs something to work from: words from this listen, or `earlier`. With neither an error card says
     /// so (playback stays held, as for any card). While thinking or idle it does nothing.</summary>
@@ -174,7 +191,7 @@ public sealed class AskFlow
                 return [new AskEffect.StopListening()];
             case AskState.Listening:
                 State = new AskState.Thinking(t);
-                return [new AskEffect.StopListening(), new AskEffect.Send()];
+                return [EndOfListen, new AskEffect.Send()];
             case AskState.Answer or AskState.Error when !earlier:
                 State = new AskState.Error(NothingHeardYet);
                 return [];

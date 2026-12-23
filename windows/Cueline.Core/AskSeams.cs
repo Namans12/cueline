@@ -23,6 +23,8 @@ public interface IAskHost
     void ReadChat(string id, Action<string?> then);
     /// <summary>The call's chat (AskController.CallChat) is another one, or none.</summary>
     void ChatChanged();
+    /// <summary>Keep listening went on or off, or stopped or started hearing (AskController.LiveOn, LiveHearing).</summary>
+    void LiveChanged();
     /// <summary>One picture of the screen under the pointer, without Cueline's windows, given to `then` on the UI thread; null
     /// when none could be taken.</summary>
     void TakePicture(Action<ScreenShot?> then);
@@ -37,9 +39,15 @@ public interface IAskEars
 {
     event Action<AskTranscript>? Updated;
     event Action<string>? Noted;
+    /// <summary>The call's audio is coming in (true), or could not be opened or kept (false).</summary>
+    event Action<bool>? CallHeard;
+    /// <summary>The call is heard, or is still being opened.</summary>
+    bool HearsCall { get; }
     void Start(Hearing hearing);
     /// <summary>The caller icon closes the microphone at once and forgets what it heard.</summary>
     void SetHearing(Hearing hearing);
+    /// <summary>Goes on listening with a new, empty transcript, in which the microphone counts again.</summary>
+    void Fresh();
     /// <summary>Stops listening and gives what was heard, which never changes afterwards.</summary>
     AskTranscript Stop();
 }

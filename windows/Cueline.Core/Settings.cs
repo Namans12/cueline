@@ -38,6 +38,8 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>The chat picked to continue, for each assistant that has one.</summary>
     public Dictionary<Assistant, ChatRef> AskChats { get; set; } = [];
     public ChatRef? PickedChat => AskChats.GetValueOrDefault(AskAssistant);
+    /// <summary>From the call's first Ask on, Ask goes on listening. Off until the user turns it on.</summary>
+    public bool AskKeepListening { get; set; }
     /// <summary>Ask can send one picture of the screen, with the screen key only. Off until the user turns it on.</summary>
     public bool AskIncludeScreen { get; set; }
     /// <summary>The screen key is in use: the switch is on and the assistant can take a picture.</summary>
@@ -145,7 +147,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions && AskRecapFolder == o.AskRecapFolder && AskIncludeScreen == o.AskIncludeScreen &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions && AskRecapFolder == o.AskRecapFolder && AskIncludeScreen == o.AskIncludeScreen && AskKeepListening == o.AskKeepListening &&
         AskAssistant == o.AskAssistant && AskSaveChats == o.AskSaveChats && AskChatInPlace == o.AskChatInPlace &&
         AskChats.Count == o.AskChats.Count && AskChats.All(c => o.AskChats.GetValueOrDefault(c.Key) == c.Value) &&
         (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&

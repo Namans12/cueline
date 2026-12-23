@@ -35,10 +35,11 @@ public sealed partial class AskController
                 host.SetStatus(host.Settings.AskIncludeScreen ? ScreenAsk.AntigravityNote : ScreenAsk.OffNote, 5);
                 return;
             }
-            if (flow.State is AskState.Listening) TakePicture();
+            // With Keep listening on, this press sends at once: the picture is taken now, if there is anything to send.
+            if (flow.State is AskState.Listening || Window() is { Length: > 0 }) TakePicture();
             else pictureArmed = true;
         }
-        Event(new AskEvent.KeyUp(t));
+        Pressed(new AskEvent.KeyUp(t));
         pictureArmed = false;
     }
 

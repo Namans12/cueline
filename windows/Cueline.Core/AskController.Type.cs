@@ -41,8 +41,11 @@ public sealed partial class AskController
         typedFromIdle = questionCard;
         questionCard = false;
         request = typed;
-        reusesHeard = true;
+        var window = typedFromIdle ? null : Window();
+        reusesHeard = window is not { Length: > 0 };
+        liveHeard = window;
         Event(new AskEvent.Typed(host.Now));
+        liveHeard = null;
     }
 
     /// <summary>Closes the field and gives the keyboard back. A card that held only the field closes with it

@@ -55,6 +55,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         tray.MenuOpen += open => keeper.Held = open;
         statusClear.Tick += (_, _) => { statusClear.Stop(); Send("setStatus", ""); };
         WatchDisplays();
+        WatchSystem();
     }
 
     // ---- state ----
@@ -211,6 +212,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         var lookChanged = settings.LookDiffers(old);
         if (lookChanged) ApplyLook();
         if (old.SpeechLocale != settings.SpeechLocale) voice.LanguageChanged();
+        if (old.AskKeepListening != settings.AskKeepListening) ask.KeepListeningSwitched();
         if (old.ScreenKeyOn != settings.ScreenKeyOn) settingsWindow?.ShowRefused(ApplyKeys());
         ConfigurePage();
         RaiseChanged();
@@ -294,6 +296,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     public void Dispose()
     {
         StopWatchingDisplays();
+        StopWatchingSystem();
         plugin?.Dispose();
         ask.Quit();   // stops listening and ends a running Claude Code
         (ears as IDisposable)?.Dispose();

@@ -52,10 +52,18 @@ sealed class World : IAskHost, IAskEars, IAskRunner
     public event Action<AskTranscript>? Updated;
     public event Action<string>? Noted;
     public bool Listening;
-    void IAskEars.Start(Hearing h) { heard = new(); Listening = true; Log.Add("ears " + h); }
-    void IAskEars.SetHearing(Hearing h) => Log.Add("ears switch " + h);
+    public event Action<bool>? CallHeard;
+    /// <summary>The call's audio opened, or was lost.</summary>
+    public void Call(bool heard) { HearsCall = heard; CallHeard?.Invoke(heard); }
+    public bool HearsCall { get; set; } = true;
+    double heardFrom;
+    public int LiveChanges;
+    public void LiveChanged() => LiveChanges++;
+    void IAskEars.Fresh() { heard = new(); heardFrom = Now; Log.Add("ears fresh"); }
+    void IAskEars.Start(Hearing h) { heard = new(); heardFrom = Now; Listening = true; Log.Add("ears " + h); }
+    void IAskEars.SetHearing(Hearing h) { if (h == Hearing.Caller) heard.DropMe(); Log.Add("ears switch " + h); }
     AskTranscript IAskEars.Stop() { if (Listening) Log.Add("ears stop"); Listening = false; return heard; }
-    public void Hear(Speaker who, string running) { heard.Update(who, running, Now); Updated?.Invoke(heard); }
+    public void Hear(Speaker who, string running) { heard.Update(who, running, Now - heardFrom); Updated?.Invoke(heard); }
     public void EarNote(string t) => Noted?.Invoke(t);
 
     void IAskRunner.Ask(AssistantAsk ask, Action<ClaudeEvent> events)

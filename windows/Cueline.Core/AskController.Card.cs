@@ -5,15 +5,17 @@ public sealed partial class AskController
 {
     void Render()
     {
-        object card = flow.State switch
+        Dictionary<string, object> card = flow.State switch
         {
-            AskState.Listening when picture is not null => new { state = "listening", note, screen = true },
-            AskState.Listening => new { state = "listening", note },
-            AskState.Thinking => new { state = "thinking" },
+            AskState.Listening when picture is not null => new() { ["state"] = "listening", ["note"] = note, ["screen"] = true },
+            AskState.Listening => new() { ["state"] = "listening", ["note"] = note },
+            AskState.Thinking => new() { ["state"] = "thinking" },
             AskState.Answer => AnswerCard(),
-            AskState.Error e => new { state = "error", note = e.Message },
-            _ => new { state = "idle" },
+            AskState.Error e => new() { ["state"] = "error", ["note"] = e.Message },
+            _ => new() { ["state"] = "idle" },
         };
+        if (LiveOn) card["live"] = true;   // the dot on the hear pill, hollow while nothing is heard
+        if (LiveOn && !LiveHearing) card["livePaused"] = true;
         var js = Bridge.Call("ask", card);
         if (js == lastShown) return;
         lastShown = js;

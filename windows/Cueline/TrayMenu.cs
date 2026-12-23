@@ -46,6 +46,17 @@ sealed class TrayMenu : IDisposable
 
     public void Show() => icon.Visible = true;
 
+    /// <summary>Keep listening's dot on the icon, hollow while nothing is heard, and the tip that says so.</summary>
+    public void ShowLive(bool on, bool hearing)
+    {
+        icon.Text = !on ? "Cueline" : hearing ? "Cueline is listening to the call" : "Keep listening is on, but not hearing the call now";
+        var old = icon.Icon;
+        icon.Icon = AppIcon.Load(SystemInformation.SmallIconSize, on, hearing);
+        old?.Dispose();
+    }
+
+    internal NotifyIcon Icon => icon;
+
     /// <summary>The menu as it would open now, one line per item (submenus indented), for the self-check.</summary>
     public IEnumerable<string> Describe()
     {

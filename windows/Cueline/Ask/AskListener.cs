@@ -33,6 +33,7 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
 
     public event Action<AskTranscript>? Updated;
     public event Action<string>? Noted;
+    public event Action<bool>? CallHeard;
 
     readonly SynchronizationContext ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
     readonly Stopwatch clock = Stopwatch.StartNew();
@@ -45,12 +46,14 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
     Hearing hearing;
     double startedAt;
     int generation;
+    int epoch;         // the transcript the recognisers write: words of an earlier one are not taken (Fresh)
     bool running;
     bool micDropped;   // switched to the caller icon while listening: no microphone until the next start
 
     /// <summary>The call's audio now (for --hear-check).</summary>
     internal CallAudio? Call { get; private set; }
     internal bool MicOpen => me.Pump is not null;
+    public bool HearsCall => running && (them.Pump is not null || model is null);
 
     public AskListener()
     {
@@ -59,7 +62,9 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
         micLater.Tick += (_, _) =>
         {
             micLater.Stop();
-            if (me.Pump is not null && !Reopen(me, "the default microphone changed")) Lost(me, 0);
+            if (!running || micDropped || hearing != Hearing.CallerAndMe) return;
+            if (me.Pump is null) Open(me);   // it was gone, and another is there now
+            else if (!Reopen(me, "the default microphone changed")) Lost(me, 0);
         };
         callLater.Tick += (_, _) =>
         {
@@ -85,7 +90,9 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
         catch (Exception e)
         {
             Log.Write("ask: speech files: " + e.GetType().Name + ": " + e.Message);
-            if (gen == generation) Noted?.Invoke(VoiceStatus.SpeechMissing.Message);
+            if (gen != generation) return;
+            Noted?.Invoke(VoiceStatus.SpeechMissing.Message);
+            CallHeard?.Invoke(false);
             return;
         }
         if (gen != generation) return;   // stopped, or started again, while it loaded
@@ -111,6 +118,19 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
         Updated?.Invoke(transcript);
     }
 
+    public void Fresh()
+    {
+        if (!running) return;
+        epoch++;
+        transcript = new AskTranscript();
+        them.Forget();
+        me.Forget();
+        them.Pump?.Clear(epoch);
+        me.Pump?.Clear(epoch);
+        micDropped = false;
+        startedAt = clock.Elapsed.TotalSeconds;
+    }
+
     public AskTranscript Stop()
     {
         generation++;
@@ -128,7 +148,7 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
 
     void Open(Side side)
     {
-        side.Pump = new SpeechPump(model!, 0, this, ui, side.Source);
+        side.Pump = new SpeechPump(model!, epoch, this, ui, side.Source);
         side.Pump.Start();
     }
 
@@ -180,13 +200,16 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
     {
         if (side == me)
         {
-            CloseMic();
+            me.Pump?.Stop();   // its watch stays: another microphone may be plugged in
+            me.Pump = null;
             // The voice mode's messages end with what to do about Follow my voice, which is not what is wrong here.
             Noted?.Invoke(MicrophoneProblem.Status(mmResult, AudioDevices.Access(), WaveIn.DeviceCount) == VoiceStatus.NeedsMicrophone
                 ? VoiceStatus.NeedsMicrophone.Message : "Can't hear your microphone, only the call");
             return;
         }
         them.Pump = null;
+        CallHeard?.Invoke(false);
+        if (!running) return;   // Keep listening stopped it, to start it again
         Noted?.Invoke(me.Pump is null ? NoCall : NoCallUsingMic);
     }
 
@@ -194,7 +217,9 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
 
     public void Started(SpeechPump run)
     {
-        if (run == them.Pump && Call is { FollowsDevice: true }) callWatch ??= Watch(callLater, () => callWatch is not null, output: true);
+        if (run != them.Pump) return;
+        if (Call is { FollowsDevice: true }) callWatch ??= Watch(callLater, () => callWatch is not null, output: true);
+        CallHeard?.Invoke(true);
     }
 
     public void OpenFailed(SpeechPump run, int result)
@@ -218,7 +243,7 @@ sealed class AskListener : IAskEars, SpeechPump.IListener, IDisposable
 
     public void Heard(SpeechPump run, int epoch, Heard heard)
     {
-        if (Of(run) is not { } side) return;
+        if (Of(run) is not { } side || epoch != this.epoch) return;
         VoskResults.Apply(VoskResults.WithoutNoise(heard), side.Run);
         side.Words.Update(side.Run.Text);
         transcript.Update(side == them ? Speaker.Them : Speaker.Me, side.Words.Text, clock.Elapsed.TotalSeconds - startedAt);

@@ -22,6 +22,7 @@ AskPresetChecks.Run();
 AskModeChecks.Run();
 RecapChecks.Run();
 ScreenChecks.Run();
+LiveChecks.Run();
 ClaudeChecks.Run();
 AssistantChecks.Run();
 ChatChecks.Run();
