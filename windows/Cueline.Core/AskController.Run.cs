@@ -7,6 +7,7 @@ public sealed partial class AskController
     void Send()
     {
         var id = answer.Begin();
+        LiveCard();
         askedCall = call;
         flow.AnswerLimit = host.Settings.AskAssistant.TimeoutSeconds();
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears `heard`
@@ -39,7 +40,7 @@ public sealed partial class AskController
 
     void Ask(int id, ScriptContext script, ChatPlan plan, string? pickedChat) =>
         runner.Ask(new(chats.Assistant, AskPrompt.User(sentHeard, script, plan.IncludeEarlier ? memory.Exchanges : [], pickedChat, sentRequest),
-            host.Settings.AskModel, plan, AskPrompt.Rules), e => Answered(e, id));
+            host.Settings.AskModel, plan, AskPrompt.RulesFor(host.Settings.AskMode, host.Settings.AskInstructions)), e => Answered(e, id));
 
     void Answered(ClaudeEvent e, int id)
     {
@@ -47,8 +48,16 @@ public sealed partial class AskController
         if (e is ClaudeEvent.Session s && answer.IsCurrent(id) && thisCall) chats.Reported(s.Id);
         var outcome = answer.Take(e, id, chats.Assistant);
         if (outcome.Kind == AskOutcomeKind.Ignore) return;
-        if (thisCall) memory.Record(askedQuestion, outcome, askedHeard);
-        if (thisCall && outcome.Kind is AskOutcomeKind.Done or AskOutcomeKind.CutOff) chats.Finished(outcome);
+        if (thisCall)
+        {
+            memory.Record(askedQuestion, outcome, askedHeard);
+            history.Record(question, outcome);
+        }
+        if (outcome.Kind is AskOutcomeKind.Done or AskOutcomeKind.CutOff)
+        {
+            if (thisCall) chats.Finished(outcome);
+            recorded = true;
+        }
         if (answer.StoppedToolCall) runner.Cancel();   // so it does not loop on tokens
         Event(outcome.Kind switch
         {

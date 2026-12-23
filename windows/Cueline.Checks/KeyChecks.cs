@@ -120,7 +120,7 @@ static class KeyChecks
 
         Check("actions keep the Mac's stored names and order", () =>
         {
-            Equal(new[] { "toggle", "back", "forward", "slower", "faster", "showHide", "ask" }, KeyActions.All.Select(KeyActions.Name).ToArray());
+            Equal(new[] { "toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history" }, KeyActions.All.Select(KeyActions.Name).ToArray());
             Equal(KeyAction.ShowHide, KeyActions.Parse("showHide"));
             Expect(KeyActions.Parse("mystery") is null);
         });

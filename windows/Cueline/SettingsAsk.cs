@@ -56,6 +56,7 @@ sealed partial class SettingsWindow
         var s = app.Settings;
         (s.AskHearing == Hearing.Caller ? hearCaller : hearBoth).Checked = true;
         (s.AskModel == ClaudeLaunch.Smarter ? answerSmarter : answerFaster).Checked = true;
+        SyncMode();
         SyncChats();
     }
 

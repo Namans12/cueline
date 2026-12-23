@@ -43,7 +43,7 @@ static partial class SelfCheck
     }
 
     /// <summary>`Cueline.exe --settings-snapshot file.png`: draws the Settings window's pages (never shown) into file.png,
-    /// file.ask.png and file.plugins.png, with the stored settings, which are never written.</summary>
+    /// file.keys.png, file.ask.png, file.chats.png and file.plugins.png, with the stored settings, which are never written.</summary>
     public static int SettingsSnapshot(string file)
     {
         var parts = PresenterParts.Default with { HotKeys = _ => new NoHotKeys() };
@@ -51,7 +51,7 @@ static partial class SelfCheck
         using var w = new SettingsWindow(app) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-32000, -32000) };
         w.Show();   // off every screen and not activated, so its controls exist to be drawn
         var lines = new List<string>();
-        foreach (var (page, part) in new[] { (SettingsWindow.StripPage, ""), (SettingsWindow.AskPage, ".ask"), (SettingsWindow.PluginsPage, ".plugins") })
+        foreach (var (page, part) in new[] { (SettingsWindow.StripPage, ""), (SettingsWindow.KeysPage, ".keys"), (SettingsWindow.AskPage, ".ask"), (SettingsWindow.ChatsPage, ".chats"), (SettingsWindow.PluginsPage, ".plugins") })
         {
             w.ShowPage(page);
             Application.DoEvents();

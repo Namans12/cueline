@@ -22,13 +22,18 @@ public sealed partial class AskController
             playback.End();
             request = null;
             reusesHeard = false;
+            LiveCard();
             EndAnswer();
             ticker?.Dispose();
             ticker = null;
         }
         else
         {
-            if (flow.State is AskState.Listening) EndAnswer();
+            if (flow.State is AskState.Listening)
+            {
+                EndAnswer();
+                LiveCard();
+            }
             ticker ??= host.After(1, Tick);
         }
         Render();

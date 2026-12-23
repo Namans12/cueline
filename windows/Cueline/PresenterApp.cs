@@ -140,6 +140,9 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
             case KeyAction.Ask:
                 ask.Press();
                 break;
+            case KeyAction.History:
+                ask.HistoryKey();
+                break;
             default:
                 Send(KeyActions.Name(a));
                 break;

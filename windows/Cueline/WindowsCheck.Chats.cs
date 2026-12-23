@@ -18,7 +18,12 @@ static partial class WindowsCheck
         void Is(string name, string value, bool ok) => items.Add(new("chats: " + name, value, ok));
         using var w = new SettingsWindow(s.App) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-32000, -32000) };
         w.Show();
-        w.ShowPage(SettingsWindow.AskPage);
+        w.ShowPage(SettingsWindow.ChatsPage);
+        var own = All<TextBox>(w).First(t => !t.ReadOnly);
+        own.Text = "Be kind.\r\nAnd short.";
+        await Pump(700);
+        All<ComboBox>(w).First(c => c.Items.Contains("Interview")).SelectedIndex = 3;
+        Is("the mode and my instructions are kept", $"{s.App.Settings.AskMode}, {s.App.Settings.AskInstructions.Length} characters", s.App.Settings is { AskMode: AskMode.Interview, AskInstructions: "Be kind.\nAnd short." });
         ComboBox With(string text) => All<ComboBox>(w).First(c => c.Items.Cast<object>().Any(i => i.ToString() == text));
         var assistant = With("Codex (ChatGPT)");
         var place = With("The chat itself");

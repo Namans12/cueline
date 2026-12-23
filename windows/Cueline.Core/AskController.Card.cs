@@ -9,8 +9,7 @@ public sealed partial class AskController
         {
             AskState.Listening => new { state = "listening", note },
             AskState.Thinking => new { state = "thinking" },
-            AskState.Answer when pluginCard is not null => new { state = "answer", question = "", answer = pluginCard },
-            AskState.Answer => new { state = "answer", question, answer = answer.Shown },
+            AskState.Answer => AnswerCard(),
             AskState.Error e => new { state = "error", note = e.Message },
             _ => new { state = "idle" },
         };
@@ -18,5 +17,18 @@ public sealed partial class AskController
         if (js == lastShown) return;
         lastShown = js;
         host.Send("ask", card);
+    }
+
+    /// <summary>A plugin card, an old answer chosen by paging, or the live answer. A whole answer and an old one say where
+    /// they are in the history, so the page can draw the pager.</summary>
+    Dictionary<string, object> AnswerCard()
+    {
+        var card = new Dictionary<string, object> { ["state"] = "answer" };
+        var at = history.Viewing ?? history.Count - 1;
+        var shown = history.Shown ?? new(question, answer.Shown);
+        card["question"] = pluginCard is null ? shown.Question : "";
+        card["answer"] = pluginCard ?? shown.Answer;
+        if (pluginCard is null && (history.Viewing is not null || recorded) && history.Count > 0) card["history"] = new { index = at, count = history.Count };
+        return card;
     }
 }

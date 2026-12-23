@@ -48,6 +48,8 @@ public sealed partial class PresenterApp : IAskHost
             case AskClick.HearSwitch: ask.HearSwitch(); break;
             case AskClick.Cancel: ask.Cancel(); break;
             case AskClick.Close: ask.Close(); break;
+            case AskClick.Older: ask.PageHistory(-1); break;
+            case AskClick.Newer: ask.PageHistory(1); break;
         }
     }
 

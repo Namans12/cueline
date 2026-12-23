@@ -19,6 +19,7 @@ AskFlowChecks.Run();
 AskSessionChecks.Run();
 AskTextChecks.Run();
 AskPresetChecks.Run();
+AskModeChecks.Run();
 ClaudeChecks.Run();
 AssistantChecks.Run();
 ChatChecks.Run();

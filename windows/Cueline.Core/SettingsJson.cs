@@ -36,6 +36,8 @@ public static class SettingsJson
             s.SpeechLocale = Str(r, "speechLocale");
             if (Hearings.Parse(Str(r, "askHearing")) is { } hearing) s.AskHearing = hearing;
             if (Str(r, "askModel") is { } model) s.AskModel = model;
+            if (AskModes.Parse(Str(r, "askMode")) is { } mode) s.AskMode = mode;
+            if (Str(r, "askInstructions") is { } own) s.AskInstructions = own;
             if (Assistants.Parse(Str(r, "askAssistant")) is { } assistant) s.AskAssistant = assistant;
             s.AskSaveChats = Get(r, "askSaveChats", JsonValueKind.True) is not null;
             s.AskChatInPlace = Get(r, "askChatInPlace", JsonValueKind.True) is not null;
@@ -71,6 +73,8 @@ public static class SettingsJson
             if (s.SpeechLocale is not null) w.WriteString("speechLocale", s.SpeechLocale);
             w.WriteString("askHearing", s.AskHearing.Name());
             w.WriteString("askModel", s.AskModel);
+            w.WriteString("askMode", s.AskMode.Name());
+            w.WriteString("askInstructions", s.AskInstructions);
             w.WriteString("askAssistant", s.AskAssistant.Name());
             w.WriteBoolean("askSaveChats", s.AskSaveChats);
             w.WriteBoolean("askChatInPlace", s.AskChatInPlace);

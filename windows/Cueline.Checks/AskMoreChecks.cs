@@ -37,6 +37,105 @@ static partial class AskMoreChecks
     public static void Run()
     {
         Chips();
+        History();
+    }
+
+    static void History()
+    {
+        static bool Shows(World w, string answer, string? history) =>
+            w.Card.Contains($"\"answer\":\"{answer}\"") && (history is null ? !w.Card.Contains("history") : w.Card.Contains($"\"history\":{{{history}}}"));
+
+        Check("paging goes back through this call's answers and sends nothing", () =>
+        {
+            var (w, c) = New();
+            Ask(w, c, "first one here", "One.");
+            Expect(Shows(w, "One.", "\"index\":0,\"count\":1"), w.Card);
+            Ask(w, c, "second one here", "Two.");
+            Expect(Shows(w, "Two.", "\"index\":1,\"count\":2"), w.Card);
+            var sent = Count(w, "claude haiku");
+            c.PageHistory(-1);
+            Expect(Shows(w, "One.", "\"index\":0,\"count\":2") && w.Card.Contains("first one here"), w.Card);
+            c.PageHistory(-1);
+            c.PageHistory(1);
+            Expect(Shows(w, "Two.", "\"index\":1,\"count\":2"), w.Card);
+            Equal(sent, Count(w, "claude haiku"));
+            c.PageHistory(-1);
+            Ask(w, c, "third one here", "Three.");
+            Expect(Shows(w, "Three.", "\"index\":2,\"count\":3"), "a new answer shows, not the one paged to: " + w.Card);
+            Expect(w.Prompt.Split("Q: ").Length == 3, "paging remembers nothing twice");
+        });
+
+        Check("an answer still arriving has no pager and is not paged away", () =>
+        {
+            var (w, c) = New();
+            Ask(w, c, "first one here", "One.");
+            Ask(w, c, "second one here", "Two.");
+            c.Close();
+            c.HistoryKey();
+            c.Request(AskPreset.Sumup);   // from a card the key opened
+            c.Context(Lines);
+            w.Answer!(new ClaudeEvent.Text("Three"));
+            Expect(Shows(w, "Three", null), w.Card);
+            c.PageHistory(-1);
+            c.HistoryKey();
+            Expect(Shows(w, "Three", null), w.Card);
+        });
+
+        Check("the Show last answer key opens the newest answer, then steps older", () =>
+        {
+            var (w, c) = New();
+            c.HistoryKey();
+            Expect(c.State is AskState.Idle, "nothing to show yet");
+            Ask(w, c, "first one here", "One.");
+            Ask(w, c, "second one here", "Two.");
+            c.Close();
+            c.Position("steady", true);
+            w.Log.Clear();
+            c.HistoryKey();
+            Expect(Shows(w, "Two.", "\"index\":1,\"count\":2") && w.Log[0] == "pause", w.Card);
+            c.HistoryKey();
+            Expect(Shows(w, "One.", "\"index\":0,\"count\":2"), w.Card);
+            c.ShowCard("From Claude");
+            Expect(Shows(w, "From Claude", null), w.Card);
+            c.PageHistory(-1);
+            Expect(Shows(w, "From Claude", null), "a plugin card does not page");
+            c.HistoryKey();
+            Expect(Shows(w, "Two.", "\"index\":1,\"count\":2"), w.Card);
+            c.Close();
+            Expect(w.Log.Contains("resume"));
+            c.Press();
+            c.HistoryKey();
+            Expect(c.State is AskState.Listening);
+        });
+
+        Check("a new script forgets the answers; a card paged to stays as a plain card", () =>
+        {
+            var (w, c) = New();
+            Ask(w, c, "first one here", "One.");
+            Ask(w, c, "second one here", "Two.");
+            c.PageHistory(-1);
+            c.ScriptLoaded();
+            Expect(Shows(w, "One.", null) && w.Card.Contains("\"question\":\"\""), w.Card);
+            c.Close();
+            c.HistoryKey();
+            Expect(c.State is AskState.Idle);
+            // An answer that was on its way when the script was loaded is shown, but belongs to no history.
+            c.Press();
+            w.Hear(Speaker.Them, "third one here");
+            c.Press();
+            c.ScriptLoaded();
+            Reply(w, c, "Three.");
+            Expect(Shows(w, "Three.", null), w.Card);
+        });
+
+        Check("the mode and instructions go with each Ask", () =>
+        {
+            var (w, c) = New();
+            w.Settings.AskMode = AskMode.Support;
+            w.Settings.AskInstructions = "Be kind.";
+            Ask(w, c, "first one here", "One.");
+            Expect(w.Asked!.Rules.Contains("Mode: Support.") && w.Asked.Rules.Contains("instructions: Be kind."));
+        });
     }
 
     static void Chips()

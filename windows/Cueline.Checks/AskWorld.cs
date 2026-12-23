@@ -55,7 +55,7 @@ sealed class World : IAskHost, IAskEars, IAskRunner
 
     void IAskRunner.Ask(AssistantAsk ask, Action<ClaudeEvent> events)
     {
-        Expect(ask.Rules == AskPrompt.Rules);
+        Expect(ask.Rules == AskPrompt.RulesFor(Settings.AskMode, Settings.AskInstructions));
         (Prompt, Model, Answer, Asked) = (ask.User, ask.Model, events, ask);
         Log.Add("claude " + ask.Model);
     }

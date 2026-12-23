@@ -51,8 +51,8 @@ static class BridgeChecks
             Equal(0.5, r.GetProperty("opacity").GetDouble());
             Equal(0.9, r.GetProperty("paperOpacity").GetDouble());
             Equal(140, r.GetProperty("defaultWpm").GetInt32());
-            // Only what Windows can do yet: `history` and `typing` would show controls that do nothing.
-            Equal("""{"available":true,"hearing":"callerAndMe","presets":true}""", r.GetProperty("ask").GetRawText());
+            // Only what Windows can do yet: `typing` would show controls that do nothing.
+            Equal("""{"available":true,"hearing":"callerAndMe","presets":true,"history":true}""", r.GetProperty("ask").GetRawText());
         });
     }
 }

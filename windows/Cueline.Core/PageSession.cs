@@ -46,7 +46,7 @@ public abstract record PageCommand
     public sealed record GiveUp(string Reason) : PageCommand;
 }
 
-public enum AskClick { Press, HearSwitch, Cancel, Close }
+public enum AskClick { Press, HearSwitch, Cancel, Close, Older, Newer }
 
 /// <summary>
 /// The app's side of the page's life: the message handling, start-up order and restarts of AppDelegate.swift
@@ -188,6 +188,10 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 return [new PageCommand.Ask(AskClick.Cancel)];
             case "askClose":
                 return [new PageCommand.Ask(AskClick.Close)];
+            case "askOlder":
+                return [new PageCommand.Ask(AskClick.Older)];
+            case "askNewer":
+                return [new PageCommand.Ask(AskClick.Newer)];
             case "askPreset":
                 return AskPresets.Parse(Str(m, "preset")) is { } chip ? [new PageCommand.AskFor(chip)] : [];
             case "askContext":

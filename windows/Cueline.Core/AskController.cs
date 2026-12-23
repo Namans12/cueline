@@ -69,6 +69,7 @@ public sealed partial class AskController
     {
         if (flow.State is AskState.Listening or AskState.Thinking) return PluginTool.Busy;
         EndAnswer();   // an answer still streaming in must not write over it
+        LiveCard();
         pluginCard = text;
         Event(new AskEvent.Show());
         return null;
@@ -95,12 +96,17 @@ public sealed partial class AskController
     /// <summary>Another script was loaded: a new call, so the earlier exchanges are forgotten.</summary>
     public void ScriptLoaded()
     {
+        // A card the presenter paged to keeps the answer it shows, as a plain card: it belongs to the old call.
+        if (flow.State is AskState.Answer && pluginCard is null && history.Shown is { } old) pluginCard = old.Answer;
         call++;   // an Ask still running keeps its card, but its answer is not part of the new call
         memory.Clear();
         heard = new AskTranscript();   // nothing of the old call is left to work from
         lastHeard = "";
         request = null;
+        history.Clear();
+        recorded = false;
         chats.Reset();
+        Render();
     }
 
     /// <summary>The page's web process died, or the page started again: Ask goes back to idle with everything stopped,

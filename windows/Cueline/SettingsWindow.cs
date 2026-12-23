@@ -7,8 +7,8 @@ namespace Cueline;
 
 /// <summary>
 /// The Settings window, titled "Cueline" (SettingsWindow.swift): the control panel. Everything the tray menu offers
-/// is here too, on three pages: Strip (Script, Playback, Speech, Look and Keys), Ask (Ask and Chats) and Plugins, built in
-/// SettingsSections.cs, SettingsKeys.cs, SettingsAsk.cs, SettingsChats.cs and SettingsPlugin.cs. It reads and changes
+/// is here too, on five pages: Strip (Script, Playback, Look and Speech), Keys, Ask, Chats and Plugins, each built in its own
+/// Settings*.cs. It reads and changes
 /// everything through PresenterApp and follows it through Changed, so it stays in step with the strip, the keys, the tray and the pill.
 /// A normal window that takes focus (the key recorder needs it), hidden from screen capture, never in the taskbar.
 /// While Cueline is in front it sits above the strip; when another app comes to the front it drops below that app
@@ -17,11 +17,10 @@ namespace Cueline;
 sealed partial class SettingsWindow : Form, ISettingsWindow
 {
     readonly PresenterApp app;
-    /// <summary>Pages of up to two columns, so the window fits a laptop screen at 250%: Strip (Script, Playback and
-    /// Speech, then Look and Keys), Ask (Ask, then Chats) and Plugins. Rows go into `grid`, the column being built.</summary>
-    internal const int StripPage = 0, AskPage = 1, PluginsPage = 2;
-    readonly TableLayoutPanel[] pages = [Page(), Page(), Page()];
-    readonly RadioButton[] tabs = [Tab("Strip"), Tab("Ask"), Tab("Plugins")];
+    /// <summary>Pages of up to two columns, so the window fits a laptop screen at 250%. Rows go into `grid`, the column being built.</summary>
+    internal const int StripPage = 0, KeysPage = 1, AskPage = 2, ChatsPage = 3, PluginsPage = 4;
+    readonly TableLayoutPanel[] pages = [Page(), Page(), Page(), Page(), Page()];
+    readonly RadioButton[] tabs = [Tab("Strip"), Tab("Keys"), Tab("Ask"), Tab("Chats"), Tab("Plugins")];
     TableLayoutPanel grid = Column();
     readonly ToolTip tips = new();
     bool placed;
@@ -50,21 +49,24 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
 
         BuildScript();
         BuildPlayback();
-        BuildSpeech();
         NextColumn(StripPage, 0);
         BuildLook();
-        BuildKeys();
+        BuildSpeech();
         NextColumn(StripPage, 1);
+        BuildKeys();
+        NextColumn(KeysPage, 0);
         BuildAsk();
         NextColumn(AskPage, 0);
-        BuildChats();
+        BuildMode();
         NextColumn(AskPage, 1);
+        BuildChats();
+        NextColumn(ChatsPage, 0);
         BuildPlugin();
         NextColumn(PluginsPage, 0);
         var row = Line(tabs);
         row.Margin = new Padding(14, 12, 0, 0);
         tabs[StripPage].Checked = true;
-        pages[AskPage].Visible = pages[PluginsPage].Visible = false;
+        foreach (var p in pages[1..]) p.Visible = false;
         BoldTab();
         foreach (var t in tabs) t.CheckedChanged += (_, _) => { if (t.Checked) ShowPage(Array.IndexOf(tabs, t)); };
         var all = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.TopDown, WrapContents = false, Location = Point.Empty };
@@ -90,7 +92,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
     /// <summary>The ones at the top work as one choice: click, or the arrow keys.</summary>
     static RadioButton Tab(string title) => new()
     {
-        Text = title, Appearance = Appearance.Button, AutoSize = true, MinimumSize = new Size(90, 0), Margin = new Padding(0, 0, 6, 0),
+        Text = title, Appearance = Appearance.Button, AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(0, 0, 6, 0),
         TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(8, 2, 8, 2), AccessibleRole = AccessibleRole.PageTab, UseMnemonic = false,
     };
 
@@ -248,6 +250,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
     void ISettingsWindow.Close()
     {
         StopRecording();
+        SaveInstructions();
         StopCheck();
         Hide();
     }
@@ -264,6 +267,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         if (e.CloseReason is CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown) { base.OnFormClosing(e); return; }
         e.Cancel = true;   // kept for next time, in step all along
         StopRecording();
+        SaveInstructions();
         StopCheck();
         app.SettingsClosed();   // focus back to the app that was in front, while this window still has it
         Hide();
@@ -309,6 +313,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         {
             app.Changed -= OnChanged;
             tips.Dispose();
+            saveSoon.Dispose();
             recentMenu.Dispose();
         }
         base.Dispose(disposing);

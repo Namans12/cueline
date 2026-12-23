@@ -106,6 +106,13 @@ static partial class WindowsCheck
         await Step("its card has the chip's name", () => { who.Answer!(new ClaudeEvent.Text("That is right.")); who.Answer(new ClaudeEvent.Done()); return Task.CompletedTask; }, c => c.Contains("Fact check") && c.Contains("That is right."), () => true);
         who.Answer = null;
         await Step("a chip on the answer card asks again without listening", () => Chip("sumup"), c => c.StartsWith("thinking"), () => !who.Listening && who.Answer is not null && who.Prompt.Contains(AskPreset.Sumup.Instruction()) && who.Prompt.Contains("That is right."));
+        await Step("its answer shows where it is among the call's answers", () => { who.Answer!(new ClaudeEvent.Text("1. A price.")); who.Answer(new ClaudeEvent.Done()); return Task.CompletedTask; }, c => c.Contains("3/3"), () => true);
+        await Step("the slower key pages to an older answer, with no chips, and the pace stays", () => { s.App.Perform(KeyAction.Slower); return Task.CompletedTask; },
+            c => c.Contains("2/3") && c.Contains("That is right.") && !c.Contains("Sum up"), () => s.App.Settings.Factor == 1);
+        await Step("so does the pager's arrow", () => Click("askOlder"), c => c.Contains("1/3") && c.Contains("It ships in June."), () => true);
+        await Step("the x closes it", () => Click("askClose"), c => c == "none", Playing);
+        await Step("the Show last answer key opens the newest", () => { s.App.Perform(KeyAction.History); return Task.CompletedTask; }, c => c.Contains("3/3") && c.Contains("A price."), () => !Playing());
+        await Step("a new Ask from there listens", () => { s.App.Perform(KeyAction.Ask); return Task.CompletedTask; }, c => c.StartsWith("listening"), () => who.Listening);
         await Step("and Cancel gives the strip back", () => Click("askCancel"), c => c == "none", Playing);
 
         await Click("ask");

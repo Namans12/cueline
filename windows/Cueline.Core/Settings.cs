@@ -27,6 +27,9 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>Who Ask listens to, and which model answers: "haiku" (Faster) or "sonnet" (Smarter), whichever assistant it is.</summary>
     public Hearing AskHearing { get; set; } = Hearing.CallerAndMe;
     public string AskModel { get; set; } = ClaudeLaunch.Faster;
+    /// <summary>The kind of call, and the presenter's own words, sent with every Ask.</summary>
+    public AskMode AskMode { get; set; }
+    public string AskInstructions { get; set; } = "";
     /// <summary>Whose command line answers Ask.</summary>
     public Assistant AskAssistant { get; set; } = Assistant.Claude;
     /// <summary>Keep each call as a chat of the assistant's, and continue a picked chat itself, not in a copy.</summary>
@@ -54,7 +57,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     {
         [KeyAction.Toggle] = "ctrl+alt+space", [KeyAction.Back] = "ctrl+alt+up", [KeyAction.Forward] = "ctrl+alt+down",
         [KeyAction.Slower] = "ctrl+alt+left", [KeyAction.Faster] = "ctrl+alt+right", [KeyAction.ShowHide] = "ctrl+alt+h",
-        [KeyAction.Ask] = "ctrl+alt+a",
+        [KeyAction.Ask] = "ctrl+alt+a", [KeyAction.History] = "ctrl+alt+r",
     };
 
     /// <summary>Settings from the file's text, field by field, with the clamps applied. Never throws: a broken
@@ -75,6 +78,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         s.DefaultWpm = Math.Clamp(s.DefaultWpm, WpmMin, WpmMax);
         if (!Themes.Contains(s.Theme)) s.Theme = "paper";
         if (s.AskModel != ClaudeLaunch.Smarter) s.AskModel = ClaudeLaunch.Faster;
+        s.AskInstructions = Cut.Head(s.AskInstructions, AskPrompt.CustomLimit);
         return s;
     }
 
@@ -117,7 +121,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public Dictionary<string, object> PageConfig() => new()
     {
         ["theme"] = Theme, ["textSize"] = TextSize, ["opacity"] = Opacity, ["paperOpacity"] = PaperOpacity, ["defaultWpm"] = DefaultWpm,
-        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name(), ["presets"] = true },
+        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name(), ["presets"] = true, ["history"] = true },
     };
 
     public PresenterSettings Clone()
@@ -134,7 +138,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions &&
         AskAssistant == o.AskAssistant && AskSaveChats == o.AskSaveChats && AskChatInPlace == o.AskChatInPlace &&
         AskChats.Count == o.AskChats.Count && AskChats.All(c => o.AskChats.GetValueOrDefault(c.Key) == c.Value) &&
         (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
