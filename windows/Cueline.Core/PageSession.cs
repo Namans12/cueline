@@ -35,6 +35,8 @@ public abstract record PageCommand
     public sealed record ReadDrop(string? Name) : PageCommand;
     /// <summary>A click on one of Ask's pills or cards.</summary>
     public sealed record Ask(AskClick Click) : PageCommand;
+    /// <summary>A chip on the Ask card.</summary>
+    public sealed record AskFor(AskPreset Preset) : PageCommand;
     /// <summary>The script lines around the current one, which Ask asked for.</summary>
     public sealed record AskContext(ScriptContext Script) : PageCommand;
     public sealed record Log(string Text) : PageCommand;
@@ -186,6 +188,8 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 return [new PageCommand.Ask(AskClick.Cancel)];
             case "askClose":
                 return [new PageCommand.Ask(AskClick.Close)];
+            case "askPreset":
+                return AskPresets.Parse(Str(m, "preset")) is { } chip ? [new PageCommand.AskFor(chip)] : [];
             case "askContext":
                 return [new PageCommand.AskContext(Context(m))];
             case "log":

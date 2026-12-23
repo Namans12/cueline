@@ -71,6 +71,9 @@ public sealed partial class PresenterApp
                 case PageCommand.Ask a:
                     AskClicked(a.Click);
                     break;
+                case PageCommand.AskFor f:
+                    ask.Request(f.Preset);
+                    break;
                 case PageCommand.AskContext x:
                     ask.Context(x.Script);
                     break;

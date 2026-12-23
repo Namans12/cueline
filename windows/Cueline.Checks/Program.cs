@@ -18,11 +18,13 @@ WindowChecks.Run();
 AskFlowChecks.Run();
 AskSessionChecks.Run();
 AskTextChecks.Run();
+AskPresetChecks.Run();
 ClaudeChecks.Run();
 AssistantChecks.Run();
 ChatChecks.Run();
 ChatListChecks.Run();
 AskControllerChecks.Run();
+AskMoreChecks.Run();
 PluginChecks.Run();
 
 return Checks.Summary();

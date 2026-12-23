@@ -165,26 +165,62 @@ public static partial class ToolCallText
     }
 }
 
-/// <summary>One earlier question of this call and its answer, as the answer card showed them.</summary>
-public sealed record AskExchange(string Question, string Answer);
+/// <summary>One earlier question of this call and its answer, as the answer card showed them. `Heard`: what was heard for
+/// that Ask; empty when it reused earlier words, or when AskMemory dropped it to stay under its cap.</summary>
+public sealed record AskExchange(string Question, string Answer, string Heard = "");
 
 /// <summary>The questions and answers of this call, so a follow-up Ask can be understood. Kept only in memory: the last
-/// 5 answered exchanges. A failed, cancelled or nothing-heard Ask adds nothing.</summary>
+/// 5 answered exchanges, with the words heard for them. A failed, cancelled or nothing-heard Ask adds nothing. The heard
+/// words are kept up to 8,000 characters in all, so a long call cannot grow a prompt without end.</summary>
 public sealed class AskMemory
 {
-    public const int Limit = 5;
+    public const int Limit = 5, HeardLimit = 8_000;
     readonly List<AskExchange> exchanges = [];
     public IReadOnlyList<AskExchange> Exchanges => exchanges;
 
-    public void Record(string question, AskOutcome outcome)
+    /// <summary>`heard`: nothing when the Ask reused words an earlier exchange already holds.</summary>
+    public void Record(string question, AskOutcome outcome, string heard = "")
     {
         if (outcome.Kind is not (AskOutcomeKind.Done or AskOutcomeKind.CutOff)) return;
-        exchanges.Add(new AskExchange(question, outcome.Text));
+        exchanges.Add(new AskExchange(question, outcome.Text, heard));
         if (exchanges.Count > Limit) exchanges.RemoveAt(0);
+        TrimHeard();
     }
 
     /// <summary>Another script was loaded: a new call.</summary>
     public void Clear() => exchanges.Clear();
+
+    /// <summary>The oldest words go first, cut from their start; questions and answers stay.</summary>
+    void TrimHeard()
+    {
+        var excess = exchanges.Sum(e => e.Heard.Length) - HeardLimit;
+        for (var i = 0; excess > 0 && i < exchanges.Count; i++)
+        {
+            var h = exchanges[i].Heard;
+            exchanges[i] = exchanges[i] with { Heard = Cut.Tail(h, h.Length - excess) };
+            excess -= Math.Min(h.Length, excess);
+        }
+    }
+}
+
+/// <summary>Cuts text to a length without leaving half of a two-part character (an emoji) at the cut.</summary>
+public static class Cut
+{
+    /// <summary>The last `length` characters at most.</summary>
+    public static string Tail(string text, int length)
+    {
+        var from = text.Length - Math.Clamp(length, 0, text.Length);
+        if (from > 0 && from < text.Length && char.IsLowSurrogate(text[from])) from++;
+        return text[from..];
+    }
+
+    /// <summary>The first `length` characters at most.</summary>
+    public static string Head(string text, int length)
+    {
+        var to = Math.Clamp(length, 0, text.Length);
+        if (to > 0 && to < text.Length && char.IsHighSurrogate(text[to - 1])) to--;
+        return text[..to];
+    }
 }
 
 /// <summary>The question shown on the answer card: the caller's last line of what was sent, else its last line.</summary>

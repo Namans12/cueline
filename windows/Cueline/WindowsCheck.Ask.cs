@@ -93,6 +93,21 @@ static partial class WindowsCheck
         await Step("the key does what the pill does", () => { s.App.Perform(KeyAction.Ask); return Task.CompletedTask; }, c => c.StartsWith("listening"), () => who.Listening);
         await Step("Cancel throws it away, and the strip plays on", () => Click("askCancel"), c => c == "none", () => !who.Listening && Playing());
 
+        // The one-tap chips. Script is a page's own click, as a tap on the strip is.
+        await Click("ask");
+        await Until(() => who.Listening, 3000);
+        who.Hear("our price is five dollars");
+        await Pump(200);
+        const string Row = "JSON.stringify([...document.querySelectorAll('.chip')].map(e=>{const r=e.getBoundingClientRect(),c=document.querySelector('.askcard').getBoundingClientRect();return [e.innerText,r.left>=c.left-1&&r.right<=c.right+1&&r.bottom<=c.bottom+1&&r.height>0]}))";
+        var chips = System.Text.Json.JsonSerializer.Deserialize<string>(await Page(s, Row)) ?? "";
+        items.Add(new("ask: the four chips show, and fit on the card", chips, chips == """[["What should I say?",true],["Follow-ups",true],["Fact check",true],["Sum up",true]]"""));
+        Task Chip(string id) => Page(s, $"(()=>{{const r=document.querySelector('[data-preset={id}]').getBoundingClientRect();presenter.clickAt(r.x+r.width/2,r.y+r.height/2)}})()");
+        await Step("a chip while listening sends at once", () => Chip("check"), c => c.StartsWith("thinking"), () => !who.Listening && who.Answer is not null && who.Prompt.Contains(AskPreset.Check.Instruction()));
+        await Step("its card has the chip's name", () => { who.Answer!(new ClaudeEvent.Text("That is right.")); who.Answer(new ClaudeEvent.Done()); return Task.CompletedTask; }, c => c.Contains("Fact check") && c.Contains("That is right."), () => true);
+        who.Answer = null;
+        await Step("a chip on the answer card asks again without listening", () => Chip("sumup"), c => c.StartsWith("thinking"), () => !who.Listening && who.Answer is not null && who.Prompt.Contains(AskPreset.Sumup.Instruction()) && who.Prompt.Contains("That is right."));
+        await Step("and Cancel gives the strip back", () => Click("askCancel"), c => c == "none", Playing);
+
         await Click("ask");
         await Until(() => who.Listening && !Playing(), 3000);
         s.Kill(CoreWebView2ProcessKind.Renderer);

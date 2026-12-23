@@ -26,6 +26,9 @@ public abstract record AskEvent
     /// <summary>A card from the plugin.</summary>
     public sealed record Show : AskEvent;
     public sealed record PageRestarted : AskEvent;
+    /// <summary>A chip: while listening, stop and send now; on an answer or error card, send a new Ask without listening.
+    /// `Earlier`: this call has something to work from besides this listen's words.</summary>
+    public sealed record Requested(double At, bool Earlier) : AskEvent;
 }
 
 public abstract record AskEffect
@@ -41,12 +44,13 @@ public abstract record AskEffect
 
 /// <summary>
 /// The Ask state machine (AskFlow.swift): pure, so every rule is checked. The app feeds it events and carries out the
-/// effects. A press is decided when the key comes up, so a hold of 0.8 s or more can cancel instead. The Mac's events
-/// for chips, typed questions, screen pictures and keep listening are not here yet.
+/// effects. A press is decided when the key comes up, so a hold of 0.8 s or more can cancel instead.
 /// </summary>
 public sealed class AskFlow
 {
     public const double HoldToCancel = 0.8, ListenLimit = 60, CallNoteAfter = 10;
+    /// <summary>The error card when a chip is tapped and there is nothing to work from.</summary>
+    public const string NothingHeardYet = "Nothing heard yet. Press Ask and let the caller speak first.";
 
     public AskState State { get; private set; } = new AskState.Idle();
     /// <summary>Seconds a question may take: the chosen assistant's.</summary>
@@ -96,6 +100,8 @@ public sealed class AskFlow
                 var idle = State is AskState.Idle;
                 State = new AskState.Answer();
                 return idle ? [new AskEffect.PausePlayback()] : [];
+            case AskEvent.Requested r:
+                return Requested(r.At, r.Earlier);
             case AskEvent.PageRestarted:
                 return Cancel([]);
             default:
@@ -139,6 +145,30 @@ public sealed class AskFlow
         }
         State = new AskState.Thinking(t);
         return [new AskEffect.StopListening(), new AskEffect.Send()];
+    }
+
+    /// <summary>A chip needs something to work from: words from this listen, or `earlier`. With neither an error card says
+    /// so (playback stays held, as for any card). While thinking or idle it does nothing.</summary>
+    AskEffect[] Requested(double t, bool earlier)
+    {
+        switch (State)
+        {
+            case AskState.Listening when !sendable && !earlier:
+                State = new AskState.Error(NothingHeardYet);
+                return [new AskEffect.StopListening()];
+            case AskState.Listening:
+                State = new AskState.Thinking(t);
+                return [new AskEffect.StopListening(), new AskEffect.Send()];
+            case AskState.Answer or AskState.Error when !earlier:
+                State = new AskState.Error(NothingHeardYet);
+                return [];
+            case AskState.Answer or AskState.Error:
+                // An answer may still be streaming: it stops first, so two assistants never write to one chat at once.
+                State = new AskState.Thinking(t);
+                return [new AskEffect.CancelAnswer(), new AskEffect.Send()];
+            default:
+                return [];
+        }
     }
 
     AskEffect[] Cancel(AskEffect[] resume)

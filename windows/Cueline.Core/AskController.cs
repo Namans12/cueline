@@ -1,53 +1,11 @@
 namespace Cueline.Core;
 
-/// <summary>What Ask needs from the app: the strip's page, the voice mode, the settings and a clock.</summary>
-public interface IAskHost
-{
-    void Send(string fn, params object?[] args);
-    void SetStatus(string text, double? clearAfter);
-    /// <summary>Pause and resume the strip through the page's pause and play, never its toggle.</summary>
-    void Pause();
-    void Resume();
-    /// <summary>The page started again while Ask held the strip paused: it must come back as it was before.</summary>
-    void EndedByRestart(AskRunningMode was);
-    PresenterSettings Settings { get; }
-    void Apply(PresenterSettings s);
-    /// <summary>Seconds on a steady clock.</summary>
-    double Now { get; }
-    /// <summary>Reads a picked Claude chat's recent conversation, off the UI thread, and gives it to `then` on it; null when
-    /// there is none.</summary>
-    void ReadChat(string id, Action<string?> then);
-    /// <summary>The call's chat (AskController.CallChat) is another one, or none.</summary>
-    void ChatChanged();
-    /// <summary>Runs `action` once after `seconds`, on the same thread; disposing it first stops that.</summary>
-    IDisposable After(double seconds, Action action);
-}
-
-/// <summary>What hears the call. Everything is called and raised on the UI thread.</summary>
-public interface IAskEars
-{
-    event Action<AskTranscript>? Updated;
-    event Action<string>? Noted;
-    void Start(Hearing hearing);
-    /// <summary>The caller icon closes the microphone at once and forgets what it heard.</summary>
-    void SetHearing(Hearing hearing);
-    /// <summary>Stops listening and gives what was heard, which never changes afterwards.</summary>
-    AskTranscript Stop();
-}
-
-/// <summary>Runs the user's own assistant. `events` is called on the UI thread, and never after Cancel.</summary>
-public interface IAskRunner
-{
-    void Ask(AssistantAsk ask, Action<ClaudeEvent> events);
-    void Cancel();
-}
-
 /// <summary>
 /// Ask during a call (AskController.swift and its parts): carries out what AskFlow decides. It listens, sends the words
 /// heard and the script lines around the presenter's place to the user's own assistant, and streams the answer onto
 /// the strip. The strip pauses while Ask listens and while a card shows, and resumes only if it ran.
 /// </summary>
-public sealed class AskController
+public sealed partial class AskController
 {
     readonly IAskHost host;
     readonly IAskEars ears;
@@ -64,6 +22,11 @@ public sealed class AskController
     string note = "", question = "", sentHeard = "", lastShown = "";
     string? pluginCard;                  // the text of a plugin card, while one shows
     bool heardCallSent;
+    AskRequest? request;                 // a chip's request, for the Ask it starts
+    bool reusesHeard;                    // that Ask sends the last words again, so memory does not keep them twice
+    string lastHeard = "";               // the last words heard in this call, for a chip when this listen heard nothing
+    string askedQuestion = "", askedHeard = "";   // what memory keeps with the answer that is coming
+    AskRequest? sentRequest;
     int? waitingForContext;              // the question waiting for the page's script lines
     int call, askedCall;                 // which call this is, and the one the Ask being answered was sent in
 
@@ -89,6 +52,17 @@ public sealed class AskController
     public void Press() => Event(new AskEvent.PillClick(host.Now));
     public void Cancel() => Event(new AskEvent.Cancel());
     public void Close() => Event(new AskEvent.Close());
+
+    /// <summary>A chip. While listening it stops and sends now; on an answer card it sends a new Ask on the words already
+    /// heard, without listening again (AskController+Request.swift).</summary>
+    public void Request(AskPreset preset)
+    {
+        if (pluginCard is not null || flow.State is AskState.Idle or AskState.Thinking) return;   // a plugin card has no call to work from
+        request = AskRequest.Preset(preset);
+        reusesHeard = flow.State is not AskState.Listening;
+        Event(new AskEvent.Requested(host.Now, heard.HasWords || lastHeard.Length > 0 || memory.Exchanges.Count > 0));
+        if (flow.State is AskState.Error) request = null;   // nothing to work from: the card says so, and nothing was sent
+    }
 
     /// <summary>The plugin's card: plain text with no question, in place of any card. Null when it shows, else why not.</summary>
     public string? ShowCard(string text)
@@ -123,6 +97,9 @@ public sealed class AskController
     {
         call++;   // an Ask still running keeps its card, but its answer is not part of the new call
         memory.Clear();
+        heard = new AskTranscript();   // nothing of the old call is left to work from
+        lastHeard = "";
+        request = null;
         chats.Reset();
     }
 
@@ -143,151 +120,5 @@ public sealed class AskController
         EndAnswer();
         ticker?.Dispose();
         ticker = null;
-    }
-
-    // ---- the flow ----
-
-    void Event(AskEvent e)
-    {
-        foreach (var effect in flow.Handle(e, playback.WasRunning))
-            switch (effect)
-            {
-                case AskEffect.PausePlayback: if (playback.Pause() is not null) host.Pause(); break;
-                case AskEffect.ResumePlayback: if (playback.Resume() is not null) host.Resume(); break;
-                case AskEffect.StartListening: StartListening(); break;
-                case AskEffect.StopListening: heard = ears.Stop(); break;
-                case AskEffect.Send: Send(); break;
-                case AskEffect.CancelAnswer: EndAnswer(); break;
-                case AskEffect.Note n: Show(n.Text); break;
-            }
-        if (flow.State is not AskState.Answer) pluginCard = null;
-        if (flow.State is AskState.Idle)
-        {
-            playback.End();
-            EndAnswer();
-            ticker?.Dispose();
-            ticker = null;
-        }
-        else
-        {
-            if (flow.State is AskState.Listening) EndAnswer();
-            ticker ??= host.After(1, Tick);
-        }
-        Render();
-    }
-
-    void Tick()
-    {
-        ticker = null;
-        Event(new AskEvent.Tick(host.Now));   // starts the next second, unless Ask is idle now
-    }
-
-    /// <summary>Stops an assistant still running for an earlier or closed question; its events are dropped.</summary>
-    void EndAnswer()
-    {
-        runner.Cancel();
-        answer.Drop();
-        StopWaiting();
-    }
-
-    void StopWaiting()
-    {
-        waitingForContext = null;
-        contextTimeout?.Dispose();
-        contextTimeout = null;
-    }
-
-    // ---- listening ----
-
-    void StartListening()
-    {
-        note = "";
-        heardCallSent = false;
-        heard = new AskTranscript();
-        ears.Start(host.Settings.AskHearing);
-    }
-
-    void HeardUpdate(AskTranscript t)
-    {
-        if (flow.State is not AskState.Listening) return;
-        Event(new AskEvent.Sendable(t.HasWords));
-        if (!t.HeardCall || heardCallSent) return;
-        heardCallSent = true;
-        Event(new AskEvent.HeardCall());
-    }
-
-    /// <summary>A note goes on the listening card; with no card it shows in the strip's pill for a few seconds.</summary>
-    void Show(string text)
-    {
-        if (flow.State is AskState.Listening) { note = text; Render(); }
-        else if (flow.State is AskState.Idle) host.SetStatus(text, 5);
-    }
-
-    // ---- sending ----
-
-    /// <summary>Asks the page for the script lines around the current one; with no reply in 0.5 s it sends without.</summary>
-    void Send()
-    {
-        var id = answer.Begin();
-        askedCall = call;
-        flow.AnswerLimit = host.Settings.AskAssistant.TimeoutSeconds();
-        sentHeard = heard.Text;
-        question = AskQuestion.Pick(sentHeard);
-        waitingForContext = id;
-        contextTimeout = host.After(0.5, () => Context(ScriptContext.None));
-        host.Send("askContext");
-    }
-
-    /// <summary>The script lines the page gave. Only they, the words heard, this call's earlier exchanges (unless the chat
-    /// it continues holds them) and the recent text of a Claude chat picked to be copied leave the PC, through the user's
-    /// own assistant.</summary>
-    public void Context(ScriptContext script)
-    {
-        if (waitingForContext is not { } id) return;
-        StopWaiting();
-        if (!answer.IsCurrent(id)) return;
-        var plan = chats.Begin();
-        if (plan.ExcerptOf is { } picked) host.ReadChat(picked, text => { if (answer.IsCurrent(id)) Ask(id, script, plan, text); });
-        else Ask(id, script, plan, null);
-    }
-
-    void Ask(int id, ScriptContext script, ChatPlan plan, string? pickedChat) =>
-        runner.Ask(new(chats.Assistant, AskPrompt.User(sentHeard, script, plan.IncludeEarlier ? memory.Exchanges : [], pickedChat),
-            host.Settings.AskModel, plan, AskPrompt.Rules), e => Answered(e, id));
-
-    void Answered(ClaudeEvent e, int id)
-    {
-        var thisCall = askedCall == call;
-        if (e is ClaudeEvent.Session s && answer.IsCurrent(id) && thisCall) chats.Reported(s.Id);
-        var outcome = answer.Take(e, id, chats.Assistant);
-        if (outcome.Kind == AskOutcomeKind.Ignore) return;
-        if (thisCall) memory.Record(question, outcome);
-        if (thisCall && outcome.Kind is AskOutcomeKind.Done or AskOutcomeKind.CutOff) chats.Finished(outcome);
-        if (answer.StoppedToolCall) runner.Cancel();   // so it does not loop on tokens
-        Event(outcome.Kind switch
-        {
-            AskOutcomeKind.Text => new AskEvent.AnswerStarted(),
-            AskOutcomeKind.Failed => new AskEvent.Failed(outcome.Text + (answer.StoppedToolCall && chats.ResumedPicked ? AskAnswer.ToolCallAdvice : "")),
-            _ => new AskEvent.AnswerDone(),   // a cut-off answer keeps its text, marked, on the answer card
-        });
-    }
-
-    // ---- the page ----
-
-    void Render()
-    {
-        object card = flow.State switch
-        {
-            AskState.Listening => new { state = "listening", note },
-            AskState.Thinking => new { state = "thinking" },
-            AskState.Answer when pluginCard is not null => new { state = "answer", question = "", answer = pluginCard },
-            AskState.Answer => new { state = "answer", question, answer = answer.Shown },
-            AskState.Error e => new { state = "error", note = e.Message },
-            _ => new { state = "idle" },
-        };
-        var js = Bridge.Call("ask", card);
-        if (js == lastShown) return;
-        lastShown = js;
-        host.Send("ask", card);
     }
 }

@@ -117,7 +117,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public Dictionary<string, object> PageConfig() => new()
     {
         ["theme"] = Theme, ["textSize"] = TextSize, ["opacity"] = Opacity, ["paperOpacity"] = PaperOpacity, ["defaultWpm"] = DefaultWpm,
-        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name() },
+        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name(), ["presets"] = true },
     };
 
     public PresenterSettings Clone()

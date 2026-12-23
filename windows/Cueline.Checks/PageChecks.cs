@@ -63,6 +63,8 @@ static class PageChecks
             Equal<C[]>([new C.Ask(AskClick.HearSwitch)], page.Message("""{"type":"hearSwitch"}""").ToArray());
             Equal<C[]>([new C.Ask(AskClick.Cancel)], page.Message("""{"type":"askCancel"}""").ToArray());
             Equal<C[]>([new C.Ask(AskClick.Close)], page.Message("""{"type":"askClose"}""").ToArray());
+            Equal<C[]>([new C.AskFor(AskPreset.Sumup)], page.Message("""{"type":"askPreset","preset":"sumup"}""").ToArray());
+            foreach (var bad in new[] { "\"x\"", "7", "null" }) Equal<C[]>([], page.Message("{\"type\":\"askPreset\",\"preset\":" + bad + "}").ToArray());
             ScriptContext Read(string json) => ((C.AskContext)page.Message(json).Single()).Script;
             var s = Read("""{"type":"askContext","title":"T","section":"S","lines":["a","b"],"current":1}""");
             Expect(s is { Title: "T", Section: "S", Current: 1 } && s.Lines.SequenceEqual(["a", "b"]));
