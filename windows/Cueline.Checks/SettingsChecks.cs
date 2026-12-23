@@ -26,7 +26,9 @@ static class SettingsChecks
             Equal(0.97, s.PaperOpacity);
             Equal(150, s.DefaultWpm);
             Equal(1.0, s.Factor);
-            Equal(6, s.Keys.Count);
+            Equal(10, s.Keys.Count);
+            Equal(Hearing.CallerAndMe, s.AskHearing);
+            Equal("haiku", s.AskModel);
             Expect(s.SpeechLocale is null && s.Frame is null && s.LastScript is null && s.Recents.Count == 0);
         });
 
@@ -49,12 +51,48 @@ static class SettingsChecks
             using var doc = JsonDocument.Parse(s.ToJson());
             var names = doc.RootElement.EnumerateObject().Select(p => p.Name).ToArray();
             Equal(new[] { "visible", "theme", "textSize", "opacity", "paperOpacity", "defaultWpm", "factor", "keys",
-                          "speechLocale", "frame", "lastScript", "recents" }, names);
+                          "speechLocale", "askHearing", "askModel", "askMode", "askInstructions", "askAssistant", "askSaveChats", "askChatInPlace", "askChats", "askIncludeScreen", "askKeepListening", "frame", "lastScript", "recents" }, names);
             var last = doc.RootElement.GetProperty("lastScript");
             Equal(new[] { "name", "text", "line" }, last.EnumerateObject().Select(p => p.Name).ToArray());
             Equal("ctrl+alt+space", doc.RootElement.GetProperty("keys").GetProperty("toggle").GetString());
             var plain = JsonDocument.Parse(new PresenterSettings().ToJson()).RootElement;
             Expect(!plain.TryGetProperty("frame", out _) && !plain.TryGetProperty("frameScale", out _) && !plain.TryGetProperty("lastScript", out _), "empty optionals are left out");
+        });
+
+        Check("Ask settings: old files get the defaults, odd values too, and choices are kept", () =>
+        {
+            var old = PresenterSettings.Load("""{"theme":"glass"}""");
+            Expect(old.AskHearing == Hearing.CallerAndMe && old.AskModel == "haiku" && old.Keys[KeyAction.Ask] == "ctrl+alt+a");
+            var odd = PresenterSettings.Load("""{"askModel":"opus","askHearing":"x"}""");
+            Expect(odd.AskHearing == Hearing.CallerAndMe && odd.AskModel == "haiku");
+            var kept = PresenterSettings.Load("""{"askModel":"sonnet","askHearing":"caller"}""");
+            Expect(kept.AskHearing == Hearing.Caller && kept.AskModel == "sonnet");
+            Equal(kept, SaveAndLoad(kept));
+            Expect(!kept.Equals(old) && !kept.Equals(new PresenterSettings { AskModel = "sonnet" }));
+        });
+
+        Check("Ask settings: the assistant and the chats, with the Mac's names, and what is broken is dropped alone", () =>
+        {
+            var s = new PresenterSettings();
+            Expect(s.AskAssistant == Assistant.Claude && !s.AskSaveChats && !s.AskChatInPlace && s.AskChats.Count == 0);
+            s.AskAssistant = Assistant.Codex;
+            s.AskSaveChats = s.AskChatInPlace = true;
+            s.AskChats[Assistant.Codex] = new ChatRef("t1", "Launch call", DateTimeOffset.FromUnixTimeSeconds(1_800_000_000), @"C:\p");
+            s.AskChats[Assistant.Claude] = new ChatRef("s1", "T", DateTimeOffset.UnixEpoch, null);
+            Equal(s, SaveAndLoad(s));
+            Equal(821_692_800.0, JsonDocument.Parse(s.ToJson()).RootElement.GetProperty("askChats").GetProperty("codex").GetProperty("updated").GetDouble(), "seconds since 2001, as the Mac");
+            var copy = s.Clone();
+            copy.AskChats.Remove(Assistant.Codex);
+            Expect(s.AskChats.Count == 2 && !copy.Equals(s));
+            foreach (var change in new Action<PresenterSettings>[] { x => x.AskAssistant = Assistant.Antigravity, x => x.AskSaveChats = false, x => x.AskChatInPlace = false })
+            {
+                var o = s.Clone();
+                change(o);
+                Expect(!o.Equals(s));
+            }
+            Equal(new PresenterSettings(), PresenterSettings.Load("""{"askAssistant":"gemini-cli","askSaveChats":"yes","askChatInPlace":1,"askChats":"nope"}"""));
+            var mixed = PresenterSettings.Load("""{"askChats":{"codex":{"id":"a","title":"T","updated":5},"claude":{"id":1},"robot":{"id":"z","title":"Z","updated":6}}}""");
+            Equal(new[] { Assistant.Codex }, mixed.AskChats.Keys.ToArray());
         });
 
         Check("settings clamp", () =>

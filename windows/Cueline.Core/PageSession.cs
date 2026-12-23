@@ -33,12 +33,23 @@ public abstract record PageCommand
     public sealed record SwitchLook : PageCommand;
     /// <summary>A file was dropped on the page: read it (ScriptFile.Read) and load it through PageSession.Load.</summary>
     public sealed record ReadDrop(string? Name) : PageCommand;
+    /// <summary>A click on one of Ask's pills or cards.</summary>
+    public sealed record Ask(AskClick Click) : PageCommand;
+    /// <summary>Return in the follow-up field, and where the field is, in page pixels.</summary>
+    public sealed record AskTyped(string Text) : PageCommand;
+    public sealed record AskTypeBox(RectD Box) : PageCommand;
+    /// <summary>A chip on the Ask card.</summary>
+    public sealed record AskFor(AskPreset Preset) : PageCommand;
+    /// <summary>The script lines around the current one, which Ask asked for.</summary>
+    public sealed record AskContext(ScriptContext Script) : PageCommand;
     public sealed record Log(string Text) : PageCommand;
     /// <summary>The page's web process died: load the page again.</summary>
     public sealed record Reload : PageCommand;
     /// <summary>It died too often: hide the strip for this run and tell the user (StripFailure), once.</summary>
     public sealed record GiveUp(string Reason) : PageCommand;
 }
+
+public enum AskClick { Press, HearSwitch, Cancel, Close, Older, Newer, Type, TypeClose, TypeActivity }
 
 /// <summary>
 /// The app's side of the page's life: the message handling, start-up order and restarts of AppDelegate.swift
@@ -73,6 +84,13 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
     /// <summary>The page's latest playback state (every position message, trusted or not), for the Settings panel.</summary>
     public bool PagePlaying { get; private set; }
     public double PageFactor { get; private set; } = settings().Factor;
+    /// <summary>The line the page is on (from 0) and how many its script has, as its latest messages said.</summary>
+    public int Line { get; private set; }
+    public int Lines { get; private set; }
+    /// <summary>Nothing is loading or waiting to load.</summary>
+    public bool TakesScript => Phase == PagePhase.Live && pending is null && wanted is null;
+    /// <summary>A script the app asked for is recorded (its name), or refused (the message the strip shows).</summary>
+    public event Action<string?, string?>? LoadEnded;
     /// <summary>Moves and resizes of the strip are saved once the page is past its start-up sample.</summary>
     public bool SavesFrame => Phase != PagePhase.WaitingForSample;
 
@@ -83,7 +101,11 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
     /// over the size limit is refused, and what the strip shows stays.</summary>
     public IReadOnlyList<PageCommand> Load(string name, string text)
     {
-        if (TooBig(text)) return [new PageCommand.SetStatus(ScriptFile.TooBigMessage)];
+        if (TooBig(text))
+        {
+            LoadEnded?.Invoke(null, ScriptFile.TooBigMessage);
+            return [new PageCommand.SetStatus(ScriptFile.TooBigMessage)];
+        }
         wanted = new LastScript(name, text, 0);
         return Phase == PagePhase.Live && pending is null ? LoadWanted() : [];
     }
@@ -130,6 +152,8 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
         switch (Str(m, "type"))
         {
             case "loaded":
+                Lines = Int(m, "lines") ?? Lines;
+                Line = 0;
                 switch (PageLifecycle.Step(Phase, pending is not null))
                 {
                     case LoadedStep.PageReady: return PageReady();
@@ -147,6 +171,7 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                         s.LastScript = p;
                         s.Recents = s.AddingRecent(p);
                         TrustPositions = true;
+                        LoadEnded?.Invoke(p.Name, null);
                         record.AddRange([new PageCommand.Save(), new PageCommand.SetStatus(""), new PageCommand.Refresh()]);
                         return record;
                 }
@@ -158,6 +183,32 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 return [new PageCommand.ReadDrop(Str(m, "name"))];
             case "position":
                 return Position(m, s);
+            case "askPress":
+                return [new PageCommand.Ask(AskClick.Press)];
+            case "hearSwitch":
+                return [new PageCommand.Ask(AskClick.HearSwitch)];
+            case "askCancel":
+                return [new PageCommand.Ask(AskClick.Cancel)];
+            case "askClose":
+                return [new PageCommand.Ask(AskClick.Close)];
+            case "askOlder":
+                return [new PageCommand.Ask(AskClick.Older)];
+            case "askNewer":
+                return [new PageCommand.Ask(AskClick.Newer)];
+            case "askType":
+                return [new PageCommand.Ask(AskClick.Type)];
+            case "askTypeClose":
+                return [new PageCommand.Ask(AskClick.TypeClose)];
+            case "askTypeActivity":
+                return [new PageCommand.Ask(AskClick.TypeActivity)];
+            case "askTyped":
+                return [new PageCommand.AskTyped(Str(m, "text") ?? "")];
+            case "askTypeBox":
+                return Box(m) is { } box ? [new PageCommand.AskTypeBox(box)] : [];
+            case "askPreset":
+                return AskPresets.Parse(Str(m, "preset")) is { } chip ? [new PageCommand.AskFor(chip)] : [];
+            case "askContext":
+                return [new PageCommand.AskContext(Context(m))];
             case "log":
                 return [new PageCommand.Log(Str(m, "text") ?? "")];
             case "error":
@@ -166,12 +217,28 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 storedFailed |= Phase == PagePhase.Restoring;   // the stored script failed: no restore
                 Phase = PagePhase.Live;
                 pending = null;
+                LoadEnded?.Invoke(null, status.Text);
                 if (wanted is not null) return LoadWanted();
                 // A choice made at start failed, so the page still shows its sample: bring the stored script back.
                 return !TrustPositions && !storedFailed && s.LastScript is { } stored ? [.. Restoring(stored), status] : [status];
             default:
                 return [];
         }
+    }
+
+    /// <summary>A sensible rectangle, or nothing.</summary>
+    static RectD? Box(JsonElement m)
+    {
+        double N(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : double.NaN;
+        var (x, y, w, h) = (N("x"), N("y"), N("w"), N("h"));
+        return double.IsFinite(x) && double.IsFinite(y) && w is > 0 and < 100_000 && h is > 0 and < 100_000 ? new(x, y, w, h) : null;
+    }
+
+    static ScriptContext Context(JsonElement m)
+    {
+        string[] lines = m.TryGetProperty("lines", out var l) && l.ValueKind == JsonValueKind.Array ? [.. l.EnumerateArray().Select(v => v.ToString())] : [];
+        var current = m.TryGetProperty("current", out var c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out var i) ? i : 0;
+        return new ScriptContext(Str(m, "title") ?? "", Str(m, "section") ?? "", lines, Math.Clamp(current, 0, Math.Max(0, lines.Length - 1)));
     }
 
     List<PageCommand> Position(JsonElement m, PresenterSettings s)
@@ -181,9 +248,10 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
         List<PageCommand> cmds = [new PageCommand.VoicePosition(Str(m, "mode"), playing)];
         if (playing is { } p) PagePlaying = p;
         if (factor is { } pf) PageFactor = pf;
+        if (Int(m, "line") is { } at) Line = at;
         if (TrustPositions)
         {
-            if (m.TryGetProperty("line", out var l) && l.ValueKind == JsonValueKind.Number && l.TryGetInt32(out var line) && s.LastScript is { } last)
+            if (Int(m, "line") is { } line && s.LastScript is { } last)
                 s.LastScript = last with { Line = line };
             if (factor is { } sf) s.Factor = PresenterSettings.ClampFactor(sf);
             cmds.Add(new PageCommand.Save());
@@ -234,6 +302,9 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
         pending = null;
         Generation++;
     }
+
+    static int? Int(JsonElement m, string name) =>
+        m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) ? i : null;
 
     static string? Str(JsonElement m, string name) =>
         m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

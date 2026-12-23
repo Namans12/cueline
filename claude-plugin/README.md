@@ -1,6 +1,6 @@
 # Cueline plugin for Claude Code, Codex and Antigravity
 
-Lets Claude Code, Codex and Antigravity put text and scripts on your Cueline strip (the Mac teleprompter that is hidden from screen share).
+Lets Claude Code, Codex and Antigravity put text and scripts on your Cueline strip (the teleprompter for Mac and Windows that is hidden from screen share).
 
 Tools:
 
@@ -12,7 +12,7 @@ Cueline must be open. If it is not, the tools say "Cueline is not running".
 
 ## Install
 
-Easiest: open Cueline, Settings, Claude plugin, press Install. Or by hand:
+Easiest: open Cueline, Settings (on Windows, its Ask page), Claude plugin, press Install. On Windows this needs a Cueline newer than 0.2.3. Or by hand, the same on both:
 
 ```bash
 claude plugin marketplace add Namans12/cueline --sparse .claude-plugin claude-plugin
@@ -25,7 +25,7 @@ Start a new Claude Code session and run `/mcp`; `cueline` should show as connect
 
 ## Codex and Antigravity
 
-The same three tools work in Codex (your ChatGPT login) and Antigravity (your Google login). Easiest: open Cueline, Settings, press Add on the Codex plugin or Antigravity plugin row. Or by hand, with the helper that Cueline copies to `~/Library/Application Support/Cueline/cueline-mcp` each time it opens (open Cueline once first):
+On the Mac, the same three tools work in Codex (your ChatGPT login) and Antigravity (your Google login). Easiest: open Cueline, Settings, press Add on the Codex plugin or Antigravity plugin row. Or by hand, with the helper that Cueline copies to `~/Library/Application Support/Cueline/cueline-mcp` each time it opens (open Cueline once first):
 
 ```bash
 # Codex
@@ -59,4 +59,4 @@ For one run only, pass `-c 'mcp_servers.cueline.default_tools_approval_mode="app
 
 ## How it works
 
-In Claude Code the plugin's `.mcp.json` starts `~/Library/Application Support/Cueline/cueline-mcp`, a small command-line tool that Cueline copies there each time it opens. The tool passes each request to the running app through a socket in that folder, readable only by you. Codex and Antigravity start the same helper from their own MCP server list. No network and no API key are involved.
+In Claude Code the plugin's `.mcp.json` starts `bin/cueline-mcp`, a launcher (on Windows, `bin/cueline-mcp.cmd`). It runs a small command-line tool that Cueline copies into your own folder each time it opens: `~/Library/Application Support/Cueline/cueline-mcp` on the Mac, `%LOCALAPPDATA%\Cueline\cueline-mcp.exe` on Windows. The tool passes each request to the running app, through a socket in that folder on the Mac and a named pipe on Windows, open only to you. Codex and Antigravity start the same helper from their own MCP server list. No network and no API key are involved.

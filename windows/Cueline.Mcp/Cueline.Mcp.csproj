@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- cueline-mcp.exe: the small helper Claude Code starts for the Cueline plugin (mac/Sources/CueMCP). Published by
+       build.ps1 as one file that needs no .NET on the PC, trimmed so it stays small; nothing in it uses reflection. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>Cueline.Mcp</RootNamespace>
+    <AssemblyName>cueline-mcp</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PlatformTarget>x64</PlatformTarget>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <DebugType>embedded</DebugType>
+    <Product>Cueline</Product>
+    <AssemblyTitle>Cueline helper for the Claude Code plugin</AssemblyTitle>
+    <Version>0.2.3</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\Cueline.Core\McpServer.cs;..\Cueline.Core\PluginWire.cs" LinkBase="Core" />
+  </ItemGroup>
+
+</Project>

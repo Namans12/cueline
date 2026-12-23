@@ -7,12 +7,12 @@ namespace Cueline.Speech;
 
 /// <summary>
 /// Offline speech for the voice mode (Speech.swift): loads the model once, runs the microphone and a recogniser on
-/// a background thread (MicrophonePump), and sends the running transcript to the strip at most 10 times a second,
+/// a background thread (SpeechPump), and sends the running transcript to the strip at most 10 times a second,
 /// with `speechReset` whenever a new recogniser starts. Pausing closes the microphone; resuming opens it with a new
 /// recogniser. A new default microphone, or the PC waking, starts it again the same way. Audio never leaves this
 /// PC. Call everything on the UI thread.
 /// </summary>
-sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
+sealed class SpeechRunner : SpeechPump.IListener, IDisposable
 {
     /// <summary>GettingReady, Listening (once per Start) or a failure (after which it has stopped).</summary>
     public event Action<VoiceStatus>? Status;
@@ -23,7 +23,7 @@ sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly System.Windows.Forms.Timer later = new();   // a restart after a device change or a wake
     readonly RestartBudget budget = new(limit: 5, window: 60);
-    MicrophonePump? pump;
+    SpeechPump? pump;
     Model? model;
     IDisposable? deviceWatch;
     int generation, epoch;
@@ -109,7 +109,7 @@ sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
         transcript.Clear();
         sender.Running = true;
         sender.NewTranscript();   // a new recogniser: a new transcript
-        pump = new MicrophonePump(model!, ++epoch, this, ui);
+        pump = new SpeechPump(model!, ++epoch, this, ui);
         pump.Start();
     }
 
@@ -175,13 +175,13 @@ sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
 
     // ---- from the pump (posted to the UI thread) ----
 
-    public void Started(MicrophonePump run)
+    public void Started(SpeechPump run)
     {
         if (run != pump) return;
         Announce();
     }
 
-    public void OpenFailed(MicrophonePump run, int mmResult)
+    public void OpenFailed(SpeechPump run, int mmResult)
     {
         if (run != pump) return;
         pump = null;
@@ -192,7 +192,7 @@ sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
         else Fail(st);
     }
 
-    public void Stalled(MicrophonePump run)
+    public void Stalled(SpeechPump run)
     {
         if (run != pump) return;
         pump = null;
@@ -200,7 +200,7 @@ sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
         else Fail(VoiceStatus.CannotListen);
     }
 
-    public void Broke(MicrophonePump run, Exception e)
+    public void Broke(SpeechPump run, Exception e)
     {
         if (run != pump) return;
         pump = null;
@@ -208,7 +208,7 @@ sealed class SpeechRunner : MicrophonePump.IListener, IDisposable
         Fail(VoiceStatus.Interrupted);
     }
 
-    public void Heard(MicrophonePump run, int epoch, Heard heard)
+    public void Heard(SpeechPump run, int epoch, Heard heard)
     {
         if (run != pump || epoch != this.epoch) return;
         VoskResults.Apply(heard, transcript);

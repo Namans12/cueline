@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Cueline.Core;
 using Cueline.Native;
 using Cueline.Windows;
@@ -7,9 +6,9 @@ namespace Cueline;
 
 /// <summary>
 /// The Settings window, titled "Cueline" (SettingsWindow.swift): the control panel. Everything the tray menu offers
-/// is here too, in sections from top to bottom: Script, Playback, Look, Speech and Keys (built in
-/// SettingsSections.cs and SettingsKeys.cs). It reads and changes everything through PresenterApp and follows it
-/// through Changed, so it stays in step with the strip, the keys, the tray and the pill.
+/// is here too, on five pages: Strip (Script, Playback, Look and Speech), Keys, Ask, Chats and Plugins, each built in its own
+/// Settings*.cs. It reads and changes
+/// everything through PresenterApp and follows it through Changed, so it stays in step with the strip, the keys, the tray and the pill.
 /// A normal window that takes focus (the key recorder needs it), hidden from screen capture, never in the taskbar.
 /// While Cueline is in front it sits above the strip; when another app comes to the front it drops below that app
 /// (the Mac's AppWindows levels). Closing it hides it, and focus goes back to the app that was in front.
@@ -17,13 +16,10 @@ namespace Cueline;
 sealed partial class SettingsWindow : Form, ISettingsWindow
 {
     readonly PresenterApp app;
-    /// <summary>Two columns, so the window fits a laptop screen at 250%: Script, Playback, Look and Speech on the
-    /// left, Keys on the right. Rows go into `grid`, the column being built.</summary>
-    readonly TableLayoutPanel page = new()
-    {
-        ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-        Padding = new Padding(14, 4, 18, 16), Location = Point.Empty,
-    };
+    /// <summary>Pages of up to two columns, so the window fits a laptop screen at 250%. Rows go into `grid`, the column being built.</summary>
+    internal const int StripPage = 0, KeysPage = 1, AskPage = 2, ChatsPage = 3, PluginsPage = 4;
+    readonly TableLayoutPanel[] pages = [Page(), Page(), Page(), Page(), Page()];
+    readonly RadioButton[] tabs = [Tab("Strip"), Tab("Keys"), Tab("Ask"), Tab("Chats"), Tab("Plugins")];
     TableLayoutPanel grid = Column();
     readonly ToolTip tips = new();
     bool placed;
@@ -52,14 +48,32 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
 
         BuildScript();
         BuildPlayback();
+        NextColumn(StripPage, 0);
         BuildLook();
         BuildSpeech();
-        page.Controls.Add(grid, 0, 0);
-        grid = Column();
-        grid.Margin = new Padding(24, 0, 0, 0);
+        NextColumn(StripPage, 1);
         BuildKeys();
-        page.Controls.Add(grid, 1, 0);
-        Controls.Add(page);
+        NextColumn(KeysPage, 0);
+        BuildAsk();
+        NextColumn(AskPage, 0);
+        BuildMode();
+        BuildScreen();
+        NextColumn(AskPage, 1);
+        BuildChats();
+        NextColumn(ChatsPage, 0);
+        BuildRecap();
+        NextColumn(ChatsPage, 1);
+        BuildPlugin();
+        NextColumn(PluginsPage, 0);
+        var row = Line(tabs);
+        row.Margin = new Padding(14, 12, 0, 0);
+        tabs[StripPage].Checked = true;
+        foreach (var p in pages[1..]) p.Visible = false;
+        BoldTab();
+        foreach (var t in tabs) t.CheckedChanged += (_, _) => { if (t.Checked) ShowPage(Array.IndexOf(tabs, t)); };
+        var all = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, FlowDirection = FlowDirection.TopDown, WrapContents = false, Location = Point.Empty };
+        all.Controls.AddRange([row, .. pages]);
+        Controls.Add(all);
         ResumeLayout(false);
         PerformLayout();
 
@@ -70,6 +84,52 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
     }
 
     // ---- layout ----
+
+    static TableLayoutPanel Page() => new()
+    {
+        ColumnCount = 2, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Padding = new Padding(14, 0, 18, 16), Margin = Padding.Empty,
+    };
+
+    /// <summary>The ones at the top work as one choice: click, or the arrow keys.</summary>
+    static RadioButton Tab(string title) => new()
+    {
+        Text = title, Appearance = Appearance.Button, AutoSize = true, MinimumSize = new Size(80, 0), Margin = new Padding(0, 0, 6, 0),
+        TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(8, 2, 8, 2), AccessibleRole = AccessibleRole.PageTab, UseMnemonic = false,
+    };
+
+    void BoldTab()
+    {
+        foreach (var t in tabs) t.Font = new Font(Font, t.Checked ? FontStyle.Bold : FontStyle.Regular);
+    }
+
+    /// <summary>Puts the finished column on its page and starts a new one.</summary>
+    void NextColumn(int page, int at)
+    {
+        if (at > 0) grid.Margin = new Padding(24, 3, 3, 3);
+        pages[page].Controls.Add(grid, at, 0);
+        grid = Column();
+    }
+
+    /// <summary>The pages differ in size, so the window is kept on its screen.</summary>
+    internal void ShowPage(int page)
+    {
+        StopRecording();
+        SuspendLayout();
+        for (var i = 0; i < pages.Length; i++) pages[i].Visible = i == page;
+        tabs[page].Checked = true;
+        BoldTab();
+        ResumeLayout();
+        KeepOnScreen();
+        if (IsOpen && page == PluginsPage) LookForPlugins();
+    }
+
+    void KeepOnScreen()
+    {
+        if (!placed) return;
+        var area = Screen.FromControl(this).WorkingArea;
+        Location = new Point(Math.Max(area.Left, Math.Min(Left, area.Right - Width)), Math.Max(area.Top, Math.Min(Top, area.Bottom - Height)));
+    }
 
     static TableLayoutPanel Column() => new()
     {
@@ -82,16 +142,19 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         Margin = new Padding(3, 6, 10, 6), UseMnemonic = false,
     };
 
-    void Row(string title, Control view, Control? extra = null)
+    /// <summary>Gives its caption, for a row that is hidden at times.</summary>
+    Label Row(string title, Control view, Control? extra = null)
     {
         var r = grid.RowCount++;
         grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        grid.Controls.Add(Caption(title), 0, r);
+        var caption = Caption(title);
+        grid.Controls.Add(caption, 0, r);
         view.Anchor = AnchorStyles.Left;
         grid.Controls.Add(view, 1, r);
-        if (extra is null) return;
+        if (extra is null) return caption;
         extra.Anchor = AnchorStyles.Left;
         grid.Controls.Add(extra, 2, r);
+        return caption;
     }
 
     /// <summary>A section heading across the whole width, with room above it.</summary>
@@ -155,7 +218,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
     {
         var st = app.State;
         syncing = true;
-        try { SyncScript(st); SyncPlayback(st); SyncLook(); }
+        try { SyncScript(st); SyncPlayback(st); SyncLook(); SyncAsk(); }
         finally { syncing = false; }
     }
 
@@ -176,16 +239,21 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
             Location = new Point(area.X + (area.Width - Width) / 2, area.Y + Math.Max(0, (area.Height - Height) / 3));
             placed = true;
         }
+        LookForAssistant();
+        LoadChats();
+        if (tabs[PluginsPage].Checked) LookForPlugins();
         Show();
         Raise();
         Activate();
-        if (Win32.GetForegroundWindow() != Handle) ForceForeground();
+        Foreground.Take(Handle);
     }
 
     /// <summary>Open Script from Settings: hide without handing focus back.</summary>
     void ISettingsWindow.Close()
     {
         StopRecording();
+        SaveInstructions();
+        StopCheck();
         Hide();
     }
 
@@ -201,6 +269,8 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         if (e.CloseReason is CloseReason.ApplicationExitCall or CloseReason.WindowsShutDown) { base.OnFormClosing(e); return; }
         e.Cancel = true;   // kept for next time, in step all along
         StopRecording();
+        SaveInstructions();
+        StopCheck();
         app.SettingsClosed();   // focus back to the app that was in front, while this window still has it
         Hide();
     }
@@ -218,26 +288,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         Win32.SetWindowPos(Handle, after, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
     }
 
-    /// <summary>When Windows refuses to bring the window forward (another app holds the foreground), join that
-    /// app's input queue for a moment, which Windows accepts.</summary>
-    void ForceForeground()
-    {
-        var front = Win32.GetForegroundWindow();
-        var theirs = Win32.GetWindowThreadProcessId(front, out _);
-        var mine = GetCurrentThreadId();
-        if (front == IntPtr.Zero || theirs == mine) { Win32.SetForegroundWindow(Handle); return; }
-        AttachThreadInput(mine, theirs, true);
-        Win32.SetForegroundWindow(Handle);
-        AttachThreadInput(mine, theirs, false);
-    }
-
     static readonly IntPtr HWND_NOTOPMOST = new(-2);
-
-    [DllImport("kernel32.dll")]
-    static extern uint GetCurrentThreadId();
-
-    [DllImport("user32.dll")]
-    static extern bool AttachThreadInput(uint from, uint to, bool attach);
 
     protected override void Dispose(bool disposing)
     {
@@ -245,6 +296,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         {
             app.Changed -= OnChanged;
             tips.Dispose();
+            saveSoon.Dispose();
             recentMenu.Dispose();
         }
         base.Dispose(disposing);

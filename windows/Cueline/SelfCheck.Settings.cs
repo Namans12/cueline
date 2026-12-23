@@ -42,19 +42,26 @@ static partial class SelfCheck
         items.Add(new("settings: reset keys to defaults", YesNo(reset), reset));
     }
 
-    /// <summary>`Cueline.exe --settings-snapshot file.png`: draws the Settings window (never shown) into a PNG, with
-    /// the stored settings, which are never written.</summary>
+    /// <summary>`Cueline.exe --settings-snapshot file.png`: draws the Settings window's pages (never shown) into file.png,
+    /// file.keys.png, file.ask.png, file.chats.png and file.plugins.png, with the stored settings, which are never written.</summary>
     public static int SettingsSnapshot(string file)
     {
         var parts = PresenterParts.Default with { HotKeys = _ => new NoHotKeys() };
         using var app = new PresenterApp(parts) { DryRun = true };
         using var w = new SettingsWindow(app) { Quiet = true, StartPosition = FormStartPosition.Manual, Location = new Point(-32000, -32000) };
         w.Show();   // off every screen and not activated, so its controls exist to be drawn
-        Application.DoEvents();
-        using var bmp = new Bitmap(w.Width, w.Height);
-        w.DrawToBitmap(bmp, new Rectangle(Point.Empty, w.Size));
-        bmp.Save(file, System.Drawing.Imaging.ImageFormat.Png);
-        Report([$"settings {w.Width}x{w.Height} at {w.DeviceDpi} dpi -> {file}"], null);
+        var lines = new List<string>();
+        foreach (var (page, part) in new[] { (SettingsWindow.StripPage, ""), (SettingsWindow.KeysPage, ".keys"), (SettingsWindow.AskPage, ".ask"), (SettingsWindow.ChatsPage, ".chats"), (SettingsWindow.PluginsPage, ".plugins") })
+        {
+            w.ShowPage(page);
+            Application.DoEvents();
+            var to = part.Length > 0 ? Path.ChangeExtension(file, part + Path.GetExtension(file)) : file;
+            using var bmp = new Bitmap(w.Width, w.Height);
+            w.DrawToBitmap(bmp, new Rectangle(Point.Empty, w.Size));
+            bmp.Save(to, System.Drawing.Imaging.ImageFormat.Png);
+            lines.Add($"settings {w.Width}x{w.Height} at {w.DeviceDpi} dpi -> {to}");
+        }
+        Report(lines, null);
         return 0;
     }
 

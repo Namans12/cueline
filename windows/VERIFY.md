@@ -1,5 +1,108 @@
 # Cueline for Windows: verification
 
+## The rest of Ask (23 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below: prompts on the card, modes and My instructions, earlier answers, typed follow-ups, the recap, screen pictures and Keep listening. Run on this PC:
+
+- **Checks:** 363 logic checks and all 24 Node test files pass. Every part of `--windows-check` passes, one part at a time. For most parts the code was also broken on purpose, to see that a check fails.
+- **On the real page,** with a stand-in for the assistant: the card with its buttons and pager, typing with the keyboard going to the strip and back, the recap card and its file, the Screen tag, and the dot of Keep listening on the pill and the tray icon (hollow while locked, back after the page starts again).
+- **Real answers** (`--ask-check`), each from the user's own plan: Smarter with a follow-up from Claude Code 2.1.296 (first word 3.6 s and 1.9 s) and Codex 0.162.1 (7.3 s and 5.0 s). The recap from Claude Code (3.5 s), Codex (5.9 s) and Antigravity 1.6.3 (19.9 s). A picture of a made-up chart, read right by Claude Code (3.3 s) and Codex (6.5 s).
+- **The picture** (`--only screen`): 1600 x 1000 and 122 KB of a 3840 x 2400 screen. Cueline's own windows are left out, and it is refused when one of them would show. The file written for Codex was gone afterwards.
+- **Hearing** (`--hear-check`): a sentence from another program is heard, Cueline's own is not, and with the fallback it is, as expected. With `--fresh`, the next transcript has only the next sentence. With `--mic`, two of three runs passed. In the third the microphone also heard 10 other words, and 4 words of the caller's echo stayed as "Me". An echo mixed with other voices can be taken for you; the Mac has the same rule.
+
+Not checked: a real call; Bluetooth earbuds; a headset unplugged or changed while it listens; a real lock, sleep or user switch with Keep listening (the check only sends itself those events); hours of listening; typing with PowerPoint or Teams in front; and the buttons, modes and My instructions with a real assistant (their text is compared with the Mac's source).
+
+### By hand
+
+1. Ask something, then click **Sum up** on the answer, and **What should I say?**. Each sends at once.
+2. After two answers, press Ctrl+Alt+Left and Right. The number on the card changes. Close the card and press Ctrl+Alt+R: the newest comes back.
+3. Start a PowerPoint slideshow, ask something, press Ctrl+Alt+T, type a question and press Enter. The slides must not move while you type. Then press an arrow key: the slide changes.
+4. Settings, Ask: choose **Sales**, write "Answer in one sentence" in My instructions, and ask. The answer should follow it.
+5. Settings, Chats: choose a folder for recaps. After two Asks, choose **End Call and Write Recap** in the tray menu. The recap shows on the strip and a file is in the folder.
+6. Turn on **Ask can include my screen**, open a chart, press Ctrl+Alt+S, let a question about it play, and press it again. The answer should be about the chart.
+7. Turn on **Keep listening during a call** and ask once. The dot shows on the pill and the tray icon. Let another question play and press Ctrl+Alt+A once: it answers at once.
+8. With it on, lock the PC for a few seconds and unlock it. After about 2 seconds the dot is solid again. Try the same with sleep.
+9. With it on, unplug your headset and plug it in again. It should go on listening.
+10. Click the hear pill to the phone. The words from your microphone must not be in the next answer or in the recap.
+11. Choose **End Call and Write Recap**. The recap covers the whole call, and the dot goes.
+12. Do steps 1, 3 and 7 in a real Teams call while you share your screen. The other person must not see the strip. They can see the tray icon and its dot.
+
+## Steps, other assistants and chats (22 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
+
+- **Checks:** 264 logic checks pass, and every part of `--windows-check` that does not take focus.
+- **Real answers** (`--ask-check`), with Claude Code 2.1.296, Codex 0.162.1 and Antigravity 1.6.2, each signed in with the user's own plan. Time to the first word: Claude 2 to 4 s, Codex 5 to 8 s, Antigravity 21 to 25 s (its limit is 60 s). Claude and Codex gave steps as a numbered list.
+- **Chats,** only with chats made for the test: a saved call remembers its first question in all three. For Claude and Codex, a copy knew the chat and left its file unchanged, and "The chat itself" added to it. A chat that is gone is left out, and the question is still answered. Unsaved Asks left no chat in Claude Code or Codex.
+- **The chat lists** (`--chat-list-check`) are found for all three, 25 each, in under half a second. Only counts were printed.
+- **Not signed in,** with empty scratch profiles: Claude Code and Codex each say what to run. Codex takes 20 s to say so. Too long a question for Antigravity's command line is refused with a message.
+- **Settings and the strip** (`--windows-check --only chats`): each choice is kept, the open-later line shows only once a saved call has answered, the line keys go through the steps while the script stays, and another script is a new call. With `--with <claude.exe>`, Check connection connected for real, and choosing another assistant stopped a second check.
+- **Add** (`--only plugin-add`) worked for Codex and Antigravity in scratch homes, twice each. The user's own MCP lists were not changed.
+
+Not checked: Codex or Antigravity calling the strip's tools from a real session, Antigravity when it is not signed in, a reached usage limit in Codex or Antigravity (only its wording, in the logic checks), and continuing one of the user's own long chats.
+
+### By hand
+
+1. Settings, Ask: choose Codex, press **Check connection**, then ask something on the strip. The same with Antigravity, if you use it.
+2. Ask "how do I ..." so the answer has steps, and press Ctrl+Alt+Down and Up.
+3. Pick a recent chat, leave **A copy of the chat**, and ask about something from it. Your chat should be as it was.
+4. Turn on **Save calls as chats**, ask twice, open Settings, press **Copy**, and paste the line in PowerShell. The call should open.
+5. Settings, Plugins: press **Add** beside Codex, start a new Codex session, and ask "what is on my Cueline strip".
+
+## The Claude Code plugin (22 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below. Run on this PC:
+
+- **Checks:** 221 logic checks pass. The tools' descriptions and the marketplace are compared with the Mac's source.
+- **The helper and the app** (`--windows-check --only plugin`): the real `cueline-mcp.exe`, spoken to as Claude Code does, with a strip off the screen. All three tools, every refusal (too long, wrong file type, no lines, Ask busy, over 1 MB, Cueline not open), and accents and HTML shown as plain text. Only this user may open the pipe, not over the network. Half a request is given up after 5 s, a second program cannot take the pipe's name, eight calls at once all get an answer, and the helper ends when Claude Code closes it. A new helper takes the place of one that is running.
+- **Real Claude Code 2.1.296** called `strip_status` and `show_on_strip` in the open Cueline, once through a scratch `mcp.json` and once through a scratch copy of the plugin. The app's log shows all four calls.
+- **Install** (`--only plugin-install`) worked in a scratch `CLAUDE_CONFIG_DIR`, from the repo on GitHub, and a second Install did no harm. Nothing was installed in the user's own Claude Code.
+
+- **The shared plugin files** now start a launcher (`bin/cueline-mcp` on the Mac, `bin/cueline-mcp.cmd` on Windows; plugin version 0.1.1). Two fresh clones of the branch, with and without Windows line endings, installed and connected in scratch profiles, and a real session called `strip_status`. A copy in a folder with spaces and `&` in its name works too.
+
+**On `main` the plugin does not connect on Windows until this branch is merged:** there its `.mcp.json` still names the Mac's folder. The Mac's launcher was only run with a stand-in helper in Git Bash, not on a Mac.
+
+Not checked: another Windows account trying the pipe (only its rights were read), Cueline or Claude Code run as administrator, and the changed uninstaller line that removes the helper.
+
+### By hand
+
+1. Settings, Plugins: the Claude plugin row says "Not installed" or "Installed".
+2. Once this branch is merged to `main`: press **Install**, start a new Claude Code session, run `/mcp` (`cueline` is connected), and ask "what is on my Cueline strip".
+3. Ask Claude Code to write a short script and put it on the strip.
+4. On a Mac, before merging: with Cueline open, run `claude --plugin-dir claude-plugin` in this branch. `/mcp` should show `cueline` as connected.
+
+## Ask, the basic part (22 Dec 2026, not released)
+
+Branch `feat/windows-ask`, on the same PC as below.
+
+Run on this PC:
+
+- **Checks:** 206 logic checks and all 24 Node test files pass; `--self-check` and every part of `--windows-check` pass. The prompt rules are compared with the Mac's source, word for word.
+- **Hearing the call** (`--hear-check`): a sentence said by another program was heard whole (8 of 8 words); Cueline's own was not (0 of 6). With the caller icon the microphone was not opened. With the microphone icon, the call's echo on the microphone was dropped. The fallback works too, and hears Cueline's own sound, as expected. 15 seconds of a quiet room gave no words, twice.
+- **On the strip** (`--windows-check --only ask`): listening, thinking, the streamed answer, the x, Cancel and the hear pill, by clicks on the real page. The strip pauses and plays on. When the page's process is ended during an Ask, Ask stops and the strip comes back playing.
+- **A whole Ask** (`--windows-check --only ask-live`), with a stand-in for Claude Code: the real global key, a sentence from another program, the answer on the card; Follow my voice pauses and listens again; holding the key cancels; nothing said sends nothing.
+- **Hidden from capture:** with an answer card on the screen, 0.0% of a screen capture of that place changed. With `--show-in-capture`, 99.8% did.
+- **Running Claude Code,** with a stand-in started through an npm-style `claude.cmd`: accents arrive whole, API keys are not passed on, an early exit and a reached limit give their messages, and a run that hangs is ended after 30 s with the program it had started.
+
+- **A real answer** (`--ask-check`, one question each): Faster 2.6 s to the first word, 4.1 s for all of it; Smarter 3.8 s and 6.6 s. The user also tried Ask by hand, and it works. Before they signed in, Cueline said "Claude Code is not signed in. Open a terminal, run claude and type /login."
+
+Not checked: a real call, Bluetooth earbuds, changing the headset while Ask listens, a PC without process loopback, and a real npm install of Claude Code.
+
+### By hand
+
+1. Open a terminal, run `claude`, type `/login` and sign in. In Cueline, open Settings and press **Check connection**. It should say "Connected (Claude Code ...)".
+2. Play any video where someone asks a question. Press Ctrl+Alt+A, let the question play, and press it again. The answer should be about that question. Try Faster and Smarter.
+3. Load your script, go to a line, and ask about something written near it. The answer should use your script.
+4. Ask a follow-up, such as "and how much does it cost?". It should know what "it" is.
+5. Join a real Teams call with a second person. Let them ask, once with the phone icon and once with the microphone icon, on headphones and on speakers.
+6. With the phone icon, check that Windows shows no microphone icon in the taskbar for Cueline while it listens (Teams shows its own).
+7. While Ask listens, unplug or switch your headset. It should keep listening, and the words from before should still count.
+8. Try Bluetooth earbuds with the microphone icon. The sound drops to call quality while Ask listens, then comes back.
+9. Hold Ctrl+Alt+A for a second while it listens. It should cancel and send nothing.
+10. In Follow my voice, ask something, then close the card. The strip should follow you again.
+11. Share your whole screen or record it with an answer card up. The strip and the card must not be there.
+12. Choose another Ask key in Settings, Keys, and use it.
+
 ## 0.2.3 (22 Dec 2026)
 
 Branch `fix/windows-0.2.3`, on the same PC as below: Windows 11 Home build 26320, WebView2 Runtime 160.0.4443.27, .NET 8 SDK 8.0.319, two monitors (250% and 150%), built-in Realtek microphone array. The 0.1.0 results further down still stand except where this section says otherwise; they were not all run again.

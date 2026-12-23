@@ -34,6 +34,19 @@ public static class SettingsJson
                 foreach (var p in keys.EnumerateObject())   // unknown actions and non-string values are ignored
                     if (KeyActions.Parse(p.Name) is { } a && Text(p.Value) is { } k) s.Keys[a] = k;
             s.SpeechLocale = Str(r, "speechLocale");
+            if (Hearings.Parse(Str(r, "askHearing")) is { } hearing) s.AskHearing = hearing;
+            if (Str(r, "askModel") is { } model) s.AskModel = model;
+            if (AskModes.Parse(Str(r, "askMode")) is { } mode) s.AskMode = mode;
+            if (Str(r, "askInstructions") is { } own) s.AskInstructions = own;
+            if (Assistants.Parse(Str(r, "askAssistant")) is { } assistant) s.AskAssistant = assistant;
+            s.AskSaveChats = Get(r, "askSaveChats", JsonValueKind.True) is not null;
+            s.AskChatInPlace = Get(r, "askChatInPlace", JsonValueKind.True) is not null;
+            if (Get(r, "askChats", JsonValueKind.Object) is { } chats)   // a broken entry is dropped, the rest stays
+                foreach (var p in chats.EnumerateObject())
+                    if (Assistants.Parse(p.Name) is { } a && Chat(p.Value) is { } chat) s.AskChats[a] = chat;
+            s.AskKeepListening = Get(r, "askKeepListening", JsonValueKind.True) is not null;
+            s.AskIncludeScreen = Get(r, "askIncludeScreen", JsonValueKind.True) is not null;
+            if (Str(r, "askRecapFolder") is { Length: > 0 } folder) s.AskRecapFolder = folder;
             s.Frame = Frame(r);
             s.FrameScale = Num(r, "frameScale");
             if (Get(r, "lastScript", JsonValueKind.Object) is { } last) s.LastScript = Script(last);
@@ -61,6 +74,20 @@ public static class SettingsJson
                 if (s.Keys.TryGetValue(a, out var k)) w.WriteString(KeyActions.Name(a), k);
             w.WriteEndObject();
             if (s.SpeechLocale is not null) w.WriteString("speechLocale", s.SpeechLocale);
+            w.WriteString("askHearing", s.AskHearing.Name());
+            w.WriteString("askModel", s.AskModel);
+            w.WriteString("askMode", s.AskMode.Name());
+            w.WriteString("askInstructions", s.AskInstructions);
+            w.WriteString("askAssistant", s.AskAssistant.Name());
+            w.WriteBoolean("askSaveChats", s.AskSaveChats);
+            w.WriteBoolean("askChatInPlace", s.AskChatInPlace);
+            w.WriteStartObject("askChats");
+            foreach (var a in Assistants.All)
+                if (s.AskChats.TryGetValue(a, out var chat)) { w.WritePropertyName(a.Name()); Chat(w, chat); }
+            w.WriteEndObject();
+            w.WriteBoolean("askIncludeScreen", s.AskIncludeScreen);
+            w.WriteBoolean("askKeepListening", s.AskKeepListening);
+            if (s.AskRecapFolder is not null) w.WriteString("askRecapFolder", s.AskRecapFolder);
             if (s.Frame is not null)
             {
                 w.WriteStartArray("frame");
@@ -90,6 +117,26 @@ public static class SettingsJson
         w.WriteString("text", s.Text);
         w.WriteNumber("line", s.Line);
         w.WriteEndObject();
+    }
+
+    /// <summary>The Mac writes a date as the seconds since 2001 began.</summary>
+    static readonly DateTimeOffset Since = new(2001, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    static void Chat(Utf8JsonWriter w, ChatRef c)
+    {
+        w.WriteStartObject();
+        w.WriteString("id", c.Id);
+        w.WriteString("title", c.Title);
+        w.WriteNumber("updated", (c.Updated - Since).TotalSeconds);
+        if (c.Folder is not null) w.WriteString("folder", c.Folder);
+        w.WriteEndObject();
+    }
+
+    static ChatRef? Chat(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object || Str(e, "id") is not { } id || Str(e, "title") is not { } title || Num(e, "updated") is not { } at) return null;
+        try { return new(id, title, Since.AddSeconds(at), Str(e, "folder")); }
+        catch (ArgumentOutOfRangeException) { return null; }
     }
 
     static LastScript? Script(JsonElement e) =>

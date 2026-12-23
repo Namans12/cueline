@@ -15,10 +15,12 @@ public sealed partial class PresenterApp
         if (!session.Settled || revealed == session.Generation) return;
         revealed = session.Generation;
         _ = web.Run(StripWeb.Reveal);
+        voice.ScriptRestored();
     }
 
     void Run(IReadOnlyList<PageCommand> commands)
     {
+        AskFollowsPage();
         foreach (var c in commands)
         {
             switch (c)
@@ -26,6 +28,7 @@ public sealed partial class PresenterApp
                 case PageCommand.Configure:
                     ApplyLook();
                     ConfigurePage();
+                    ask.PageReady();
                     ShowEarlyStatus();
                     break;
                 case PageCommand.VoicePageStarted:
@@ -40,9 +43,11 @@ public sealed partial class PresenterApp
                     break;
                 case PageCommand.VoiceScriptLoaded:
                     voice.ScriptLoaded();
+                    ask.ScriptLoaded();
                     break;
                 case PageCommand.VoicePosition p:
                     voice.PagePosition(p.Mode, p.Playing);
+                    ask.Position(p.Mode, p.Playing);
                     break;
                 case PageCommand.Save:
                     Save();
@@ -63,6 +68,21 @@ public sealed partial class PresenterApp
                     break;
                 case PageCommand.ReadDrop d:
                     ReadDrop(d.Name);
+                    break;
+                case PageCommand.Ask a:
+                    AskClicked(a.Click);
+                    break;
+                case PageCommand.AskFor f:
+                    ask.Request(f.Preset);
+                    break;
+                case PageCommand.AskTyped t:
+                    ask.SendTyped(t.Text);
+                    break;
+                case PageCommand.AskTypeBox b:
+                    typing.SetBox(b.Box);
+                    break;
+                case PageCommand.AskContext x:
+                    ask.Context(x.Script);
                     break;
                 case PageCommand.Log l:
                     Log.Write("page: " + l.Text);

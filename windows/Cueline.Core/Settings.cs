@@ -24,6 +24,28 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>Stored key strings by action. A string that does not parse stays stored; Combo falls back.</summary>
     public Dictionary<KeyAction, string> Keys { get; set; } = new(DefaultKeys);
     public string? SpeechLocale { get; set; }
+    /// <summary>Who Ask listens to, and which model answers: "haiku" (Faster) or "sonnet" (Smarter), whichever assistant it is.</summary>
+    public Hearing AskHearing { get; set; } = Hearing.CallerAndMe;
+    public string AskModel { get; set; } = ClaudeLaunch.Faster;
+    /// <summary>The kind of call, and the presenter's own words, sent with every Ask.</summary>
+    public AskMode AskMode { get; set; }
+    public string AskInstructions { get; set; } = "";
+    /// <summary>Whose command line answers Ask.</summary>
+    public Assistant AskAssistant { get; set; } = Assistant.Claude;
+    /// <summary>Keep each call as a chat of the assistant's, and continue a picked chat itself, not in a copy.</summary>
+    public bool AskSaveChats { get; set; }
+    public bool AskChatInPlace { get; set; }
+    /// <summary>The chat picked to continue, for each assistant that has one.</summary>
+    public Dictionary<Assistant, ChatRef> AskChats { get; set; } = [];
+    public ChatRef? PickedChat => AskChats.GetValueOrDefault(AskAssistant);
+    /// <summary>From the call's first Ask on, Ask goes on listening. Off until the user turns it on.</summary>
+    public bool AskKeepListening { get; set; }
+    /// <summary>Ask can send one picture of the screen, with the screen key only. Off until the user turns it on.</summary>
+    public bool AskIncludeScreen { get; set; }
+    /// <summary>The screen key is in use: the switch is on and the assistant can take a picture.</summary>
+    public bool ScreenKeyOn => AskIncludeScreen && AskAssistant.AcceptsImage();
+    /// <summary>Where recaps are saved as files; null (no file) until the user picks a folder.</summary>
+    public string? AskRecapFolder { get; set; }
     /// <summary>The strip's frame: x, y, width, height in Windows screen coordinates (y down).</summary>
     public double[]? Frame { get; set; }
     /// <summary>The display scale (1.5 for 150%) of the monitor when Frame was saved; null in files from before 0.2.3.
@@ -43,6 +65,8 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     {
         [KeyAction.Toggle] = "ctrl+alt+space", [KeyAction.Back] = "ctrl+alt+up", [KeyAction.Forward] = "ctrl+alt+down",
         [KeyAction.Slower] = "ctrl+alt+left", [KeyAction.Faster] = "ctrl+alt+right", [KeyAction.ShowHide] = "ctrl+alt+h",
+        [KeyAction.Ask] = "ctrl+alt+a", [KeyAction.History] = "ctrl+alt+r", [KeyAction.Type] = "ctrl+alt+t",
+        [KeyAction.AskScreen] = "ctrl+alt+s",
     };
 
     /// <summary>Settings from the file's text, field by field, with the clamps applied. Never throws: a broken
@@ -62,6 +86,8 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         s.TextSize = double.IsFinite(s.TextSize) ? Math.Clamp(s.TextSize, TextSizeMin, TextSizeMax) : 28;
         s.DefaultWpm = Math.Clamp(s.DefaultWpm, WpmMin, WpmMax);
         if (!Themes.Contains(s.Theme)) s.Theme = "paper";
+        if (s.AskModel != ClaudeLaunch.Smarter) s.AskModel = ClaudeLaunch.Faster;
+        s.AskInstructions = Cut.Head(s.AskInstructions, AskPrompt.CustomLimit);
         return s;
     }
 
@@ -97,19 +123,21 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public KeyCombo Combo(KeyAction action) =>
         Keys.TryGetValue(action, out var s) && KeyCombo.Parse(s) is { } c ? c : KeyCombo.Parse(DefaultKeys[action])!;
 
-    /// <summary>Every action's combo, for registering.</summary>
-    public Dictionary<KeyAction, KeyCombo> Combos() => KeyActions.All.ToDictionary(a => a, Combo);
+    /// <summary>Every action's combo, for registering: the screen key only while it is in use.</summary>
+    public Dictionary<KeyAction, KeyCombo> Combos() => KeyActions.All.Where(a => a != KeyAction.AskScreen || ScreenKeyOn).ToDictionary(a => a, Combo);
 
     /// <summary>What `presenter.configure` takes.</summary>
     public Dictionary<string, object> PageConfig() => new()
     {
         ["theme"] = Theme, ["textSize"] = TextSize, ["opacity"] = Opacity, ["paperOpacity"] = PaperOpacity, ["defaultWpm"] = DefaultWpm,
+        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name(), ["presets"] = true, ["history"] = true, ["typing"] = true },
     };
 
     public PresenterSettings Clone()
     {
         var s = (PresenterSettings)MemberwiseClone();
         s.Keys = new(Keys);
+        s.AskChats = new(AskChats);
         s.Frame = Frame?.ToArray();
         s.Recents = [.. Recents];
         return s;
@@ -119,7 +147,10 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions && AskRecapFolder == o.AskRecapFolder && AskIncludeScreen == o.AskIncludeScreen && AskKeepListening == o.AskKeepListening &&
+        AskAssistant == o.AskAssistant && AskSaveChats == o.AskSaveChats && AskChatInPlace == o.AskChatInPlace &&
+        AskChats.Count == o.AskChats.Count && AskChats.All(c => o.AskChats.GetValueOrDefault(c.Key) == c.Value) &&
+        (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&
         LastScript == o.LastScript && Recents.SequenceEqual(o.Recents);
 
     public override bool Equals(object? obj) => Equals(obj as PresenterSettings);

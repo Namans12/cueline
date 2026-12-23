@@ -46,6 +46,17 @@ sealed class TrayMenu : IDisposable
 
     public void Show() => icon.Visible = true;
 
+    /// <summary>Keep listening's dot on the icon, hollow while nothing is heard, and the tip that says so.</summary>
+    public void ShowLive(bool on, bool hearing)
+    {
+        icon.Text = !on ? "Cueline" : hearing ? "Cueline is listening to the call" : "Keep listening is on, but not hearing the call now";
+        var old = icon.Icon;
+        icon.Icon = AppIcon.Load(SystemInformation.SmallIconSize, on, hearing);
+        old?.Dispose();
+    }
+
+    internal NotifyIcon Icon => icon;
+
     /// <summary>The menu as it would open now, one line per item (submenus indented), for the self-check.</summary>
     public IEnumerable<string> Describe()
     {
@@ -102,6 +113,13 @@ sealed class TrayMenu : IDisposable
             mode.DropDownItems.Add(new ToolStripMenuItem(PanelState.Modes[i], null, (_, _) => app.SetMode(voice)) { Checked = st.ModeIndex == i });
         }
         menu.Items.Add(mode);
+
+        var hears = Sub("Ask Hears");
+        foreach (var (title, h) in new[] { ("Caller only", Hearing.Caller), ("Caller and me", Hearing.CallerAndMe) })
+            hears.DropDownItems.Add(new ToolStripMenuItem(title, null, (_, _) => app.SetHearing(h)) { Checked = s.AskHearing == h });
+        menu.Items.Add(hears);
+        Add(app.Ask.Recapping ? "Writing Recap..." : "End Call and Write Recap", app.Ask.EndCall);
+        menu.Items[^1].Enabled = app.Ask.CanEndCall;
 
         // Voice mode moves with the voice, so pace does not apply there.
         menu.Items.Add(new ToolStripMenuItem(st.PaceTitle) { Enabled = false });

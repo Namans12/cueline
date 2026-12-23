@@ -15,6 +15,7 @@ sealed class VoskVoice : IVoiceMode
     bool on;
     bool pageVoice;           // the page's mode, from its position messages
     bool pagePlaying = true;  // in voice mode: listening, not paused
+    bool playAfterRestore;    // the page restarted while Ask held steady pace paused
 
     public VoskVoice(IStripPage page, Func<string?> storedLocale)
     {
@@ -81,6 +82,19 @@ sealed class VoskVoice : IVoiceMode
         if (!pageVoice || playing is not { } p) return;
         pagePlaying = p;
         if (On) speech.SetPaused(!p);
+    }
+
+    public void AskEndedByRestart(AskRunningMode was)
+    {
+        if (was == AskRunningMode.Voice) pagePlaying = true;   // PageStarted sends it
+        else playAfterRestore = true;
+    }
+
+    public void ScriptRestored()
+    {
+        if (!playAfterRestore) return;
+        playAfterRestore = false;
+        if (!pageVoice) page.Send("play");
     }
 
     void StartSpeech()

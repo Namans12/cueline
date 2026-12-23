@@ -10,7 +10,7 @@ namespace Cueline.Speech;
 /// </summary>
 static class AudioDevices
 {
-    const int Capture = 1, Console = 0;   // eCapture, eConsole: the "Default device" the wave mapper records from
+    const int Render = 0, Capture = 1, Console = 0;   // eRender, eCapture, eConsole: the "Default device" the wave mapper records from
 
     /// <summary>The default microphone's name, or null when there is none.</summary>
     public static string? DefaultMicrophoneName()
@@ -45,21 +45,33 @@ static class AudioDevices
             Read(Registry.CurrentUser, store + @"\NonPackaged"));
     }
 
-    /// <summary>Calls `changed` (on a Core Audio thread) when the default microphone changes or a device comes or
-    /// goes. Dispose to stop.</summary>
-    public static IDisposable Watch(Action changed) => new Watcher(changed);
+    /// <summary>The default output device's audio client, for plain loopback; null when there is no device.</summary>
+    public static object? ActivateDefaultOutput(Guid iid)
+    {
+        var e = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+        try
+        {
+            if (e.GetDefaultAudioEndpoint(Render, Console, out var device) != 0 || device is null) return null;
+            return device.Activate(ref iid, 23, IntPtr.Zero, out var client) == 0 ? client : null;   // CLSCTX_ALL
+        }
+        finally { Marshal.ReleaseComObject(e); }
+    }
+
+    /// <summary>Calls `changed` (on a Core Audio thread) when the default microphone (or, with `output`, the default
+    /// output device) changes or goes. Dispose to stop.</summary>
+    public static IDisposable Watch(Action changed, bool output = false) => new Watcher(changed, output ? Render : Capture);
 
     sealed class Watcher : IDisposable
     {
         readonly IMMDeviceEnumerator enumerator;
         readonly Client client;
 
-        public Watcher(Action changed)
+        public Watcher(Action changed, int flow)
         {
             enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
             string? id = null;
-            if (enumerator.GetDefaultAudioEndpoint(Capture, Console, out var device) == 0 && device is not null) device.GetId(out id);
-            client = new Client(changed) { Current = id };
+            if (enumerator.GetDefaultAudioEndpoint(flow, Console, out var device) == 0 && device is not null) device.GetId(out id);
+            client = new Client(changed, flow) { Current = id };
             Marshal.ThrowExceptionForHR(enumerator.RegisterEndpointNotificationCallback(client));
         }
 
@@ -71,9 +83,10 @@ static class AudioDevices
     }
 
     [ComVisible(true)]
-    sealed class Client(Action changed) : IMMNotificationClient
+    sealed class Client(Action changed, int watched) : IMMNotificationClient
     {
-        /// <summary>The default microphone's id: only its own changes matter (speakers coming and going do not).</summary>
+        /// <summary>The default device's id: only its own changes matter (for the microphone, speakers coming and going do
+        /// not).</summary>
         public volatile string? Current;
 
         public void OnDeviceStateChanged(string id, int state) { if (id == Current) changed(); }
@@ -81,7 +94,7 @@ static class AudioDevices
         public void OnDeviceRemoved(string id) { if (id == Current) changed(); }
         public void OnDefaultDeviceChanged(int flow, int role, string? id)
         {
-            if (flow != Capture || role != Console || id == Current) return;
+            if (flow != watched || role != Console || id == Current) return;
             Current = id;
             changed();
         }

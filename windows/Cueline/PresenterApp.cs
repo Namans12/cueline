@@ -17,6 +17,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     readonly StripWindow window = new();
     readonly StripInput input;
     readonly StripWeb web;
+    readonly StripTyping typing;
     readonly TopmostKeeper keeper;
     readonly ForegroundTracker front = new();
     readonly IVoiceMode voice;
@@ -42,14 +43,19 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         session = new PageSession(() => settings);
         input = new StripInput(window, () => settings.TextSize);
         web = new StripWeb(window);
+        typing = new StripTyping(window, web, input);
+        typing.Lost += () => ask?.CloseTyping();
         keeper = new TopmostKeeper(() => window.IsHandleCreated ? window.Handle : IntPtr.Zero);
         voice = parts.Voice(this, () => settings.SpeechLocale);
         voice.Changed += RaiseChanged;
-        hotKeys = parts.HotKeys(a => Perform(a));
+        ears = parts.Ears();
+        ask = new AskController(this, ears, parts.Assistant(), parts.Assistant());
+        hotKeys = parts.HotKeys(KeyPressed);
         tray = new TrayMenu(this);
         tray.MenuOpen += open => keeper.Held = open;
         statusClear.Tick += (_, _) => { statusClear.Stop(); Send("setStatus", ""); };
         WatchDisplays();
+        WatchSystem();
     }
 
     // ---- state ----
@@ -119,13 +125,34 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     // ---- actions ----
 
-    /// <summary>A key, the tray or Settings: pause or resume, a line back or forward, slower, faster, show or hide.</summary>
+    /// <summary>A global key. Only Ask and the screen key care when it comes up: a press is decided then, and a hold cancels.</summary>
+    void KeyPressed(KeyAction a, bool down)
+    {
+        if (a is not (KeyAction.Ask or KeyAction.AskScreen)) { if (down) Perform(a); }
+        else if (down) ask.KeyDown();
+        else if (a == KeyAction.Ask) ask.KeyUp();
+        else ask.ScreenKeyUp();
+    }
+
+    /// <summary>A key, the tray or Settings: pause or resume, a line back or forward, slower, faster, show or hide, Ask.</summary>
     public void Perform(KeyAction a)
     {
         switch (a)
         {
             case KeyAction.ShowHide:
                 ShowHide();
+                break;
+            case KeyAction.Ask:
+                ask.Press();
+                break;
+            case KeyAction.History:
+                ask.HistoryKey();
+                break;
+            case KeyAction.AskScreen:
+                ask.ScreenPress();
+                break;
+            case KeyAction.Type:
+                ask.OpenTyping();
                 break;
             default:
                 Send(KeyActions.Name(a));
@@ -141,7 +168,11 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     public void ShowHide()
     {
-        if (window.IsShown) window.HideStrip();
+        if (window.IsShown)
+        {
+            ask.CloseTyping(hiding: true);
+            window.HideStrip();
+        }
         else if (StripUsable) window.ShowStrip();
         RaiseChanged();
     }
@@ -181,6 +212,8 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         var lookChanged = settings.LookDiffers(old);
         if (lookChanged) ApplyLook();
         if (old.SpeechLocale != settings.SpeechLocale) voice.LanguageChanged();
+        if (old.AskKeepListening != settings.AskKeepListening) ask.KeepListeningSwitched();
+        if (old.ScreenKeyOn != settings.ScreenKeyOn) settingsWindow?.ShowRefused(ApplyKeys());
         ConfigurePage();
         RaiseChanged();
     }
@@ -199,6 +232,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     {
         Save();
         Dispose();
+        Cueline.Ask.ScreenFile.Sweep(Cueline.Ask.AssistantCli.Folder);
         Application.Exit();
     }
 
@@ -262,6 +296,10 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     public void Dispose()
     {
         StopWatchingDisplays();
+        StopWatchingSystem();
+        plugin?.Dispose();
+        ask.Quit();   // stops listening and ends a running Claude Code
+        (ears as IDisposable)?.Dispose();
         statusClear.Dispose();
         tray.Dispose();
         keeper.Dispose();

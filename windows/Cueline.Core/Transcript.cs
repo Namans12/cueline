@@ -47,7 +47,8 @@ public static class Transcript
 /// replaces them, so the transcript never loses its last words (which could step the follower back).
 /// Port of RunningTranscript in Transcript.swift (Swift calls partial results "volatile").
 /// </summary>
-public sealed class RunningTranscript
+/// <param name="limit">The most characters Text keeps (the strip's follower reads only the last 200; Ask keeps all).</param>
+public sealed class RunningTranscript(int limit = Transcript.Limit)
 {
     /// <summary>Part of a partial result: its text (with any leading space) and when its audio starts, in seconds.</summary>
     public readonly record struct Piece(string Text, double? Start);
@@ -56,7 +57,7 @@ public sealed class RunningTranscript
     IReadOnlyList<Piece> pieces = [];
     double partialEnd;
 
-    public string Text => Transcript.Running(finalText, string.Concat(pieces.Select(p => p.Text)));
+    public string Text => Transcript.Running(finalText, string.Concat(pieces.Select(p => p.Text)), limit);
 
     /// <summary>A partial result replaces the previous one. `end`: where its audio ends.</summary>
     public void Partial(IReadOnlyList<Piece> pieces, double end)
@@ -69,7 +70,7 @@ public sealed class RunningTranscript
     /// ends at or before it, all of it goes. Without word times, a longer partial result stays whole until replaced.</summary>
     public void Final(string text, double end)
     {
-        finalText = Transcript.Running(finalText, text, limit: 1000);
+        finalText = Transcript.Running(finalText, text, Math.Max(1000, limit));
         if (partialEnd <= end) { pieces = []; return; }
         if (pieces.All(p => p.Start is not null))
             pieces = pieces.Where(p => p.Start!.Value >= end - 1e-6).ToList();
