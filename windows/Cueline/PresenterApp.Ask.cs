@@ -29,6 +29,8 @@ public sealed partial class PresenterApp : IAskHost
 
     void IAskHost.ChatChanged() => Changed?.Invoke();
 
+    async void IAskHost.TakePicture(Action<ScreenShot?> then) => then(await Cueline.Ask.ScreenCapture.Take());
+
     /// <summary>The file can be up to 4 MB of text, so it is read off the UI thread.</summary>
     async void IAskHost.ReadChat(string id, Action<string?> then) => then(await Task.Run(() => Cueline.Ask.ChatFiles.Excerpt(id).Text));
 

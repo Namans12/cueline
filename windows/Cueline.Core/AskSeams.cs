@@ -23,6 +23,9 @@ public interface IAskHost
     void ReadChat(string id, Action<string?> then);
     /// <summary>The call's chat (AskController.CallChat) is another one, or none.</summary>
     void ChatChanged();
+    /// <summary>One picture of the screen under the pointer, without Cueline's windows, given to `then` on the UI thread; null
+    /// when none could be taken.</summary>
+    void TakePicture(Action<ScreenShot?> then);
     /// <summary>Writes a recap file, off the UI thread, and says on it why it could not (null: it is saved).</summary>
     void SaveRecap(string folder, string title, DateTime at, string markdown, Action<string?> then);
     /// <summary>Runs `action` once after `seconds`, on the same thread; disposing it first stops that.</summary>

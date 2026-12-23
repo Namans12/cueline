@@ -110,13 +110,19 @@ static class AssistantCli
         var a = ask.Assistant;
         var seconds = ask.Timeout ?? a.TimeoutSeconds();
         var ended = false;
+        string? file = null;
         void Fail(string message) { if (!ended) events(new ClaudeEvent.Failed(message)); ended = true; }
         try
         {
             if (Find(a) is not { } what) { Fail(AskFailure.NotInstalled(a)); return; }
-            var args = a.Arguments(ask.Plan, ask.Model, ask.Rules, ask.User, seconds);
+            if (ask.Screen is { } shot && a == Assistant.Codex)
+            {
+                MakeFolder();
+                file = ScreenFile.Write(shot, Folder);
+            }
+            var args = a.Arguments(ask.Plan, ask.Model, ask.Rules, ask.User, seconds, ask.Screen is not null, file);
             if (CommandLine.Join(args).Length > LongestLine) { Fail(AskFailure.TooMuch(a)); return; }
-            using var child = Start(what, args, a.Input(ask.Rules, ask.User), ask.Plan.Folder);
+            using var child = Start(what, args, a.Input(ask.Rules, ask.User, ask.Screen), ask.Plan.Folder);
             started(child);
             var late = false;
             using var limit = new System.Threading.Timer(_ => { late = true; child.Kill(); }, null, seconds * 1000, Timeout.Infinite);
@@ -137,6 +143,7 @@ static class AssistantCli
             Log.Write($"ask: {a.ShortName()} did not run: " + e.GetType().Name + ": " + e.Message);
             Fail(AskFailure.CouldNotStart(a));
         }
+        finally { if (file is not null) ScreenFile.Delete(file); }
     }
 }
 

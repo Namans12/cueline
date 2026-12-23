@@ -36,6 +36,16 @@ public sealed record ChatPlan(string? ContinueId = null, bool Fork = false, bool
         return new(picked.Id, Fork: !antigravity && !inPlace, Save: keep, Folder: folder);
     }
 
+    /// <summary>For an Ask with a picture, which must never be written into a chat that is kept: not saved, not named, never
+    /// the call's chat. With a picked chat it is an unsaved copy that still knows it: Claude gets its recent text, Codex an
+    /// ephemeral fork.</summary>
+    public static ChatPlan ForScreen(Assistant assistant, string? picked) => string.IsNullOrEmpty(picked) ? Plain : assistant switch
+    {
+        Assistant.Claude => new(ExcerptOf: picked),
+        Assistant.Codex => new(picked, Fork: true),
+        _ => Plain,
+    };
+
     static string NameFor(DateTime now) => "Cueline call, " + now.ToString("d MMM HH:mm", CultureInfo.InvariantCulture);
 }
 
@@ -112,6 +122,13 @@ public sealed class AskChats(Func<PresenterSettings> settings, Func<string, bool
         Assistant = s.AskAssistant;
         session = null;
         return Plan = calls.Plan(Assistant, s.PickedChat, s.AskSaveChats, s.AskChatInPlace, folderExists, DateTime.Now);
+    }
+
+    /// <summary>The next Ask carries a picture.</summary>
+    public ChatPlan BeginForScreen()
+    {
+        Begin();
+        return Plan = ChatPlan.ForScreen(Assistant, settings().PickedChat?.Id);
     }
 
     public void Reported(string id) => session = id;

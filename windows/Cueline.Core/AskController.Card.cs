@@ -7,6 +7,7 @@ public sealed partial class AskController
     {
         object card = flow.State switch
         {
+            AskState.Listening when picture is not null => new { state = "listening", note, screen = true },
             AskState.Listening => new { state = "listening", note },
             AskState.Thinking => new { state = "thinking" },
             AskState.Answer => AnswerCard(),

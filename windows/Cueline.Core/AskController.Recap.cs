@@ -70,6 +70,7 @@ public sealed partial class AskController
         job = null;
         memory.Clear();
         ForgetWords();
+        unseen = 0;
         callEnded = true;
         history.Add(new(RecapPrompt.Label, text, Recap: true));
         CloseTyping(closeBlank: false);

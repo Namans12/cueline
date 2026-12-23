@@ -60,6 +60,7 @@ static class Program
         {
             app = new PresenterApp(PresenterParts.Default);
             app.StartPlugin();
+            Ask.ScreenFile.Sweep(Ask.AssistantCli.Folder);
             Plugin.PluginHelper.InstallInBackground();
             await app.StartAsync();
             return -1;   // keep running until Quit

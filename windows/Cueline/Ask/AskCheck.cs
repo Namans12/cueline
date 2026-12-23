@@ -5,8 +5,9 @@ namespace Cueline.Ask;
 
 /// <summary>`Cueline.exe --ask-check "question" [file] [--model sonnet] [--assistant claude|codex|antigravity] [--save]
 /// [--twice] [--second "question"] [--chat id] [--in-place]
-/// [--recap]`: asks the user's own assistant one question, or two as one
-/// call, as Ask would (`--recap`: then a recap of them), and prints the plan, the chat, the answer and the times. Exits 0 when all were answered.</summary>
+/// [--recap] [--picture file]`: asks the user's own assistant one question, or two as one
+/// call, as Ask would (`--recap`: then a recap of them; `--picture`: as a screen Ask with that
+/// picture, never the real screen), and prints the plan, the chat, the answer and the times. Exits 0 when all were answered.</summary>
 static class AskCheck
 {
     public static int Run(string question, string[] args, string? outFile)
@@ -38,17 +39,24 @@ static class AskCheck
         var chats = new AskChats(() => settings, Directory.Exists);
         var memory = new AskMemory();
         var log = new CallLog();
+        ScreenShot? shot = null;
+        if (Value("--picture") is { } picture)
+        {
+            using var image = new Bitmap(picture);
+            shot = ScreenCapture.Encode(image);
+            lines.Add($"     picture: {shot?.Width} x {shot?.Height}, {shot?.Jpeg.Length} bytes");
+        }
         var all = true;
         string[] questions = args.Contains("--twice") || args.Contains("--second") ? [question, Value("--second") ?? question] : [question];
-        foreach (var q in questions) all &= One(q, settings, chats, memory, log, lines);
+        foreach (var q in questions) all &= One(q, settings, chats, memory, log, shot, lines);
         if (all && args.Contains("--recap")) all = Recap(settings, chats, log, lines);
         if (chats.Current is { } kept) lines.Add("     open later: " + kept.OpenLater(AssistantCli.Folder));
         return Report(all);
     }
 
-    static bool One(string question, PresenterSettings settings, AskChats chats, AskMemory memory, CallLog log, List<string> lines)
+    static bool One(string question, PresenterSettings settings, AskChats chats, AskMemory memory, CallLog log, ScreenShot? shot, List<string> lines)
     {
-        var plan = chats.Begin();
+        var plan = shot is null ? chats.Begin() : chats.BeginForScreen();
         string? excerpt = null;
         var about = plan.ContinueId is { } id ? (plan.Fork ? "copy of " : "continue ") + id : "new chat";
         if (plan.ExcerptOf is { } picked)
@@ -63,18 +71,18 @@ static class AskCheck
         var ask = answer.Begin();
         AskOutcome last = default;
         ChildProcess? child = null;
-        var prompt = AskPrompt.User("Them: " + question, ScriptContext.None, plan.IncludeEarlier ? memory.Exchanges : [], excerpt);
-        AssistantCli.Run(new(chats.Assistant, prompt, settings.AskModel, plan, AskPrompt.Rules), c => child = c, e =>
+        var prompt = AskPrompt.User("Them: " + question, ScriptContext.None, plan.IncludeEarlier ? memory.Exchanges : [], excerpt, screen: shot is not null);
+        AssistantCli.Run(new(chats.Assistant, prompt, settings.AskModel, plan, AskPrompt.RulesFor(AskMode.General, "", shot is not null), Screen: shot), c => child = c, e =>
         {
             if (e is ClaudeEvent.Text) first ??= clock.Elapsed.TotalSeconds;
-            if (e is ClaudeEvent.Session s) { chats.Reported(s.Id); lines.Add("     chat: " + s.Id); }
+            if (e is ClaudeEvent.Session s && shot is null) { chats.Reported(s.Id); lines.Add("     chat: " + s.Id); }
             if (answer.Take(e, ask, chats.Assistant) is not { Kind: not AskOutcomeKind.Ignore } o) return;
             last = o;
             if (answer.StoppedToolCall) child?.Kill();
         });
         memory.Record(question, last);
         log.Record(question, "Them: " + question, last, DateTime.Now);
-        chats.Finished(last);
+        if (shot is null) chats.Finished(last);
         var ok = last.Kind == AskOutcomeKind.Done;
         lines.Add($"{(ok ? "ok  " : "FAIL")} {(settings.AskModel == ClaudeLaunch.Smarter ? "Smarter" : "Faster")}: {last.Text}{(answer.StoppedToolCall ? " (tool call stopped)" : "")}");
         lines.Add($"     first word {(first is { } t ? $"{t:0.0} s" : "never")}, all of it {clock.Elapsed.TotalSeconds:0.0} s");

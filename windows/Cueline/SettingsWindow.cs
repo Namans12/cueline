@@ -57,6 +57,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         BuildAsk();
         NextColumn(AskPage, 0);
         BuildMode();
+        BuildScreen();
         NextColumn(AskPage, 1);
         BuildChats();
         NextColumn(ChatsPage, 0);

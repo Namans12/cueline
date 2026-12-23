@@ -1,3 +1,6 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
 namespace Cueline.Core;
 
 /// <summary>Which AI command line answers Ask (Assistant.swift). Always the user's own login, never an API key.</summary>
@@ -67,10 +70,28 @@ public static class Assistants
         return all;
     }
 
+    /// <summary>It can be given a picture of the screen.</summary>
+    public static bool AcceptsImage(this Assistant a) => a != Assistant.Antigravity;
+
     /// <summary>What goes on stdin. Codex and Antigravity have no flag for rules, so the rules lead the prompt;
-    /// Antigravity does not read stdin, so its prompt is an argument.</summary>
-    public static string Input(this Assistant a, string rules, string user) =>
-        a switch { Assistant.Codex => WithRules(rules, user), Assistant.Antigravity => "", _ => user };
+    /// Antigravity does not read stdin, so its prompt is an argument. Claude Code with
+    /// a picture gets one JSON line with the picture and then the text.</summary>
+    public static string Input(this Assistant a, string rules, string user, ScreenShot? screen = null) =>
+        a switch { Assistant.Claude when screen is not null => ImageLine(user, screen), Assistant.Codex => WithRules(rules, user), Assistant.Antigravity => "", _ => user };
+
+    static string ImageLine(string user, ScreenShot screen) => JsonSerializer.Serialize(new
+    {
+        type = "user",
+        message = new
+        {
+            role = "user",
+            content = new object[]
+            {
+                new { type = "image", source = new { type = "base64", media_type = "image/jpeg", data = Convert.ToBase64String(screen.Jpeg) } },
+                new { type = "text", text = user },
+            },
+        },
+    }, new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
 
     static string WithRules(string rules, string user) => $"Instructions:\n{rules}\n\n{user}";
 
@@ -95,8 +116,10 @@ public static class Assistants
         ""","permissions":{"deny":["command(*)","read_file(*)","write_file(*)","read_url(*)","execute_url(*)","download_url(*)","mcp(*)"]}}""";
 
     /// <summary>The whole argument list, every flag its own argument. `prompt` is used by Antigravity only. `timeout`: the
-    /// seconds this run may take, when not the usual (only Antigravity has a flag for it).</summary>
-    public static IReadOnlyList<string> Arguments(this Assistant a, ChatPlan plan, string askModel, string rules, string prompt, int? timeout = null)
+    /// seconds this run may take, when not the usual (only Antigravity has a flag for it). `screen`: a
+    /// picture goes along; `screenFile`: where it is, for Codex.</summary>
+    public static IReadOnlyList<string> Arguments(this Assistant a, ChatPlan plan, string askModel, string rules, string prompt, int? timeout = null,
+        bool screen = false, string? screenFile = null)
     {
         var model = a.ModelArguments(askModel);
         switch (a)
@@ -104,7 +127,8 @@ public static class Assistants
             case Assistant.Codex:
                 string[] keep = plan.Save ? [] : ["--ephemeral"];
                 string[] chat = plan.ContinueId is { } c ? [plan.Fork ? "fork" : "resume", c] : [];
-                return ["exec", "--json", "--skip-git-repo-check", "-s", "read-only", .. CodexLockdown, .. model, .. keep, .. chat, "-"];
+                string[] image = screenFile is null ? [] : ["--image=" + screenFile];
+                return ["exec", "--json", "--skip-git-repo-check", "-s", "read-only", .. CodexLockdown, .. model, .. keep, .. chat, .. image, "-"];
             case Assistant.Antigravity:
                 string[] adds = plan.ContinueId is { } g ? ["--conversation", g] : [];   // it adds to that chat: there is no fork
                 return ["-p", WithRules(rules, prompt), "--output-format", "stream-json", .. model, "--print-timeout", $"{timeout ?? a.TimeoutSeconds()}s",
@@ -114,12 +138,15 @@ public static class Assistants
                 if (plan.ContinueId is { } id) about.AddRange(["--resume", id]);
                 if (plan.ContinueId is not null && plan.Fork) about.Add("--fork-session");
                 if (plan.Name is { } name) about.AddRange(["-n", name]);
-                return ["-p", "--output-format", "stream-json", "--include-partial-messages", "--verbose", .. about, "--tools", "", "--setting-sources", "",
+                string[] input = screen ? ["--input-format", "stream-json"] : [];
+                return ["-p", .. input, "--output-format", "stream-json", "--include-partial-messages", "--verbose", .. about, "--tools", "", "--setting-sources", "",
                     "--strict-mcp-config", "--settings", """{"alwaysThinkingEnabled":false}""", .. model, "--append-system-prompt", rules];
         }
     }
 }
 
 /// <summary>One question for an assistant: who answers, the prompt, "haiku" (Faster) or "sonnet" (Smarter), what to do
-/// about chats, the rules, and the seconds it may take when not the assistant's usual.</summary>
-public sealed record AssistantAsk(Assistant Assistant, string User, string Model, ChatPlan Plan, string Rules, int? Timeout = null);
+/// about chats, the rules, and the seconds it may take when not the assistant's usual, and
+/// a picture of the screen.</summary>
+public sealed record AssistantAsk(Assistant Assistant, string User, string Model, ChatPlan Plan, string Rules, int? Timeout = null,
+    ScreenShot? Screen = null);

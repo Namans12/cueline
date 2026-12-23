@@ -31,7 +31,7 @@ sealed partial class SettingsWindow
         Assistant.Codex => "Codex, through your own ChatGPT login",
         Assistant.Antigravity => "Antigravity, through your own Google login",
         _ => "Claude, through your own Claude Code",
-    } + ". Audio never leaves this PC. If you choose End Call and Write Recap, the call's questions, answers and heard words are sent the same way, each time you choose it.";
+    } + ". Audio never leaves this PC. If you choose End Call and Write Recap, the call's questions, answers and heard words are sent the same way, each time you choose it. A picture of your screen goes only with the screen key, while that is on.";
 
     void BuildAsk()
     {
@@ -59,6 +59,7 @@ sealed partial class SettingsWindow
         SyncMode();
         SyncChats();
         SyncRecap();
+        SyncScreen();
     }
 
     void ShowAssistant()
@@ -78,6 +79,7 @@ sealed partial class SettingsWindow
         s.AskAssistant = Assistants.All[assistant.SelectedIndex];
         app.Apply(s);
         ShowAssistant();
+        Quietly(SyncScreen);
         LookForAssistant();
         LoadChats();
     }

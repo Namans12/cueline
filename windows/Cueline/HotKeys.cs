@@ -7,8 +7,8 @@ namespace Cueline;
 /// <summary>
 /// Global keys (HotKeys.swift) through RegisterHotKey on a message-only window, so they never take focus and the
 /// pressed key is not passed on to the app in front. A held key fires once (MOD_NOREPEAT), as Carbon hot keys do.
-/// Windows does not say when a hot key comes up, which only Ask needs (a hold cancels), so its key alone is looked at
-/// until it is up. No keyboard hook: Cueline never sees any other key.
+/// Windows does not say when a hot key comes up, which only Ask and the screen key need (a hold cancels), so the
+/// one that was pressed is looked at until it is up. No keyboard hook: Cueline never sees any other key.
 /// A combo an action above already uses is refused first (KeyCombo.Duplicates), so the refusal does not depend on
 /// the order of registration; a combo another app holds is refused by Windows. Both come back from Register for
 /// Settings to show.
@@ -21,17 +21,18 @@ sealed class HotKeys : NativeWindow, IHotKeys
     readonly Action<KeyAction, bool> fire;
     readonly List<int> registered = [];
     readonly Timer askUp = new() { Interval = 30 };
-    uint askKey;
+    readonly Dictionary<KeyAction, uint> askKeys = [];
+    KeyAction held;   // the one being looked at
 
-    /// <summary>`fire` gets each key as it goes down (true), and Ask's as it comes up (false).</summary>
+    /// <summary>`fire` gets each key as it goes down (true), and Ask's and the screen key as they come up (false).</summary>
     public HotKeys(Action<KeyAction, bool> fire)
     {
         this.fire = fire;
         askUp.Tick += (_, _) =>
         {
-            if (GetAsyncKeyState((int)askKey) < 0) return;
+            if (GetAsyncKeyState((int)askKeys.GetValueOrDefault(held)) < 0) return;
             askUp.Stop();
-            fire(KeyAction.Ask, false);
+            fire(held, false);
         };
         CreateHandle(new CreateParams { Caption = "Cueline keys", Parent = HWND_MESSAGE });
     }
@@ -51,7 +52,7 @@ sealed class HotKeys : NativeWindow, IHotKeys
             if (!duplicates.Contains(a) && RegisterHotKey(Handle, id, combo.Modifiers | KeyCombo.NoRepeat, combo.VirtualKey))
             {
                 registered.Add(id);
-                if (a == KeyAction.Ask) askKey = combo.VirtualKey;
+                if (a is KeyAction.Ask or KeyAction.AskScreen) askKeys[a] = combo.VirtualKey;
             }
             else
                 refused.Add(a);
@@ -75,8 +76,13 @@ sealed class HotKeys : NativeWindow, IHotKeys
             if (id >= 0 && id < KeyActions.All.Count && registered.Contains(id + 1))
             {
                 var a = KeyActions.All[id];
+                if (a is KeyAction.Ask or KeyAction.AskScreen)
+                {
+                    if (askUp.Enabled) return;   // the other one is still down
+                    held = a;
+                    askUp.Start();
+                }
                 fire(a, true);
-                if (a == KeyAction.Ask) askUp.Start();
             }
             return;
         }

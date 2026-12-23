@@ -38,6 +38,10 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     /// <summary>The chat picked to continue, for each assistant that has one.</summary>
     public Dictionary<Assistant, ChatRef> AskChats { get; set; } = [];
     public ChatRef? PickedChat => AskChats.GetValueOrDefault(AskAssistant);
+    /// <summary>Ask can send one picture of the screen, with the screen key only. Off until the user turns it on.</summary>
+    public bool AskIncludeScreen { get; set; }
+    /// <summary>The screen key is in use: the switch is on and the assistant can take a picture.</summary>
+    public bool ScreenKeyOn => AskIncludeScreen && AskAssistant.AcceptsImage();
     /// <summary>Where recaps are saved as files; null (no file) until the user picks a folder.</summary>
     public string? AskRecapFolder { get; set; }
     /// <summary>The strip's frame: x, y, width, height in Windows screen coordinates (y down).</summary>
@@ -60,6 +64,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         [KeyAction.Toggle] = "ctrl+alt+space", [KeyAction.Back] = "ctrl+alt+up", [KeyAction.Forward] = "ctrl+alt+down",
         [KeyAction.Slower] = "ctrl+alt+left", [KeyAction.Faster] = "ctrl+alt+right", [KeyAction.ShowHide] = "ctrl+alt+h",
         [KeyAction.Ask] = "ctrl+alt+a", [KeyAction.History] = "ctrl+alt+r", [KeyAction.Type] = "ctrl+alt+t",
+        [KeyAction.AskScreen] = "ctrl+alt+s",
     };
 
     /// <summary>Settings from the file's text, field by field, with the clamps applied. Never throws: a broken
@@ -116,8 +121,8 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public KeyCombo Combo(KeyAction action) =>
         Keys.TryGetValue(action, out var s) && KeyCombo.Parse(s) is { } c ? c : KeyCombo.Parse(DefaultKeys[action])!;
 
-    /// <summary>Every action's combo, for registering.</summary>
-    public Dictionary<KeyAction, KeyCombo> Combos() => KeyActions.All.ToDictionary(a => a, Combo);
+    /// <summary>Every action's combo, for registering: the screen key only while it is in use.</summary>
+    public Dictionary<KeyAction, KeyCombo> Combos() => KeyActions.All.Where(a => a != KeyAction.AskScreen || ScreenKeyOn).ToDictionary(a => a, Combo);
 
     /// <summary>What `presenter.configure` takes.</summary>
     public Dictionary<string, object> PageConfig() => new()
@@ -140,7 +145,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
         o is not null && Visible == o.Visible && Theme == o.Theme && TextSize == o.TextSize && Opacity == o.Opacity &&
         PaperOpacity == o.PaperOpacity && DefaultWpm == o.DefaultWpm && Factor == o.Factor &&
         Keys.Count == o.Keys.Count && Keys.All(k => o.Keys.TryGetValue(k.Key, out var v) && v == k.Value) &&
-        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions && AskRecapFolder == o.AskRecapFolder &&
+        SpeechLocale == o.SpeechLocale && AskHearing == o.AskHearing && AskModel == o.AskModel && AskMode == o.AskMode && AskInstructions == o.AskInstructions && AskRecapFolder == o.AskRecapFolder && AskIncludeScreen == o.AskIncludeScreen &&
         AskAssistant == o.AskAssistant && AskSaveChats == o.AskSaveChats && AskChatInPlace == o.AskChatInPlace &&
         AskChats.Count == o.AskChats.Count && AskChats.All(c => o.AskChats.GetValueOrDefault(c.Key) == c.Value) &&
         (Frame ?? []).SequenceEqual(o.Frame ?? []) && (Frame is null) == (o.Frame is null) && FrameScale == o.FrameScale &&

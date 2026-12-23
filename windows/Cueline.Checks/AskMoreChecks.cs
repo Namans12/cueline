@@ -40,6 +40,7 @@ static partial class AskMoreChecks
         History();
         Typing();
         Recap();
+        Screens();
     }
 
     static void History()

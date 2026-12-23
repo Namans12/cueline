@@ -124,12 +124,13 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     // ---- actions ----
 
-    /// <summary>A global key. Only Ask cares when it comes up: a press is decided then, and a hold cancels.</summary>
+    /// <summary>A global key. Only Ask and the screen key care when it comes up: a press is decided then, and a hold cancels.</summary>
     void KeyPressed(KeyAction a, bool down)
     {
-        if (a != KeyAction.Ask) { if (down) Perform(a); }
+        if (a is not (KeyAction.Ask or KeyAction.AskScreen)) { if (down) Perform(a); }
         else if (down) ask.KeyDown();
-        else ask.KeyUp();
+        else if (a == KeyAction.Ask) ask.KeyUp();
+        else ask.ScreenKeyUp();
     }
 
     /// <summary>A key, the tray or Settings: pause or resume, a line back or forward, slower, faster, show or hide, Ask.</summary>
@@ -145,6 +146,9 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
                 break;
             case KeyAction.History:
                 ask.HistoryKey();
+                break;
+            case KeyAction.AskScreen:
+                ask.ScreenPress();
                 break;
             case KeyAction.Type:
                 ask.OpenTyping();
@@ -207,6 +211,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         var lookChanged = settings.LookDiffers(old);
         if (lookChanged) ApplyLook();
         if (old.SpeechLocale != settings.SpeechLocale) voice.LanguageChanged();
+        if (old.ScreenKeyOn != settings.ScreenKeyOn) settingsWindow?.ShowRefused(ApplyKeys());
         ConfigurePage();
         RaiseChanged();
     }
@@ -225,6 +230,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     {
         Save();
         Dispose();
+        Cueline.Ask.ScreenFile.Sweep(Cueline.Ask.AssistantCli.Folder);
         Application.Exit();
     }
 

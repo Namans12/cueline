@@ -31,6 +31,7 @@ static partial class WindowsCheck
         if (Part("choices")) await CheckChoices(items);
         if (Part("ask")) await CheckAsk(items);
         if (Part("recap")) await CheckRecap(items);
+        if (Part("screen")) await CheckScreen(items);
         if (Part("chats")) await CheckChats(items);
         if (Part("plugin")) await CheckPlugin(items);
         if (only == "plugin-install") await CheckPluginInstall(items);

@@ -1,15 +1,15 @@
 namespace Cueline.Core;
 
 /// <summary>What a global key does. The settings file stores these by the Mac's names (see KeyActions.Name).</summary>
-public enum KeyAction { Toggle, Back, Forward, Slower, Faster, ShowHide, Ask, History, Type }
+public enum KeyAction { Toggle, Back, Forward, Slower, Faster, ShowHide, Ask, History, Type, AskScreen }
 
 public static class KeyActions
 {
     /// <summary>Every action, in the Mac's order. When two share a combo, the later one is refused.</summary>
     public static IReadOnlyList<KeyAction> All { get; } = Enum.GetValues<KeyAction>();
 
-    static readonly string[] Names = ["toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history", "type"];
-    static readonly string[] Titles = ["Pause or resume", "Back a line", "Forward a line", "Slower", "Faster", "Show or hide the strip", "Ask", "Show last answer", "Type a follow-up"];
+    static readonly string[] Names = ["toggle", "back", "forward", "slower", "faster", "showHide", "ask", "history", "type", "askScreen"];
+    static readonly string[] Titles = ["Pause or resume", "Back a line", "Forward a line", "Slower", "Faster", "Show or hide the strip", "Ask", "Show last answer", "Type a follow-up", "Ask about my screen"];
 
     public static string Name(KeyAction a) => Names[(int)a];
     public static KeyAction? Parse(string name) => Array.IndexOf(Names, name) is var i and >= 0 ? (KeyAction)i : null;

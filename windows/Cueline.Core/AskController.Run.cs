@@ -19,8 +19,11 @@ public sealed partial class AskController
         // Fixed now: the prompt is built after the page's script lines arrive, and a script loaded meanwhile clears `heard`
         // and `request`. A chip with no words in this listen works on the last words heard in this call.
         var words = heard.Text;
-        question = request?.Label ?? AskQuestion.Pick(words);
-        askedQuestion = request?.Remembered ?? question;
+        sentPicture = PictureToSend();
+        askedWithScreen = sentPicture is not null;
+        var plain = request?.Label ?? AskQuestion.Pick(words);
+        question = askedWithScreen ? ScreenAsk.Label(plain) : plain;   // memory and the recap keep the plain question
+        askedQuestion = request?.Remembered ?? plain;
         askedHeard = reusesHeard ? "" : words;
         sentRequest = request;
         sentHeard = typedFromIdle ? "" : request is not null && words.Length == 0 ? lastHeard : words;
@@ -32,27 +35,32 @@ public sealed partial class AskController
     }
 
     /// <summary>The script lines the page gave. Only they, the words heard, this call's earlier exchanges (unless the chat
-    /// it continues holds them) and the recent text of a Claude chat picked to be copied leave the PC, through the user's
-    /// own assistant.</summary>
+    /// it continues holds them), the recent text of a Claude chat picked to be copied and the picture the screen key took
+    /// leave the PC, through the user's own assistant.</summary>
     public void Context(ScriptContext script)
     {
         if (waitingForContext is not { } id) return;
         StopWaiting();
         if (script.Title.Length > 0) callTitle = script.Title;
         if (!answer.IsCurrent(id)) return;
-        var plan = chats.Begin();
+        var plan = askedWithScreen ? chats.BeginForScreen() : chats.Begin();
         if (plan.ExcerptOf is { } picked) host.ReadChat(picked, text => { if (answer.IsCurrent(id)) Ask(id, script, plan, text); });
         else Ask(id, script, plan, null);
     }
 
-    void Ask(int id, ScriptContext script, ChatPlan plan, string? pickedChat) =>
-        runner.Ask(new(chats.Assistant, AskPrompt.User(sentHeard, script, plan.IncludeEarlier ? memory.Exchanges : [], pickedChat, sentRequest),
-            host.Settings.AskModel, plan, AskPrompt.RulesFor(host.Settings.AskMode, host.Settings.AskInstructions)), e => Answered(e, id));
+    void Ask(int id, ScriptContext script, ChatPlan plan, string? pickedChat) => WithPicture(id, shot =>
+    {
+        // The chat it continues holds this call's earlier exchanges, but for the screen Asks, which are never in it.
+        var earlier = plan.IncludeEarlier ? memory.Exchanges : [.. memory.Exchanges.TakeLast(unseen)];
+        var s = host.Settings;
+        runner.Ask(new(chats.Assistant, AskPrompt.User(sentHeard, script, earlier, pickedChat, sentRequest, shot is not null), s.AskModel, plan,
+            AskPrompt.RulesFor(s.AskMode, s.AskInstructions, shot is not null), Screen: shot), e => Answered(e, id));
+    });
 
     void Answered(ClaudeEvent e, int id)
     {
         var thisCall = askedCall == call;
-        if (e is ClaudeEvent.Session s && answer.IsCurrent(id) && thisCall) chats.Reported(s.Id);
+        if (e is ClaudeEvent.Session s && answer.IsCurrent(id) && thisCall && !askedWithScreen) chats.Reported(s.Id);
         var outcome = answer.Take(e, id, chats.Assistant);
         if (outcome.Kind == AskOutcomeKind.Ignore) return;
         if (thisCall)
@@ -63,7 +71,12 @@ public sealed partial class AskController
         }
         if (outcome.Kind is AskOutcomeKind.Done or AskOutcomeKind.CutOff)
         {
-            if (thisCall) chats.Finished(outcome);
+            if (thisCall && askedWithScreen) unseen++;
+            else if (thisCall)
+            {
+                chats.Finished(outcome);
+                unseen = 0;   // it carried them
+            }
             recorded = true;
         }
         if (answer.StoppedToolCall) runner.Cancel();   // so it does not loop on tokens

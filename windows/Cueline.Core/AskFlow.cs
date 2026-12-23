@@ -31,6 +31,8 @@ public abstract record AskEvent
     public sealed record Requested(double At, bool Earlier) : AskEvent;
     /// <summary>A typed follow-up, sent from the card it was typed on: like a chip, but always with something to work from.</summary>
     public sealed record Typed(double At) : AskEvent;
+    /// <summary>A screen Ask that cannot go: no picture could be taken. The error card, in place of whatever was happening.</summary>
+    public sealed record ScreenFailed(string Message) : AskEvent;
 }
 
 public abstract record AskEffect
@@ -106,6 +108,16 @@ public sealed class AskFlow
                 return Requested(r.At, r.Earlier);
             case AskEvent.Typed y when State is AskState.Answer or AskState.Error:
                 return Requested(y.At, true);
+            case AskEvent.ScreenFailed f:
+                var was = State;
+                State = new AskState.Error(f.Message);
+                return was switch
+                {
+                    AskState.Idle => [new AskEffect.PausePlayback()],
+                    AskState.Listening => [new AskEffect.StopListening()],
+                    AskState.Thinking => [new AskEffect.CancelAnswer()],
+                    _ => [],
+                };
             case AskEvent.PageRestarted:
                 return Cancel([]);
             default:

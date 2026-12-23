@@ -45,7 +45,12 @@ public sealed partial class AskController
 
     // ---- input ----
 
-    public void KeyDown() { if (!RecapRefuses() && key.Down(host.Now)) Event(new AskEvent.KeyDown(host.Now)); }
+    public void KeyDown()
+    {
+        if (RecapRefuses() || !key.Down(host.Now)) return;
+        pressedAt = host.Now;
+        Event(new AskEvent.KeyDown(host.Now));
+    }
     public void KeyUp() { if (key.Up() && !Recapping) Event(new AskEvent.KeyUp(host.Now)); }
 
     /// <summary>The Ask pill (or the self-check): a press with no hold.</summary>
@@ -112,6 +117,7 @@ public sealed partial class AskController
         memory.Clear();
         ForgetWords();
         callEnded = false;
+        unseen = 0;
         history.Clear();
         recorded = false;
         chats.Reset();

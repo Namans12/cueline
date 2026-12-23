@@ -17,11 +17,12 @@ static partial class WindowsCheck
         public bool Listening;
         public string Prompt = "";
         public Action<ClaudeEvent>? Answer;
+        public ScreenShot? Screen;
         public void Start(Hearing h) { heard = new(); Listening = true; }
         public void SetHearing(Hearing h) { }
         public AskTranscript Stop() { Listening = false; return heard; }
         public void Hear(string them) { heard.Update(Speaker.Them, them, 1); Updated?.Invoke(heard); }
-        public void Ask(AssistantAsk ask, Action<ClaudeEvent> events) => (Prompt, Answer) = (ask.User, events);
+        public void Ask(AssistantAsk ask, Action<ClaudeEvent> events) => (Prompt, Answer, Screen) = (ask.User, events, ask.Screen);
         public void Cancel() => Answer = null;
     }
 

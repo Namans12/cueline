@@ -37,6 +37,7 @@ public sealed partial class AskController
             }
             ticker ??= host.After(1, Tick);
         }
+        if (flow.State is not AskState.Listening) picture = null;   // it is for the listen that took it
         if (flow.State is not AskState.Answer)   // the field lives only on an answer card
         {
             questionCard = false;
@@ -57,6 +58,7 @@ public sealed partial class AskController
     {
         runner.Cancel();
         answer.Drop();
+        sentPicture = null;
         StopWaiting();
     }
 
@@ -72,6 +74,8 @@ public sealed partial class AskController
         note = "";
         heardCallSent = false;
         heard = new AskTranscript();
+        picture = null;
+        if (pictureArmed) TakePicture();
         ears.Start(host.Settings.AskHearing);
     }
 

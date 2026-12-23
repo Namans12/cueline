@@ -60,10 +60,14 @@ sealed class World : IAskHost, IAskEars, IAskRunner
 
     void IAskRunner.Ask(AssistantAsk ask, Action<ClaudeEvent> events)
     {
-        Expect(ask.Rules == AskPrompt.RulesFor(Settings.AskMode, Settings.AskInstructions));
+        Expect(ask.Rules == AskPrompt.RulesFor(Settings.AskMode, Settings.AskInstructions, ask.Screen is not null));
         (Prompt, Model, Answer, Asked) = (ask.User, ask.Model, events, ask);
         Log.Add("claude " + ask.Model);
     }
+    /// <summary>The picture being taken: call it with what was taken.</summary>
+    public Action<ScreenShot?>? Picture;
+    public int Pictures;
+    public void TakePicture(Action<ScreenShot?> then) => (Picture, Pictures) = (then, Pictures + 1);
     /// <summary>The recap's own runner.</summary>
     public readonly RecapWorld Recap = new();
     public readonly List<string> Saved = [];
