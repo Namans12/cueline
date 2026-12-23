@@ -24,6 +24,9 @@ public sealed partial class PresenterApp : IAskHost
     void IAskHost.Resume() => Send("play");
     void IAskHost.EndedByRestart(AskRunningMode was) => voice.AskEndedByRestart(was);
 
+    bool IAskHost.BeginTyping() => window.IsShown && typing.Begin(front.CurrentVisible());
+    void IAskHost.EndTyping(bool hiding) => typing.End();
+
     void IAskHost.ChatChanged() => Changed?.Invoke();
 
     /// <summary>The file can be up to 4 MB of text, so it is read off the UI thread.</summary>
@@ -50,6 +53,9 @@ public sealed partial class PresenterApp : IAskHost
             case AskClick.Close: ask.Close(); break;
             case AskClick.Older: ask.PageHistory(-1); break;
             case AskClick.Newer: ask.PageHistory(1); break;
+            case AskClick.Type: ask.OpenTyping(); break;
+            case AskClick.TypeClose: ask.CloseTyping(); break;
+            case AskClick.TypeActivity: ask.TypingActivity(); break;
         }
     }
 

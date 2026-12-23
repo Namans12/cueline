@@ -23,12 +23,14 @@ public sealed partial class AskController
     /// they are in the history, so the page can draw the pager.</summary>
     Dictionary<string, object> AnswerCard()
     {
+        if (questionCard) return new() { ["state"] = "answer", ["typeCard"] = true, ["input"] = typing };
         var card = new Dictionary<string, object> { ["state"] = "answer" };
         var at = history.Viewing ?? history.Count - 1;
         var shown = history.Shown ?? new(question, answer.Shown);
         card["question"] = pluginCard is null ? shown.Question : "";
         card["answer"] = pluginCard ?? shown.Answer;
         if (pluginCard is null && (history.Viewing is not null || recorded) && history.Count > 0) card["history"] = new { index = at, count = history.Count };
+        if (typing) card["input"] = true;
         return card;
     }
 }

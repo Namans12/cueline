@@ -65,6 +65,12 @@ static class PageChecks
             Equal<C[]>([new C.Ask(AskClick.Close)], page.Message("""{"type":"askClose"}""").ToArray());
             Equal<C[]>([new C.Ask(AskClick.Older)], page.Message("""{"type":"askOlder"}""").ToArray());
             Equal<C[]>([new C.Ask(AskClick.Newer)], page.Message("""{"type":"askNewer"}""").ToArray());
+            Equal<C[]>([new C.Ask(AskClick.Type)], page.Message("""{"type":"askType"}""").ToArray());
+            Equal<C[]>([new C.Ask(AskClick.TypeClose)], page.Message("""{"type":"askTypeClose"}""").ToArray());
+            Equal<C[]>([new C.Ask(AskClick.TypeActivity)], page.Message("""{"type":"askTypeActivity"}""").ToArray());
+            Equal<C[]>([new C.AskTyped("hi")], page.Message("""{"type":"askTyped","text":"hi"}""").ToArray());
+            Equal<C[]>([new C.AskTypeBox(new RectD(1, 2, 30, 4))], page.Message("""{"type":"askTypeBox","x":1,"y":2,"w":30,"h":4}""").ToArray());
+            foreach (var bad in new[] { "\"w\":0,\"h\":4", "\"w\":\"9\",\"h\":4", "\"w\":9", "\"w\":100000,\"h\":4" }) Equal(0, page.Message($$"""{"type":"askTypeBox","x":1,"y":2,{{bad}}}""").Count);
             Equal<C[]>([new C.AskFor(AskPreset.Sumup)], page.Message("""{"type":"askPreset","preset":"sumup"}""").ToArray());
             foreach (var bad in new[] { "\"x\"", "7", "null" }) Equal<C[]>([], page.Message("{\"type\":\"askPreset\",\"preset\":" + bad + "}").ToArray());
             ScriptContext Read(string json) => ((C.AskContext)page.Message(json).Single()).Script;

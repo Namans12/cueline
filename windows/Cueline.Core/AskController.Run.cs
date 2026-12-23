@@ -17,9 +17,9 @@ public sealed partial class AskController
         askedQuestion = request?.Remembered ?? question;
         askedHeard = reusesHeard ? "" : words;
         sentRequest = request;
-        sentHeard = request is not null && words.Length == 0 ? lastHeard : words;
+        sentHeard = typedFromIdle ? "" : request is not null && words.Length == 0 ? lastHeard : words;
         request = null;
-        reusesHeard = false;
+        reusesHeard = typedFromIdle = false;
         waitingForContext = id;
         contextTimeout = host.After(0.5, () => Context(ScriptContext.None));
         host.Send("askContext");

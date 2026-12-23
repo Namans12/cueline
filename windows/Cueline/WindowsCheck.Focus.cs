@@ -1,5 +1,5 @@
-using System.Runtime.InteropServices;
 using Cueline.Native;
+using Cueline.Windows;
 
 namespace Cueline;
 
@@ -29,7 +29,7 @@ static partial class WindowsCheck
         using var app = new PresenterApp(parts) { DryRun = true };
         using var front = new FrontForm();
         front.Show();
-        ForceForeground(front.Handle);
+        Foreground.Take(front.Handle);
         await Pump(300);
         if (Win32.GetForegroundWindow() != front.Handle)
         {
@@ -49,7 +49,7 @@ static partial class WindowsCheck
             await Pump(400);
             var back = Win32.GetForegroundWindow() == front.Handle;
             items.Add(new($"tray focus: {name}", $"menu open={YesNo(menu.Visible || tookFocus)}, the tray window took focus={YesNo(tookFocus)}, focus back={YesNo(back)}", back));
-            ForceForeground(front.Handle);
+            Foreground.Take(front.Handle);
             await Pump(200);
         }
 
@@ -57,21 +57,6 @@ static partial class WindowsCheck
             m.Items.OfType<ToolStripMenuItem>().First(i => i.Text is "Pause" or "Resume").PerformClick());
         await Case("closed with Escape, then focus goes back", m => m.Close(ToolStripDropDownCloseReason.Keyboard));
 
-        if (before != IntPtr.Zero && Win32.IsWindow(before)) ForceForeground(before);
+        if (before != IntPtr.Zero && Win32.IsWindow(before)) Foreground.Take(before);
     }
-
-    /// <summary>Like SettingsWindow.ForceForeground: join the foreground thread's input for a moment.</summary>
-    static void ForceForeground(IntPtr hwnd)
-    {
-        var fg = Win32.GetForegroundWindow();
-        var theirs = Win32.GetWindowThreadProcessId(fg, out _);
-        var mine = Win32.GetCurrentThreadId();
-        if (fg == IntPtr.Zero || theirs == mine) { Win32.SetForegroundWindow(hwnd); return; }
-        AttachThreadInput(mine, theirs, true);
-        Win32.SetForegroundWindow(hwnd);
-        AttachThreadInput(mine, theirs, false);
-    }
-
-    [DllImport("user32.dll")]
-    static extern bool AttachThreadInput(uint from, uint to, bool attach);
 }

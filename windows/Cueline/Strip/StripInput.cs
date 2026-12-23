@@ -29,6 +29,11 @@ sealed class StripInput
     /// <summary>A drag or resize ended: save the frame.</summary>
     public event Action? FrameChanged;
     public bool Busy => pressed;
+    /// <summary>The follow-up field's frame in client pixels while it is open: the mouse there belongs to the page.</summary>
+    public Rectangle? Field { get; set; }
+    /// <summary>A mouse event for the page's field: the button going down (true), up (false) or a move (null).</summary>
+    public event Action<bool?, Point>? FieldMouse;
+    bool inField;   // a press that began in the field, until it is released
 
     public StripInput(StripWindow window, Func<double> textSize)
     {
@@ -37,7 +42,7 @@ sealed class StripInput
         window.MouseDown += Down;
         window.MouseMove += Move;
         window.MouseUp += Up;
-        window.MouseCaptureChanged += (_, _) => { if (pressed && !window.Capture) End(); };
+        window.MouseCaptureChanged += (_, _) => { if (!window.Capture) { inField = false; if (pressed) End(); } };
     }
 
     Zone ZoneAt(Point p)
@@ -53,6 +58,13 @@ sealed class StripInput
     void Down(object? sender, MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        if (Field is { } f && f.Contains(e.Location))
+        {
+            inField = true;
+            window.Capture = true;
+            FieldMouse?.Invoke(true, e.Location);
+            return;
+        }
         pressed = true;
         dragging = false;
         pressZone = ZoneAt(e.Location);
@@ -66,8 +78,10 @@ sealed class StripInput
 
     void Move(object? sender, MouseEventArgs e)
     {
+        if (inField) { FieldMouse?.Invoke(null, e.Location); return; }
         if (!pressed)
         {
+            if (Field is { } f && f.Contains(e.Location)) { window.Cursor = Cursors.IBeam; return; }
             window.Cursor = ZoneAt(e.Location) switch
             {
                 Zone.Left or Zone.Right => Cursors.SizeWE,
@@ -98,6 +112,12 @@ sealed class StripInput
 
     void Up(object? sender, MouseEventArgs e)
     {
+        if (e.Button == MouseButtons.Left && inField)
+        {
+            inField = window.Capture = false;
+            FieldMouse?.Invoke(false, e.Location);
+            return;
+        }
         if (e.Button != MouseButtons.Left || !pressed) return;
         var quick = (Environment.TickCount64 - pressTicks) / 1000.0 <= ClickTime;
         var click = pressZone == Zone.Body && !dragging && quick;

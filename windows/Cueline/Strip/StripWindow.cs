@@ -16,6 +16,9 @@ sealed class StripWindow : Form
     /// <summary>The client area's size changed (in physical pixels).</summary>
     public event Action? SizeChangedPx;
 
+    /// <summary>The strip stopped being the active window (it only ever is one while the follow-up field is open).</summary>
+    public event Action? Deactivated;
+
     public StripWindow()
     {
         FormBorderStyle = FormBorderStyle.None;
@@ -65,7 +68,7 @@ sealed class StripWindow : Form
     }
 
     bool placing;
-    const int WM_GETDPISCALEDSIZE = 0x02E4;
+    const int WM_GETDPISCALEDSIZE = 0x02E4, WM_ACTIVATE = 0x0006, WM_CLOSE = 0x0010;
 
     /// <summary>Moves the window without changing its size, activation or z-order.</summary>
     public void MoveTo(Point p) =>
@@ -113,6 +116,12 @@ sealed class StripWindow : Form
             case Win32.WM_MOUSEACTIVATE:
                 m.Result = Win32.MA_NOACTIVATE;
                 return;
+            case WM_ACTIVATE when (m.WParam.ToInt64() & 0xFFFF) == 0:
+                base.WndProc(ref m);
+                Deactivated?.Invoke();
+                return;
+            case WM_CLOSE when Win32.GetForegroundWindow() == Handle:
+                return;   // Alt+F4 while typing: the strip is never closed by a key
             case WM_GETDPISCALEDSIZE:
                 // Not handled here, so Windows scales the size linearly with the DPI (WinForms would keep the old
                 // size, since AutoScaleMode is None): the strip keeps its size in DIPs on every monitor.

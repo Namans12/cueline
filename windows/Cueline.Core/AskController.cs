@@ -69,6 +69,8 @@ public sealed partial class AskController
     {
         if (flow.State is AskState.Listening or AskState.Thinking) return PluginTool.Busy;
         EndAnswer();   // an answer still streaming in must not write over it
+        CloseTyping(closeBlank: false);   // this card replaces the one the field was on
+        questionCard = false;
         LiveCard();
         pluginCard = text;
         Event(new AskEvent.Show());
@@ -96,6 +98,7 @@ public sealed partial class AskController
     /// <summary>Another script was loaded: a new call, so the earlier exchanges are forgotten.</summary>
     public void ScriptLoaded()
     {
+        CloseTyping(resume: false);   // the new script does not start playing by itself
         // A card the presenter paged to keeps the answer it shows, as a plain card: it belongs to the old call.
         if (flow.State is AskState.Answer && pluginCard is null && history.Shown is { } old) pluginCard = old.Answer;
         call++;   // an Ask still running keeps its card, but its answer is not part of the new call

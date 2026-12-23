@@ -8,23 +8,25 @@ public sealed partial class AskController
     bool recorded;   // the answer on the card is whole and in `history`
 
     /// <summary>An answer is still arriving: it is not in history yet, and paging away would hide it.</summary>
-    bool Streaming => flow.State is AskState.Answer && pluginCard is null && history.Viewing is null && !recorded;
+    bool Streaming => flow.State is AskState.Answer && pluginCard is null && !questionCard && history.Viewing is null && !recorded;
 
     /// <summary>Left or Right on an answer card, or a click on its pager: one entry older (`dir` below 0) or newer.</summary>
     public void PageHistory(int dir)
     {
-        if (flow.State is not AskState.Answer || pluginCard is not null || Streaming) return;
+        if (flow.State is not AskState.Answer || pluginCard is not null || questionCard || Streaming) return;
         if (history.Page(dir)) Render();
     }
 
     /// <summary>The Show last answer key. With an answer card up it steps one older, like Left. Otherwise it opens the
-    /// newest answer, over a plugin or error card too. Nothing while Ask listens or thinks.</summary>
+    /// newest answer, over a plugin card, an error card or one that holds only the field. Nothing while Ask listens or thinks.</summary>
     public void HistoryKey()
     {
         if (flow.State is AskState.Listening or AskState.Thinking) return;
-        if (flow.State is AskState.Answer && pluginCard is null) { PageHistory(-1); return; }
+        if (flow.State is AskState.Answer && pluginCard is null && !questionCard) { PageHistory(-1); return; }
         if (!history.OpenNewest()) return;
+        CloseTyping(closeBlank: false);
         pluginCard = null;
+        questionCard = false;
         Event(new AskEvent.Show());
     }
 

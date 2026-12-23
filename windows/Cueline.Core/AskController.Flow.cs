@@ -3,9 +3,10 @@ namespace Cueline.Core;
 /// <summary>Feeds AskFlow, carries out what it decides, and runs the one-second clock (AskController+Flow.swift).</summary>
 public sealed partial class AskController
 {
-    void Event(AskEvent e)
+    /// <summary>`resume`: false to close a card without giving back what it paused.</summary>
+    void Event(AskEvent e, bool resume = true)
     {
-        foreach (var effect in flow.Handle(e, playback.WasRunning))
+        foreach (var effect in flow.Handle(e, resume && playback.WasRunning))
             switch (effect)
             {
                 case AskEffect.PausePlayback: if (playback.Pause() is not null) host.Pause(); break;
@@ -36,6 +37,11 @@ public sealed partial class AskController
             }
             ticker ??= host.After(1, Tick);
         }
+        if (flow.State is not AskState.Answer)   // the field lives only on an answer card
+        {
+            questionCard = false;
+            if (typing) EndTyping();
+        }
         Render();
     }
 
@@ -43,6 +49,7 @@ public sealed partial class AskController
     {
         ticker = null;
         Event(new AskEvent.Tick(host.Now));   // starts the next second, unless Ask is idle now
+        TypingTick();
     }
 
     /// <summary>Stops an assistant still running for an earlier or closed question; its events are dropped.</summary>

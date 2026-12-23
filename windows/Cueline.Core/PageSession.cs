@@ -35,6 +35,9 @@ public abstract record PageCommand
     public sealed record ReadDrop(string? Name) : PageCommand;
     /// <summary>A click on one of Ask's pills or cards.</summary>
     public sealed record Ask(AskClick Click) : PageCommand;
+    /// <summary>Return in the follow-up field, and where the field is, in page pixels.</summary>
+    public sealed record AskTyped(string Text) : PageCommand;
+    public sealed record AskTypeBox(RectD Box) : PageCommand;
     /// <summary>A chip on the Ask card.</summary>
     public sealed record AskFor(AskPreset Preset) : PageCommand;
     /// <summary>The script lines around the current one, which Ask asked for.</summary>
@@ -46,7 +49,7 @@ public abstract record PageCommand
     public sealed record GiveUp(string Reason) : PageCommand;
 }
 
-public enum AskClick { Press, HearSwitch, Cancel, Close, Older, Newer }
+public enum AskClick { Press, HearSwitch, Cancel, Close, Older, Newer, Type, TypeClose, TypeActivity }
 
 /// <summary>
 /// The app's side of the page's life: the message handling, start-up order and restarts of AppDelegate.swift
@@ -192,6 +195,16 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
                 return [new PageCommand.Ask(AskClick.Older)];
             case "askNewer":
                 return [new PageCommand.Ask(AskClick.Newer)];
+            case "askType":
+                return [new PageCommand.Ask(AskClick.Type)];
+            case "askTypeClose":
+                return [new PageCommand.Ask(AskClick.TypeClose)];
+            case "askTypeActivity":
+                return [new PageCommand.Ask(AskClick.TypeActivity)];
+            case "askTyped":
+                return [new PageCommand.AskTyped(Str(m, "text") ?? "")];
+            case "askTypeBox":
+                return Box(m) is { } box ? [new PageCommand.AskTypeBox(box)] : [];
             case "askPreset":
                 return AskPresets.Parse(Str(m, "preset")) is { } chip ? [new PageCommand.AskFor(chip)] : [];
             case "askContext":
@@ -211,6 +224,14 @@ public sealed class PageSession(Func<PresenterSettings> settings, RestartBudget?
             default:
                 return [];
         }
+    }
+
+    /// <summary>A sensible rectangle, or nothing.</summary>
+    static RectD? Box(JsonElement m)
+    {
+        double N(string name) => m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var d) ? d : double.NaN;
+        var (x, y, w, h) = (N("x"), N("y"), N("w"), N("h"));
+        return double.IsFinite(x) && double.IsFinite(y) && w is > 0 and < 100_000 && h is > 0 and < 100_000 ? new(x, y, w, h) : null;
     }
 
     static ScriptContext Context(JsonElement m)

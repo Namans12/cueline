@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using Cueline.Core;
 using Cueline.Native;
 using Cueline.Windows;
@@ -243,7 +242,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         Show();
         Raise();
         Activate();
-        if (Win32.GetForegroundWindow() != Handle) ForceForeground();
+        Foreground.Take(Handle);
     }
 
     /// <summary>Open Script from Settings: hide without handing focus back.</summary>
@@ -286,26 +285,7 @@ sealed partial class SettingsWindow : Form, ISettingsWindow
         Win32.SetWindowPos(Handle, after, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
     }
 
-    /// <summary>When Windows refuses to bring the window forward (another app holds the foreground), join that
-    /// app's input queue for a moment, which Windows accepts.</summary>
-    void ForceForeground()
-    {
-        var front = Win32.GetForegroundWindow();
-        var theirs = Win32.GetWindowThreadProcessId(front, out _);
-        var mine = GetCurrentThreadId();
-        if (front == IntPtr.Zero || theirs == mine) { Win32.SetForegroundWindow(Handle); return; }
-        AttachThreadInput(mine, theirs, true);
-        Win32.SetForegroundWindow(Handle);
-        AttachThreadInput(mine, theirs, false);
-    }
-
     static readonly IntPtr HWND_NOTOPMOST = new(-2);
-
-    [DllImport("kernel32.dll")]
-    static extern uint GetCurrentThreadId();
-
-    [DllImport("user32.dll")]
-    static extern bool AttachThreadInput(uint from, uint to, bool attach);
 
     protected override void Dispose(bool disposing)
     {

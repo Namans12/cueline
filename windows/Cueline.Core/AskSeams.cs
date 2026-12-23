@@ -10,6 +10,10 @@ public interface IAskHost
     void Resume();
     /// <summary>The page started again while Ask held the strip paused: it must come back as it was before.</summary>
     void EndedByRestart(AskRunningMode was);
+    /// <summary>The strip takes the keyboard, for the follow-up field only; false when it is hidden.</summary>
+    bool BeginTyping();
+    /// <summary>The keyboard goes back to the window that had it. `hiding`: the strip is hidden next.</summary>
+    void EndTyping(bool hiding);
     PresenterSettings Settings { get; }
     void Apply(PresenterSettings s);
     /// <summary>Seconds on a steady clock.</summary>

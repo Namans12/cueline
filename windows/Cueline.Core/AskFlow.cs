@@ -23,12 +23,14 @@ public abstract record AskEvent
     public sealed record Failed(string Message) : AskEvent;
     public sealed record Close : AskEvent;
     public sealed record Cancel : AskEvent;
-    /// <summary>A card from the plugin.</summary>
+    /// <summary>A card that is not an answer coming in: the plugin's, an old answer, or the one that holds only the field.</summary>
     public sealed record Show : AskEvent;
     public sealed record PageRestarted : AskEvent;
     /// <summary>A chip: while listening, stop and send now; on an answer or error card, send a new Ask without listening.
     /// `Earlier`: this call has something to work from besides this listen's words.</summary>
     public sealed record Requested(double At, bool Earlier) : AskEvent;
+    /// <summary>A typed follow-up, sent from the card it was typed on: like a chip, but always with something to work from.</summary>
+    public sealed record Typed(double At) : AskEvent;
 }
 
 public abstract record AskEffect
@@ -102,6 +104,8 @@ public sealed class AskFlow
                 return idle ? [new AskEffect.PausePlayback()] : [];
             case AskEvent.Requested r:
                 return Requested(r.At, r.Earlier);
+            case AskEvent.Typed y when State is AskState.Answer or AskState.Error:
+                return Requested(y.At, true);
             case AskEvent.PageRestarted:
                 return Cancel([]);
             default:

@@ -74,6 +74,12 @@ public sealed partial class PresenterApp
                 case PageCommand.AskFor f:
                     ask.Request(f.Preset);
                     break;
+                case PageCommand.AskTyped t:
+                    ask.SendTyped(t.Text);
+                    break;
+                case PageCommand.AskTypeBox b:
+                    typing.SetBox(b.Box);
+                    break;
                 case PageCommand.AskContext x:
                     ask.Context(x.Script);
                     break;

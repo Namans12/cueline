@@ -240,6 +240,14 @@ sealed class StripWeb : IDisposable
         catch (Exception e) when (e is not OutOfMemoryException) { Log.Write("script call failed: " + e.Message); }
     }
 
+    /// <summary>Gives the page the keyboard. Its window must be the active one.</summary>
+    public void Focus() => comp?.MoveFocus(CoreWebView2MoveFocusReason.Programmatic);
+
+    /// <summary>A real mouse event for the follow-up field, in client pixels (see StripInput.Field).</summary>
+    public void Mouse(bool? down, Point at) => comp?.SendMouseInput(
+        down switch { true => CoreWebView2MouseEventKind.LeftButtonDown, false => CoreWebView2MouseEventKind.LeftButtonUp, _ => CoreWebView2MouseEventKind.Move },
+        down == false ? CoreWebView2MouseEventVirtualKeys.None : CoreWebView2MouseEventVirtualKeys.LeftButton, 0, at);
+
     /// <summary>The page fills the window, rasterised at the monitor's scale (page CSS px = physical px / scale).</summary>
     void Fit()
     {

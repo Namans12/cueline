@@ -46,5 +46,17 @@ public static class AskPresets
 /// <param name="Instruction">What goes into the prompt after "Asked for:".</param>
 public sealed record AskRequest(string Label, string Remembered, string Instruction)
 {
+    /// <summary>The most characters of a typed follow-up that are sent, and about how many the card shows.</summary>
+    public const int TypedLimit = 500, TypedShown = 80;
+
     public static AskRequest Preset(AskPreset p) => new(p.Label(), p.Label(), p.Instruction());
+
+    /// <summary>What the presenter typed, as one line; null when nothing is left once it is trimmed.</summary>
+    public static AskRequest? Typed(string raw)
+    {
+        var line = new string([.. raw.Select(c => c is '\n' or '\r' or '\v' or '\f' or '\u0085' or '\u2028' or '\u2029' ? ' ' : c)]);
+        var text = Cut.Head(line.Trim(), TypedLimit).Trim();
+        if (text.Length == 0) return null;
+        return new(text.Length <= TypedShown ? text : Cut.Head(text, TypedShown - 1).TrimEnd() + "\u2026", text, text);
+    }
 }

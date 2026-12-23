@@ -38,6 +38,7 @@ static partial class AskMoreChecks
     {
         Chips();
         History();
+        Typing();
     }
 
     static void History()

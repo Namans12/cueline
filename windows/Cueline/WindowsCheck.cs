@@ -5,7 +5,7 @@ namespace Cueline;
 /// <summary>
 /// `Cueline.exe --windows-check [file] [--no-focus]`: verification only, run by hand (not by build.ps1), because it
 /// opens real windows of Cueline's own on the screen for a moment (a menu, a drop-down, the Open dialog, an alert),
-/// and the dialogs take focus while they are up (`--no-focus` leaves those out). It never clicks or types anywhere;
+/// and the dialogs take focus while they are up (`--no-focus` leaves those out). It never clicks or types in any window but its own;
 /// every window is closed by the check itself, and only the strip's own WebView2 processes are ended. The settings
 /// are never written. `--only ask-live` (WindowsCheck.AskLive.cs) is left out unless named: it makes a sound and
 /// presses a key. So is `--only plugin-install`, which installs the plugin into the Claude Code folder that
@@ -25,6 +25,7 @@ static partial class WindowsCheck
         bool Part(string name) => only is null || only == name;
         if (focus && Part("capture")) await CheckCapture(items);
         if (focus && Part("focus")) await CheckTrayFocus(items);
+        if (focus && Part("typing")) await CheckTyping(items);
         if (Part("menus")) await CheckMenus(items);
         if (Part("recovery")) await CheckRecovery(items);
         if (Part("choices")) await CheckChoices(items);

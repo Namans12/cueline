@@ -57,7 +57,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     {
         [KeyAction.Toggle] = "ctrl+alt+space", [KeyAction.Back] = "ctrl+alt+up", [KeyAction.Forward] = "ctrl+alt+down",
         [KeyAction.Slower] = "ctrl+alt+left", [KeyAction.Faster] = "ctrl+alt+right", [KeyAction.ShowHide] = "ctrl+alt+h",
-        [KeyAction.Ask] = "ctrl+alt+a", [KeyAction.History] = "ctrl+alt+r",
+        [KeyAction.Ask] = "ctrl+alt+a", [KeyAction.History] = "ctrl+alt+r", [KeyAction.Type] = "ctrl+alt+t",
     };
 
     /// <summary>Settings from the file's text, field by field, with the clamps applied. Never throws: a broken
@@ -121,7 +121,7 @@ public sealed class PresenterSettings : IEquatable<PresenterSettings>
     public Dictionary<string, object> PageConfig() => new()
     {
         ["theme"] = Theme, ["textSize"] = TextSize, ["opacity"] = Opacity, ["paperOpacity"] = PaperOpacity, ["defaultWpm"] = DefaultWpm,
-        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name(), ["presets"] = true, ["history"] = true },
+        ["ask"] = new Dictionary<string, object> { ["available"] = true, ["hearing"] = AskHearing.Name(), ["presets"] = true, ["history"] = true, ["typing"] = true },
     };
 
     public PresenterSettings Clone()

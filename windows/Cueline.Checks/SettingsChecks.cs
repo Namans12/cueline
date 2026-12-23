@@ -26,7 +26,7 @@ static class SettingsChecks
             Equal(0.97, s.PaperOpacity);
             Equal(150, s.DefaultWpm);
             Equal(1.0, s.Factor);
-            Equal(8, s.Keys.Count);
+            Equal(9, s.Keys.Count);
             Equal(Hearing.CallerAndMe, s.AskHearing);
             Equal("haiku", s.AskModel);
             Expect(s.SpeechLocale is null && s.Frame is null && s.LastScript is null && s.Recents.Count == 0);

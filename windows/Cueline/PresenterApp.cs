@@ -17,6 +17,7 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
     readonly StripWindow window = new();
     readonly StripInput input;
     readonly StripWeb web;
+    readonly StripTyping typing;
     readonly TopmostKeeper keeper;
     readonly ForegroundTracker front = new();
     readonly IVoiceMode voice;
@@ -42,6 +43,8 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
         session = new PageSession(() => settings);
         input = new StripInput(window, () => settings.TextSize);
         web = new StripWeb(window);
+        typing = new StripTyping(window, web, input);
+        typing.Lost += () => ask?.CloseTyping();
         keeper = new TopmostKeeper(() => window.IsHandleCreated ? window.Handle : IntPtr.Zero);
         voice = parts.Voice(this, () => settings.SpeechLocale);
         voice.Changed += RaiseChanged;
@@ -143,6 +146,9 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
             case KeyAction.History:
                 ask.HistoryKey();
                 break;
+            case KeyAction.Type:
+                ask.OpenTyping();
+                break;
             default:
                 Send(KeyActions.Name(a));
                 break;
@@ -157,7 +163,11 @@ public sealed partial class PresenterApp : IStripPage, IDisposable
 
     public void ShowHide()
     {
-        if (window.IsShown) window.HideStrip();
+        if (window.IsShown)
+        {
+            ask.CloseTyping(hiding: true);
+            window.HideStrip();
+        }
         else if (StripUsable) window.ShowStrip();
         RaiseChanged();
     }

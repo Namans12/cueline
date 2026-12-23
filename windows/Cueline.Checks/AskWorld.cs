@@ -44,6 +44,11 @@ sealed class World : IAskHost, IAskEars, IAskRunner
         Now = end;
     }
 
+    /// <summary>The strip has the keyboard; it cannot while it is hidden.</summary>
+    public bool Keyboard, Hidden;
+    public bool BeginTyping() { Log.Add("keyboard"); return Keyboard = !Hidden; }
+    public void EndTyping(bool hiding) { Log.Add("keyboard back" + (hiding ? ", hiding" : "")); Keyboard = false; }
+
     public event Action<AskTranscript>? Updated;
     public event Action<string>? Noted;
     public bool Listening;
